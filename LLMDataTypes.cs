@@ -74,5 +74,25 @@ namespace UnityEditorAIAssistant
     [Serializable] public class Tool { public string type = "function"; public RequestFunction function; }
     [Serializable] public class RequestFunction { public string description; public string name; public object parameters; }
     [Serializable] public class Choice { public string finish_reason; public int index; public Message message; }
-    [Serializable] public class LLMResponse { public Choice[] choices; }
+    [Serializable]
+    public class LLMResponse
+    {
+        public string id;
+        public Choice[] choices;
+        public int created;
+        public string model;
+        public string system_fingerprint;
+        public string @object;
+        public Usage usage;
+    }
+    [Serializable]
+    public class Usage
+    {
+        public int completion_tokens;
+        public int prompt_tokens;
+        public int prompt_cache_hit_tokens;
+        public int prompt_cache_miss_tokens;
+        public int total_tokens;
+    }
+
 }

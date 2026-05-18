@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System;
 using System.Threading.Tasks;
 using System.Text.RegularExpressions;
+
 namespace UnityEditorAIAssistant
 {
     public class LLMEditorAssistant : EditorWindow
@@ -23,6 +24,17 @@ namespace UnityEditorAIAssistant
         private string userInput = "";
         [SerializeField] private Vector2 scrollPosition;
         [SerializeField] private bool isRequesting = false;
+
+        // 折叠面板状态
+        [SerializeField] private bool _showApiSettings = true;
+        [SerializeField] private bool _showFunctionSettings = true;
+
+        // Token 统计状态
+        private int _lastCompletionTokens = 0;
+        private int _lastPromptTokens = 0;
+        private int _lastCacheHitTokens = 0;
+        private int _lastCacheMissTokens = 0;
+        private int _lastTotalTokens = 0;
 
         // ==========================================
         // 2. 核心数据结构与事件
@@ -54,12 +66,22 @@ namespace UnityEditorAIAssistant
             reasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
             maxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
 
+            _showApiSettings = EditorPrefs.GetBool("LLM_SHOW_API_SETTINGS", true);
+            _showFunctionSettings = EditorPrefs.GetBool("LLM_SHOW_FUNC_SETTINGS", true);
+
+            // 【新增】：窗口打开时，读取上一次保存的 Token 使用量
+            _lastCompletionTokens = EditorPrefs.GetInt("LLM_TOKENS_COMPLETION", 0);
+            _lastPromptTokens = EditorPrefs.GetInt("LLM_TOKENS_PROMPT", 0);
+            _lastCacheHitTokens = EditorPrefs.GetInt("LLM_TOKENS_CACHE_HIT", 0);
+            _lastCacheMissTokens = EditorPrefs.GetInt("LLM_TOKENS_CACHE_MISS", 0);
+            _lastTotalTokens = EditorPrefs.GetInt("LLM_TOKENS_TOTAL", 0);
+
             OnLLMResponse += (res) => { isRequesting = false; Repaint(); };
             OnLLMError += (err) => { isRequesting = false; Repaint(); };
 
             EditorApplication.delayCall += () =>
             {
-                if (this == null) return; // 防止窗口刚好被关掉
+                if (this == null) return;
                 _toolFunctionMap.Clear();
                 toolList.Clear();
                 Tools.ToolRegister.RegisterEditorTools(this);
@@ -75,6 +97,17 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetBool("LLM_ENABLE_THINKING", enableThinking);
             EditorPrefs.SetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
             EditorPrefs.SetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
+
+            EditorPrefs.SetBool("LLM_SHOW_API_SETTINGS", _showApiSettings);
+            EditorPrefs.SetBool("LLM_SHOW_FUNC_SETTINGS", _showFunctionSettings);
+
+            // 【新增】：窗口关闭时，保存当前的 Token 使用量
+            EditorPrefs.SetInt("LLM_TOKENS_COMPLETION", _lastCompletionTokens);
+            EditorPrefs.SetInt("LLM_TOKENS_PROMPT", _lastPromptTokens);
+            EditorPrefs.SetInt("LLM_TOKENS_CACHE_HIT", _lastCacheHitTokens);
+            EditorPrefs.SetInt("LLM_TOKENS_CACHE_MISS", _lastCacheMissTokens);
+            EditorPrefs.SetInt("LLM_TOKENS_TOTAL", _lastTotalTokens);
+
             Tools.ToolRegister.ClearTools();
             OnLLMResponse = null;
             OnLLMError = null;
@@ -82,22 +115,43 @@ namespace UnityEditorAIAssistant
 
         private void OnGUI()
         {
-            GUILayout.Label("API 设置", EditorStyles.boldLabel);
-            apiUrl = EditorGUILayout.TextField("API URL", apiUrl);
-            apiKey = EditorGUILayout.PasswordField("API Key", apiKey);
-            modelName = EditorGUILayout.TextField("模型名称", modelName);
+            // ==========================================
+            // API 设置 (可折叠)
+            // ==========================================
+            _showApiSettings = EditorGUILayout.BeginFoldoutHeaderGroup(_showApiSettings, "API 设置");
+            if (_showApiSettings)
+            {
+                EditorGUI.indentLevel++;
+                apiUrl = EditorGUILayout.TextField("API URL", apiUrl);
+                apiKey = EditorGUILayout.PasswordField("API Key", apiKey);
+                modelName = EditorGUILayout.TextField("模型名称", modelName);
+                EditorGUI.indentLevel--;
+            }
+            EditorGUILayout.EndFoldoutHeaderGroup();
             EditorGUILayout.Space();
 
-            GUILayout.Label("功能设置", EditorStyles.boldLabel);
-            enableThinking = EditorGUILayout.Toggle("启用思考过程", enableThinking);
-            reasoningEffort = (ReasoningEffort)EditorGUILayout.EnumPopup("思考强度", reasoningEffort);
-            maxToolCallTimes = EditorGUILayout.IntField("最大工具调用次数", maxToolCallTimes);
+            // ==========================================
+            // 功能设置 (可折叠)
+            // ==========================================
+            _showFunctionSettings = EditorGUILayout.BeginFoldoutHeaderGroup(_showFunctionSettings, "功能设置");
+            if (_showFunctionSettings)
+            {
+                EditorGUI.indentLevel++;
+                enableThinking = EditorGUILayout.Toggle("启用思考过程", enableThinking);
+                reasoningEffort = (ReasoningEffort)EditorGUILayout.EnumPopup("思考强度", reasoningEffort);
+                maxToolCallTimes = EditorGUILayout.IntField("最大工具调用次数", maxToolCallTimes);
+                EditorGUI.indentLevel--;
+            }
+            EditorGUILayout.EndFoldoutHeaderGroup();
             EditorGUILayout.Space();
 
+            // ==========================================
+            // 对话历史
+            // ==========================================
             GUIStyle chatStyle = new GUIStyle(EditorStyles.wordWrappedLabel) { richText = true };
-
             GUILayout.Label("对话历史", EditorStyles.boldLabel);
-            scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition, GUILayout.Height(300), GUILayout.ExpandHeight(true));
+
+            scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandHeight(true));
             foreach (var msg in _messageList)
             {
                 if (msg.role == "user")
@@ -125,10 +179,29 @@ namespace UnityEditorAIAssistant
                 GUI.color = Color.white;
             }
             EditorGUILayout.EndScrollView();
-            EditorGUILayout.Space();
+
+            GUILayout.FlexibleSpace();
+
+            // ==========================================
+            // 输入与发送操作区 (底部固定停靠栏)
+            // ==========================================
+            EditorGUILayout.BeginVertical(GUI.skin.box);
+
+            // 渲染 Token 消耗统计 (仅在有过请求后显示)
+            if (_lastTotalTokens > 0)
+            {
+                float hitRate = _lastPromptTokens > 0 ? ((float)_lastCacheHitTokens / _lastPromptTokens) * 100f : 0f;
+                GUIStyle statStyle = new GUIStyle(EditorStyles.miniLabel)
+                {
+                    alignment = TextAnchor.MiddleRight,
+                    normal = new GUIStyleState { textColor = Color.gray }
+                };
+                string statText = $"Tokens 消耗 - 总计: {_lastTotalTokens} | 输出: {_lastCompletionTokens} | 缓存命中: {_lastCacheHitTokens} | 未命中: {_lastCacheMissTokens} | 命中率: {hitRate:F1}%";
+                GUILayout.Label(statText, statStyle);
+            }
 
             GUI.enabled = !isRequesting;
-            userInput = EditorGUILayout.TextArea(userInput, GUILayout.Height(60));
+            userInput = EditorGUILayout.TextArea(userInput, GUILayout.MinHeight(50), GUILayout.MaxHeight(100));
 
             EditorGUILayout.BeginHorizontal();
             if (GUILayout.Button("发送 (Send)", GUILayout.Height(30)))
@@ -152,6 +225,9 @@ namespace UnityEditorAIAssistant
             {
                 EditorGUILayout.HelpBox("AI 正在思考并执行操作中...", MessageType.Info);
             }
+
+            EditorGUILayout.EndVertical();
+            GUILayout.Space(2);
         }
 
         // ==========================================
@@ -168,12 +244,28 @@ namespace UnityEditorAIAssistant
         public void AddMessage(Message message)
         {
             _messageList.Add(message);
+            scrollPosition.y = float.MaxValue;
             Repaint();
         }
 
         public void ClearContext()
         {
             _messageList.Clear();
+
+            // 清空内存中的统计
+            _lastCompletionTokens = 0;
+            _lastPromptTokens = 0;
+            _lastCacheHitTokens = 0;
+            _lastCacheMissTokens = 0;
+            _lastTotalTokens = 0;
+
+            // 【新增】：清空对话时，把本地保存的数据也一并删掉
+            EditorPrefs.DeleteKey("LLM_TOKENS_COMPLETION");
+            EditorPrefs.DeleteKey("LLM_TOKENS_PROMPT");
+            EditorPrefs.DeleteKey("LLM_TOKENS_CACHE_HIT");
+            EditorPrefs.DeleteKey("LLM_TOKENS_CACHE_MISS");
+            EditorPrefs.DeleteKey("LLM_TOKENS_TOTAL");
+
             Repaint();
         }
 
@@ -208,7 +300,7 @@ namespace UnityEditorAIAssistant
                 messageList.AddRange(_systemMessageList);
                 messageList.AddRange(messages);
 
-                // 调用刚刚抽离出来的网络层方法
+                // 注意：由于提供的代码中未包含 LLMNetworkClient 类的实现，这里沿用了你原有的调用方式
                 LLMResponse response = await LLMNetworkClient.SendChatRequestAsync(
                     apiUrl,
                     apiKey,
@@ -220,48 +312,60 @@ namespace UnityEditorAIAssistant
                     stopSequences
                 );
 
-                if (response != null && response.choices != null && response.choices.Length > 0)
+                if (response != null)
                 {
-                    Choice choice = response.choices[0];
-                    AddMessage(choice.message);
-                    if (choice.message.tool_calls != null && choice.message.tool_calls.Length == 0)
+                    // 提取并更新 Token 消耗统计
+                    if (response.usage != null)
                     {
-                        choice.message.tool_calls = null;
+                        _lastCompletionTokens = response.usage.completion_tokens;
+                        _lastPromptTokens = response.usage.prompt_tokens;
+                        _lastCacheHitTokens = response.usage.prompt_cache_hit_tokens;
+                        _lastCacheMissTokens = response.usage.prompt_cache_miss_tokens;
+                        _lastTotalTokens = response.usage.total_tokens;
                     }
-                    // 处理工具调用
-                    if (choice.message.tool_calls != null && choice.message.tool_calls.Length > 0)
+
+                    if (response.choices != null && response.choices.Length > 0)
                     {
-                        foreach (var toolCall in choice.message.tool_calls)
+                        Choice choice = response.choices[0];
+                        AddMessage(choice.message);
+                        if (choice.message.tool_calls != null && choice.message.tool_calls.Length == 0)
                         {
-                            string toolResult = await ExecuteToolCallAsync(toolCall);
-                            Message toolResponseMessage = new Message
+                            choice.message.tool_calls = null;
+                        }
+
+                        if (choice.message.tool_calls != null && choice.message.tool_calls.Length > 0)
+                        {
+                            foreach (var toolCall in choice.message.tool_calls)
                             {
-                                role = "tool",
-                                content = toolResult,
-                                tool_call_id = toolCall.id,
-                                name = toolCall.function.name
-                            };
-                            AddMessage(toolResponseMessage);
+                                string toolResult = await ExecuteToolCallAsync(toolCall);
+                                Message toolResponseMessage = new Message
+                                {
+                                    role = "tool",
+                                    content = toolResult,
+                                    tool_call_id = toolCall.id,
+                                    name = toolCall.function.name
+                                };
+                                AddMessage(toolResponseMessage);
+                            }
                         }
-                    }
-                    // 判断流程是结束还是继续
-                    if (choice.finish_reason == "stop")
-                    {
-                        OnLLMResponse?.Invoke(choice.message.content ?? "");
-                    }
-                    else if (choice.finish_reason == "tool_calls")
-                    {
-                        if (toolCallCount >= maxToolCallTimes)
+
+                        if (choice.finish_reason == "stop")
                         {
-                            OnLLMError?.Invoke("工具调用次数超过限制，强制结束对话。");
-                            return;
+                            OnLLMResponse?.Invoke(choice.message.content ?? "");
                         }
-                        // 递归调用以将工具结果传回大模型
-                        await GetLLMResponseAsync(_messageList.ToArray(), toolCallCount + 1);
-                    }
-                    else
-                    {
-                        OnLLMError?.Invoke($"停止原因为: {choice.finish_reason}");
+                        else if (choice.finish_reason == "tool_calls")
+                        {
+                            if (toolCallCount >= maxToolCallTimes)
+                            {
+                                OnLLMError?.Invoke("工具调用次数超过限制，强制结束对话。");
+                                return;
+                            }
+                            await GetLLMResponseAsync(_messageList.ToArray(), toolCallCount + 1);
+                        }
+                        else
+                        {
+                            OnLLMError?.Invoke($"停止原因为: {choice.finish_reason}");
+                        }
                     }
                 }
             }
