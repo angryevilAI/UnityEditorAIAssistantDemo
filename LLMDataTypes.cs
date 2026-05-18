@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+
+// ==========================================
+// LLM 数据序列化模型
+// ==========================================
+public enum ReasoningEffort { Low, Medium, High, XHigh }
+
+public enum ToolType { String, Number, Integer, Boolean, Array, Object }
+
+[Serializable]
+public class ToolArguments
+{
+    public string type = "object";
+    public Dictionary<string, ToolProperty> properties = new Dictionary<string, ToolProperty>();
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public string[] required;
+}
+
+[Serializable]
+public class ToolProperty
+{
+    public string type;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public string description;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public ToolProperty items;
+    [JsonProperty("enum", NullValueHandling = NullValueHandling.Ignore)]
+    public string[] @enum;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public Dictionary<string, ToolProperty> properties;
+
+    public ToolProperty() { }
+    public ToolProperty(ToolType type, string description) : this(type, description, null, null, null) { }
+    public ToolProperty(ToolType type, string description, ToolProperty items) : this(type, description, null, items, null) { }
+    public ToolProperty(ToolType type, string description, string[] enumValues = null, ToolProperty items = null, Dictionary<string, ToolProperty> properties = null)
+    {
+        this.type = type.ToString().ToLower();
+        this.description = description;
+        this.items = items;
+        this.@enum = enumValues;
+        this.properties = properties;
+
+        if (type == ToolType.Array && items == null)
+            throw new ArgumentException($"数组类型必须传入 items。");
+        if (type == ToolType.Object && properties == null)
+            throw new ArgumentException($"对象类型必须传入 properties。");
+    }
+}
+
+[Serializable]
+public class Message
+{
+    public string role;
+    public string content;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public string reasoning_content;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public Tool_Call[] tool_calls;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public string tool_call_id;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public string name;
+}
+
+[Serializable] public class Tool_Call { public string id; public string type; public ResponsesFunction function; }
+[Serializable] public class ResponsesFunction { public string name; public string arguments; }
+[Serializable] public class LLMRequest { public Message[] messages; public string model; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public Thinking thinking; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public string reasoning_effort; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public Tool[] tools; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public string[] stop; }
+[Serializable] public class Thinking { public string type; }
+[Serializable] public class Tool { public string type = "function"; public RequestFunction function; }
+[Serializable] public class RequestFunction { public string description; public string name; public object parameters; }
+[Serializable] public class Choice { public string finish_reason; public int index; public Message message; }
+[Serializable] public class LLMResponse { public Choice[] choices; }
