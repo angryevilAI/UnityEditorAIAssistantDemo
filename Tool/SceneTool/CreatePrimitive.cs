@@ -1,0 +1,148 @@
+using UnityEngine;
+using Newtonsoft.Json.Linq;
+using UnityEditor;
+
+namespace UnityEditorAIAssistant.Tools
+{
+    public static partial class SceneTool
+    {
+        private static string CreatePrimitive(string args)
+        {
+            var argsJson = JObject.Parse(args);
+            if (!argsJson.ContainsKey("name"))
+            {
+                return "游戏对象名称参数错误";
+            }
+            if (!argsJson.ContainsKey("type"))
+            {
+                return "游戏对象类型参数错误";
+            }
+            string name = argsJson["name"].ToString();
+            string type = argsJson["type"].ToString();
+            JArray posArray = null;
+            JArray rotArray = null;
+            JArray scaleArray = null;
+            string tag = "Untagged";
+            int layer = 0;
+            GameObject parent = null;
+            if (argsJson.TryGetValue("local_position", out JToken localPosition))
+            {
+                posArray = localPosition.Type == JTokenType.String ? JArray.Parse(localPosition.ToString()) : localPosition as JArray;
+                if (posArray == null || posArray.Count != 3)
+                {
+                    return "游戏对象位置参数错误,格式应为 [x, y, z]";
+                }
+            }
+            if (argsJson.TryGetValue("local_rotation", out JToken localRotation))
+            {
+                rotArray = localRotation.Type == JTokenType.String ? JArray.Parse(localRotation.ToString()) : localRotation as JArray;
+                if (rotArray == null || rotArray.Count != 3)
+                {
+                    return "游戏对象旋转参数错误,格式应为 [x, y, z]";
+                }
+            }
+            if (argsJson.TryGetValue("local_scale", out JToken localScale))
+            {
+                scaleArray = localScale.Type == JTokenType.String ? JArray.Parse(localScale.ToString()) : localScale as JArray;
+                if (scaleArray == null || scaleArray.Count != 3)
+                {
+                    return "游戏对象缩放参数错误,格式应为 [x, y, z]";
+                }
+            }
+            if (argsJson.TryGetValue("tag", out JToken tagToken))
+            {
+                try
+                {
+                    tag = tagToken.ToString();
+                }
+                catch
+                {
+                    return "游戏对象标签参数错误";
+
+                }
+            }
+            if (argsJson.TryGetValue("layer", out JToken layerToken))
+            {
+                try
+                {
+                    layer = int.Parse(layerToken.ToString());
+                }
+                catch
+                {
+                    return "游戏对象层级参数错误,游戏对象层级不存在或不是整数";
+                }
+            }
+            if (argsJson.TryGetValue("parent", out JToken targetParent))
+            {
+                if (targetParent != null)
+                {
+                    if (targetParent.ToString() == "null" || string.IsNullOrEmpty(targetParent.ToString()))
+                    {
+                        parent = null;
+                    }
+                    else
+                    {
+                        parent = GameObject.Find(targetParent.ToString());
+                        if (parent == null)
+                        {
+                            return "该父对象不存在";
+                        }
+                    }
+                }
+            }
+            try
+            {
+                GameObject obj;
+                switch (type)
+                {
+                    case "Cube":
+                        obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        break;
+                    case "Sphere":
+                        obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        break;
+                    case "Cylinder":
+                        obj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        break;
+                    case "Capsule":
+                        obj = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                        break;
+                    case "Plane":
+                        obj = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                        break;
+                    case "Quad":
+                        obj = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                        break;
+                    default:
+                        return "不支持的基元类型";
+                }
+                Undo.RegisterCreatedObjectUndo(obj, "AI Create Primitive");
+                obj.name = name;
+                obj.tag = tag;
+                obj.layer = layer;
+                if (parent != null)
+                {
+                    obj.transform.SetParent(parent.transform, false);
+                }
+                if (posArray != null)
+                {
+                    obj.transform.localPosition = new Vector3(float.Parse(posArray[0].ToString()), float.Parse(posArray[1].ToString()), float.Parse(posArray[2].ToString()));
+                }
+                if (rotArray != null)
+                {
+                    obj.transform.localRotation = Quaternion.Euler(float.Parse(rotArray[0].ToString()), float.Parse(rotArray[1].ToString()), float.Parse(rotArray[2].ToString()));
+                }
+                if (scaleArray != null)
+                {
+                    obj.transform.localScale = new Vector3(float.Parse(scaleArray[0].ToString()), float.Parse(scaleArray[1].ToString()), float.Parse(scaleArray[2].ToString()));
+                }
+                return $"成功创建了游戏对象: {name}";
+            }
+            catch (System.Exception e)
+            {
+                return $"创建游戏对象失败: {e.Message}";
+            }
+
+        }
+    }
+}

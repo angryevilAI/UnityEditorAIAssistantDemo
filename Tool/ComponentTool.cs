@@ -3,46 +3,50 @@ using UnityEditor;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using System;
-public static class ComponentTool
+
+namespace UnityEditorAIAssistant.Tools
 {
-  
-    [InitializeOnLoadMethod]
-    public static void AutoRegister()
+    public static class ComponentTool
     {
-        ToolRegister.AddSyncTool("AddComponent","为指定游戏对象添加组件",new ToolArguments
+
+        [InitializeOnLoadMethod]
+        public static void AutoRegister()
         {
-            properties= new Dictionary<string, ToolProperty>
+            ToolRegister.AddSyncTool("AddComponent", "为指定游戏对象添加组件", new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
             {
                 {"gameObjectName", new ToolProperty(ToolType.String, "游戏对象的名称")},
                 {"componentType", new ToolProperty(ToolType.String, "要添加的组件类型")}
             },
-            required = new string[] { "gameObjectName", "componentType" }
-        }
-        ,AddComponent);
-    }
-    private static string AddComponent(string args)
-    {
-        var argsJson = JsonConvert.DeserializeObject<Dictionary<string, string>>(args);
-        try
-        {
-            var name = argsJson["gameObjectName"];
-            var componentType = argsJson["componentType"];
-            var obj = GameObject.Find(name);
-            if (obj == null)
-            {
-                return "游戏对象不存在";
+                required = new string[] { "gameObjectName", "componentType" }
             }
-            Type targetType = ToolRegister.FindType(componentType);
-            if (targetType == null)
-            {
-                return "组件类型不存在";
-            }
-            var component = obj.AddComponent(targetType);
-            return "成功为游戏对象添加组件：" + component.GetType().Name;
+            , AddComponent);
         }
-        catch (Exception e)
+        private static string AddComponent(string args)
         {
-            return "添加组件失败：" + e.Message;
+            var argsJson = JsonConvert.DeserializeObject<Dictionary<string, string>>(args);
+            try
+            {
+                var name = argsJson["gameObjectName"];
+                var componentType = argsJson["componentType"];
+                var obj = GameObject.Find(name);
+                if (obj == null)
+                {
+                    return "游戏对象不存在";
+                }
+                Type targetType = ToolRegister.FindType(componentType);
+                if (targetType == null)
+                {
+                    return "组件类型不存在";
+                }
+                var component = obj.AddComponent(targetType);
+                return "成功为游戏对象添加组件：" + component.GetType().Name;
+            }
+            catch (Exception e)
+            {
+                return "添加组件失败：" + e.Message;
+            }
         }
     }
 }
