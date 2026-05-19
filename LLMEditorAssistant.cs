@@ -79,14 +79,20 @@ namespace UnityEditorAIAssistant
             OnLLMResponse += (res) => { isRequesting = false; Repaint(); };
             OnLLMError += (err) => { isRequesting = false; Repaint(); };
 
-            EditorApplication.delayCall += () =>
+            _systemMessageList.Clear();
+            _systemMessageList.Add(new Message
             {
-                if (this == null) return;
+                role = "system",
+                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你**必须**调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！"
+            });
+
+            if (this != null)
+            {
                 _toolFunctionMap.Clear();
                 toolList.Clear();
                 Tools.ToolRegister.RegisterEditorTools(this);
                 Repaint();
-            };
+            }
         }
 
         private void OnDisable()
@@ -107,8 +113,6 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetInt("LLM_TOKENS_CACHE_HIT", _lastCacheHitTokens);
             EditorPrefs.SetInt("LLM_TOKENS_CACHE_MISS", _lastCacheMissTokens);
             EditorPrefs.SetInt("LLM_TOKENS_TOTAL", _lastTotalTokens);
-
-            Tools.ToolRegister.ClearTools();
             OnLLMResponse = null;
             OnLLMError = null;
         }

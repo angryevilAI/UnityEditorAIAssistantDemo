@@ -1,41 +1,24 @@
 using UnityEngine;
-using UnityEditor;
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
-using System;
-
 namespace UnityEditorAIAssistant.Tools
 {
-    public static class ComponentTool
+    public static partial class ComponentTool
     {
-
-        [InitializeOnLoadMethod]
-        public static void AutoRegister()
-        {
-            ToolRegister.AddSyncTool("AddComponent", "为指定游戏对象添加组件", new ToolArguments
-            {
-                properties = new Dictionary<string, ToolProperty>
-            {
-                {"gameObjectName", new ToolProperty(ToolType.String, "游戏对象的名称")},
-                {"componentType", new ToolProperty(ToolType.String, "要添加的组件类型")}
-            },
-                required = new string[] { "gameObjectName", "componentType" }
-            }
-            , AddComponent);
-        }
         private static string AddComponent(string args)
         {
             var argsJson = JsonConvert.DeserializeObject<Dictionary<string, string>>(args);
             try
             {
-                var name = argsJson["gameObjectName"];
-                var componentType = argsJson["componentType"];
+                var name = argsJson["name"];
+                var componentType = argsJson["component"];
                 var obj = GameObject.Find(name);
                 if (obj == null)
                 {
                     return "游戏对象不存在";
                 }
-                Type targetType = ToolRegister.FindType(componentType);
+                Type targetType = ComponentTool.FindType(componentType);
                 if (targetType == null)
                 {
                     return "组件类型不存在";

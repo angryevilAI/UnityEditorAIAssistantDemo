@@ -28,7 +28,8 @@ namespace UnityEditorAIAssistant.Tools
                         tag = obj.tag.ToString(),
                         active = obj.activeSelf.ToString(),
                         is_static = obj.isStatic.ToString(),
-                        components = new List<string>(obj.GetComponents<Component>().Select(c => c != null ? c.GetType().Name : "Missing Script"))
+                        components = new List<string>(obj.GetComponents<Component>().Select(c => c != null ? c.GetType().Name : "Missing Script")),
+                        parent = obj.transform.parent != null ? obj.transform.parent.name : null
                     });
                 }
                 return JsonConvert.SerializeObject(objectList);

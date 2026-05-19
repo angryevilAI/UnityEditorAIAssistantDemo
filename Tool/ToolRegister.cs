@@ -61,29 +61,6 @@ namespace UnityEditorAIAssistant.Tools
                 function = function
             });
         }
-
-        public static Type FindType(string typeName)
-        {
-            // 先尝试直接查找 (包含命名空间的情况)
-            Type type = Type.GetType(typeName);
-            if (type != null) return type;
-
-            // 如果找不到，遍历所有加载的程序集
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                // 尝试在每个程序集中查找 (处理带命名空间的情况)
-                type = assembly.GetType(typeName);
-                if (type != null) return type;
-
-                // 针对 Unity 常见组件的特例：允许不带 UnityEngine 命名空间查找
-                if (!typeName.Contains("."))
-                {
-                    type = assembly.GetType("UnityEngine." + typeName);
-                    if (type != null) return type;
-                }
-            }
-            return null;
-        }
         public static int GetSyncToolCount()
         {
             return _syncFunctionList.Count;
