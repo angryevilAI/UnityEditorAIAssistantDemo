@@ -10,7 +10,7 @@ namespace UnityEditorAIAssistant
     public class LLMEditorAssistant : EditorWindow
     {
         // ==========================================
-        // 1. 编辑器窗口与配置
+        // 1. 编辑器窗口与全局配置
         // ==========================================
         public string apiUrl = "https://api.deepseek.com/v1/chat/completions";
         public string apiKey = "";
@@ -19,6 +19,8 @@ namespace UnityEditorAIAssistant
         public bool enableThinking = true;
         public string[] stopSequences = new string[0];
         public int maxToolCallTimes = 10;
+
+        public static bool pendingAssetRefresh = false;
 
         // UI 状态
         private string userInput = "";
@@ -36,6 +38,9 @@ namespace UnityEditorAIAssistant
         private int _lastCacheMissTokens = 0;
         private int _lastTotalTokens = 0;
 
+        // 用于记录多个代码块的独立滚动位置
+        private Dictionary<string, Vector2> _codeBlockScrollStates = new Dictionary<string, Vector2>();
+
         // ==========================================
         // 2. 核心数据结构与事件
         // ==========================================
@@ -48,7 +53,7 @@ namespace UnityEditorAIAssistant
         private List<Tool> toolList = new List<Tool>();
 
         // ==========================================
-        // 3. 菜单入口与 GUI 渲染
+        // 3. 菜单入口与生命周期
         // ==========================================
         [MenuItem("Tools/AI 游戏开发助手")]
         public static void ShowWindow()
@@ -59,6 +64,13 @@ namespace UnityEditorAIAssistant
 
         private void OnEnable()
         {
+            // 防止 Unity 编译代码 (Domain Reload) 导致 UI 永久锁死
+            isRequesting = false;
+            pendingAssetRefresh = false;
+
+            // 统一使用 EditorApplication.update 处理重绘，避免跨线程报错
+            EditorApplication.update += OnEditorUpdate;
+
             apiUrl = EditorPrefs.GetString("LLM_API_URL", apiUrl);
             apiKey = EditorPrefs.GetString("LLM_API_KEY", apiKey);
             modelName = EditorPrefs.GetString("LLM_MODEL_NAME", modelName);
@@ -69,7 +81,6 @@ namespace UnityEditorAIAssistant
             _showApiSettings = EditorPrefs.GetBool("LLM_SHOW_API_SETTINGS", true);
             _showFunctionSettings = EditorPrefs.GetBool("LLM_SHOW_FUNC_SETTINGS", true);
 
-            // 【新增】：窗口打开时，读取上一次保存的 Token 使用量
             _lastCompletionTokens = EditorPrefs.GetInt("LLM_TOKENS_COMPLETION", 0);
             _lastPromptTokens = EditorPrefs.GetInt("LLM_TOKENS_PROMPT", 0);
             _lastCacheHitTokens = EditorPrefs.GetInt("LLM_TOKENS_CACHE_HIT", 0);
@@ -83,7 +94,7 @@ namespace UnityEditorAIAssistant
             _systemMessageList.Add(new Message
             {
                 role = "system",
-                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你**必须**调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！"
+                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！"
             });
 
             if (this != null)
@@ -97,6 +108,8 @@ namespace UnityEditorAIAssistant
 
         private void OnDisable()
         {
+            EditorApplication.update -= OnEditorUpdate;
+
             EditorPrefs.SetString("LLM_API_URL", apiUrl);
             EditorPrefs.SetString("LLM_API_KEY", apiKey);
             EditorPrefs.SetString("LLM_MODEL_NAME", modelName);
@@ -107,21 +120,29 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetBool("LLM_SHOW_API_SETTINGS", _showApiSettings);
             EditorPrefs.SetBool("LLM_SHOW_FUNC_SETTINGS", _showFunctionSettings);
 
-            // 【新增】：窗口关闭时，保存当前的 Token 使用量
             EditorPrefs.SetInt("LLM_TOKENS_COMPLETION", _lastCompletionTokens);
             EditorPrefs.SetInt("LLM_TOKENS_PROMPT", _lastPromptTokens);
             EditorPrefs.SetInt("LLM_TOKENS_CACHE_HIT", _lastCacheHitTokens);
             EditorPrefs.SetInt("LLM_TOKENS_CACHE_MISS", _lastCacheMissTokens);
             EditorPrefs.SetInt("LLM_TOKENS_TOTAL", _lastTotalTokens);
+
             OnLLMResponse = null;
             OnLLMError = null;
         }
 
+        private void OnEditorUpdate()
+        {
+            if (isRequesting)
+            {
+                Repaint();
+            }
+        }
+
+        // ==========================================
+        // 4. GUI 渲染逻辑
+        // ==========================================
         private void OnGUI()
         {
-            // ==========================================
-            // API 设置 (可折叠)
-            // ==========================================
             _showApiSettings = EditorGUILayout.BeginFoldoutHeaderGroup(_showApiSettings, "API 设置");
             if (_showApiSettings)
             {
@@ -134,9 +155,6 @@ namespace UnityEditorAIAssistant
             EditorGUILayout.EndFoldoutHeaderGroup();
             EditorGUILayout.Space();
 
-            // ==========================================
-            // 功能设置 (可折叠)
-            // ==========================================
             _showFunctionSettings = EditorGUILayout.BeginFoldoutHeaderGroup(_showFunctionSettings, "功能设置");
             if (_showFunctionSettings)
             {
@@ -149,11 +167,10 @@ namespace UnityEditorAIAssistant
             EditorGUILayout.EndFoldoutHeaderGroup();
             EditorGUILayout.Space();
 
-            // ==========================================
-            // 对话历史
-            // ==========================================
             GUIStyle chatStyle = new GUIStyle(EditorStyles.wordWrappedLabel) { richText = true };
             GUILayout.Label("对话历史", EditorStyles.boldLabel);
+
+            float chatWidth = EditorGUIUtility.currentViewWidth - 50f;
 
             scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandHeight(true));
             foreach (var msg in _messageList)
@@ -161,7 +178,7 @@ namespace UnityEditorAIAssistant
                 if (msg.role == "user")
                 {
                     GUI.color = Color.cyan;
-                    GUILayout.Label($"[You]: {msg.content}", chatStyle);
+                    MarkdownRenderer.DrawSelectableText($"[You]: {msg.content}", chatStyle, chatWidth);
                 }
                 else if (msg.role == "assistant")
                 {
@@ -169,16 +186,17 @@ namespace UnityEditorAIAssistant
                     if (!string.IsNullOrEmpty(msg.reasoning_content))
                     {
                         GUI.color = Color.gray;
-                        GUILayout.Label($"[AI 思考中...]\n{msg.reasoning_content}", chatStyle);
+                        MarkdownRenderer.DrawSelectableText($"[AI 思考中...]\n{msg.reasoning_content}", chatStyle, chatWidth);
                         GUI.color = Color.white;
                     }
-                    string formattedContent = ParseMarkdownToRichText(msg.content);
-                    GUILayout.Label($"[AI]: {formattedContent}", chatStyle);
+
+                    GUILayout.Label("[AI]:", EditorStyles.boldLabel);
+                    MarkdownRenderer.DrawMarkdownContent(msg.content, chatStyle, chatWidth,_codeBlockScrollStates);
                 }
                 else if (msg.role == "tool")
                 {
                     GUI.color = Color.yellow;
-                    GUILayout.Label($"[Tool Result] {msg.name}: {msg.content}", chatStyle);
+                    MarkdownRenderer.DrawSelectableText($"[Tool Result] {msg.name}:\n{msg.content}", chatStyle, chatWidth);
                 }
                 GUI.color = Color.white;
             }
@@ -186,12 +204,8 @@ namespace UnityEditorAIAssistant
 
             GUILayout.FlexibleSpace();
 
-            // ==========================================
-            // 输入与发送操作区 (底部固定停靠栏)
-            // ==========================================
             EditorGUILayout.BeginVertical(GUI.skin.box);
 
-            // 渲染 Token 消耗统计 (仅在有过请求后显示)
             if (_lastTotalTokens > 0)
             {
                 float hitRate = _lastPromptTokens > 0 ? ((float)_lastCacheHitTokens / _lastPromptTokens) * 100f : 0f;
@@ -235,7 +249,7 @@ namespace UnityEditorAIAssistant
         }
 
         // ==========================================
-        // 4. 核心调度与工具执行逻辑
+        // 5. 核心调度与工具执行逻辑
         // ==========================================
         public void SendMessageToLLM(string role, string content)
         {
@@ -255,15 +269,13 @@ namespace UnityEditorAIAssistant
         public void ClearContext()
         {
             _messageList.Clear();
-
-            // 清空内存中的统计
             _lastCompletionTokens = 0;
             _lastPromptTokens = 0;
             _lastCacheHitTokens = 0;
             _lastCacheMissTokens = 0;
             _lastTotalTokens = 0;
+            _codeBlockScrollStates.Clear();
 
-            // 【新增】：清空对话时，把本地保存的数据也一并删掉
             EditorPrefs.DeleteKey("LLM_TOKENS_COMPLETION");
             EditorPrefs.DeleteKey("LLM_TOKENS_PROMPT");
             EditorPrefs.DeleteKey("LLM_TOKENS_CACHE_HIT");
@@ -286,7 +298,6 @@ namespace UnityEditorAIAssistant
                 toolList.Add(tool);
                 return true;
             }
-            Debug.LogWarning($"工具函数 {toolName} 已注册，无法重复注册");
             return false;
         }
 
@@ -304,21 +315,19 @@ namespace UnityEditorAIAssistant
                 messageList.AddRange(_systemMessageList);
                 messageList.AddRange(messages);
 
-                // 注意：由于提供的代码中未包含 LLMNetworkClient 类的实现，这里沿用了你原有的调用方式
                 LLMResponse response = await LLMNetworkClient.SendChatRequestAsync(
-                    apiUrl,
-                    apiKey,
-                    messageList.ToArray(),
-                    modelName,
-                    enableThinking,
-                    reasoningEffort.ToString().ToLower(),
-                    toolList.ToArray(),
-                    stopSequences
+                  apiUrl,
+                  apiKey,
+                  messageList.ToArray(),
+                  modelName,
+                  enableThinking,
+                  reasoningEffort.ToString().ToLower(),
+                  toolList.ToArray(),
+                  stopSequences
                 );
 
                 if (response != null)
                 {
-                    // 提取并更新 Token 消耗统计
                     if (response.usage != null)
                     {
                         _lastCompletionTokens = response.usage.completion_tokens;
@@ -332,6 +341,7 @@ namespace UnityEditorAIAssistant
                     {
                         Choice choice = response.choices[0];
                         AddMessage(choice.message);
+
                         if (choice.message.tool_calls != null && choice.message.tool_calls.Length == 0)
                         {
                             choice.message.tool_calls = null;
@@ -355,7 +365,15 @@ namespace UnityEditorAIAssistant
 
                         if (choice.finish_reason == "stop")
                         {
+                            // 1. 发出完成信号，UI 解锁
                             OnLLMResponse?.Invoke(choice.message.content ?? "");
+
+                            // 2. 【核心修复】：所有对话和操作都彻底结束后，检查是否需要统一刷新 Unity 资产
+                            if (pendingAssetRefresh)
+                            {
+                                pendingAssetRefresh = false;
+                                AssetDatabase.Refresh();
+                            }
                         }
                         else if (choice.finish_reason == "tool_calls")
                         {
@@ -364,6 +382,7 @@ namespace UnityEditorAIAssistant
                                 OnLLMError?.Invoke("工具调用次数超过限制，强制结束对话。");
                                 return;
                             }
+                            // 带着工具调用的结果，去请求下一轮
                             await GetLLMResponseAsync(_messageList.ToArray(), toolCallCount + 1);
                         }
                         else
@@ -375,7 +394,7 @@ namespace UnityEditorAIAssistant
             }
             catch (Exception e)
             {
-                Debug.LogError(e.Message);
+                Debug.LogError("AI 助手异常: " + e.Message);
                 OnLLMError?.Invoke(e.Message);
             }
         }
@@ -396,25 +415,6 @@ namespace UnityEditorAIAssistant
             {
                 return $"调用工具 {name} 时发生错误: {e.Message}";
             }
-        }
-
-        // ==========================================
-        // 5. 渲染辅助方法
-        // ==========================================
-        private string ParseMarkdownToRichText(string markdown)
-        {
-            if (string.IsNullOrEmpty(markdown)) return markdown;
-
-            string text = markdown;
-            text = Regex.Replace(text, @"```[^\n]*\n(.*?)```", "\n<color=#00FFFF>$1</color>\n", RegexOptions.Singleline);
-            text = Regex.Replace(text, @"\`(.*?)\`", "<color=#FF00FF>$1</color>");
-            text = Regex.Replace(text, @"\*\*(.*?)\*\*", "<b>$1</b>");
-            text = Regex.Replace(text, @"\*(.*?)\*", "<i>$1</i>");
-            text = Regex.Replace(text, @"^###\s(.*?)$", "<size=14><b><color=#FCE205>$1</color></b></size>", RegexOptions.Multiline);
-            text = Regex.Replace(text, @"^##\s(.*?)$", "<size=16><b><color=#FCE205>$1</color></b></size>", RegexOptions.Multiline);
-            text = Regex.Replace(text, @"^\#\s(.*?)$", "<size=18><b><color=#FCE205>$1</color></b></size>", RegexOptions.Multiline);
-
-            return text;
         }
     }
 }

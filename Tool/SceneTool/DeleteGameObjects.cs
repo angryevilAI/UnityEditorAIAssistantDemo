@@ -16,13 +16,13 @@ namespace UnityEditorAIAssistant.Tools
             var names = JArray.Parse(argsJson["names"].ToString());
             string success = "";
             string fail = "";
-            bool comfirm = EditorUtility.DisplayDialog(
+            bool confirm = EditorUtility.DisplayDialog(
                 "AI 操作确认",
                 $"AI 助手请求删除游戏对象: '{names}'\n\n你确定要删除它吗？",
                 "确定删除",
                 "取消"
             );
-            if (!comfirm)
+            if (!confirm)
             {
                 return "用户在弹窗中取消了删除操作";
             }
