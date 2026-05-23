@@ -8,18 +8,19 @@
 
 | 功能 | 说明 |
 |------|------|
-| 🤖 **LLM 多模型接入** | 兼容任何 OpenAI 格式的 API（DeepSeek、OpenAI、通义千问、Claude等） |
-| 🛠️ **Function Calling** | AI 可调用注册好的 Unity 编辑器函数，直接操作场景、物体、组件 |
-| 💬 **聊天窗口** | 内置对话界面，支持多轮上下文、用户消息与 AI 回复分离显示 |
+| 🤖 **LLM 多模型接入** | 兼容任何 OpenAI 格式的 API（DeepSeek、OpenAI、通义千问、Claude 等） |
+| 🛠️ **Function Calling** | AI 通过工具调用直接操作 Unity 编辑器 —— 创建/修改/删除物体、管理组件、读写文件 |
+| 💬 **聊天窗口** | 内置对话界面，支持多轮上下文，用户与 AI 消息分色显示 |
 | 🧠 **思考过程显示** | 支持显示模型的 reasoning/thinking 过程（如 DeepSeek R1） |
-| 🎨 **Markdown 渲染** | 代码块（带复制按钮+独立滚动）、表格、加粗/斜体/行内代码/标题自动着色 |
+| 🎨 **Markdown 渲染** | 代码块（带复制按钮 + 独立滚动）、表格、加粗/斜体/行内代码/标题自动着色 |
 | ⚡ **工具链自动循环** | 支持多轮工具调用，AI 可执行一系列操作后再给出最终回复 |
 | ↩️ **Undo 支持** | 所有 AI 操作默认注册 Undo，误操作一键 Ctrl+Z 撤销 |
-| 📊 **Token 消费统计** | 实时显示 token 用量、缓存命中率，关闭窗口自动持久化 |
-| 🔌 **一键扩展工具** | `[InitializeOnLoadMethod]` + `ToolRegister.AddSyncTool()` 即可注册 |
-| 💾 **配置自动持久化** | API URL/Key、模型名、设置项通过 `EditorPrefs` 自动保存 |
-| 🔒 **防误删保护** | 删除操作弹出确认对话框，用户取消后 AI 可以感知并调整策略 |
-| 🏠 **父对象支持** | 创建/修改物体时支持指定父对象，层级关系一目了然 |
+| 🔍 **反射级组件探查** | `GetComponentInfo` 可读取组件的字段/属性/方法及其当前值，`SetComponentProperty` 智能解析 Vector3/Color/Enum 等类型 |
+| 📂 **文件系统操作** | AI 可以直接读写项目文件、创建脚本/Shader/配置文件，自动创建目录 |
+| 📊 **Token 消费统计** | 实时显示 token 用量、缓存命中率、总消耗 |
+| 🔒 **安全保护** | 删除操作弹出确认弹窗；文件系统限定项目根目录内，禁止越界读写 |
+| 🔌 **一键扩展工具** | `[InitializeOnLoadMethod]` + `ToolRegister.AddSyncTool()` 一行注册 |
+| 💾 **配置持久化** | API URL/Key、模型名、折叠面板状态、Token 统计通过 `EditorPrefs` 自动保存 |
 
 ---
 
@@ -27,25 +28,41 @@
 
 ```
 Assets/Editor/
-├── LLMEditorAssistant.cs      # 主窗口 UI + 核心调度逻辑
-├── LLMDataTypes.cs             # 数据模型（Message/LLMRequest/LLMResponse/Tool等）
-├── LLMNetworkClient.cs         # HTTP 网络层（复用 HttpClient）
-├── MarkdownRenderer.cs         # 富文本渲染器（代码块/表格/行内格式）
-└── Tool/
-    ├── ToolRegister.cs         # 工具注册中心（AddSyncTool / AddAsyncTool）
-    ├── ComponentTool.cs        # 组件管理工具（添加组件）
-    └── SceneTool/
-        ├── SceneTool.cs        # 场景工具注册入口（AutoRegister）
-        ├── GetAllGameObjectsInfo.cs        # 获取所有游戏对象信息
-        ├── GetSelectedGameObjectsInfo.cs   # 获取选中对象信息
-        ├── GetGameObjectInfo.cs            # 按名称查询对象
-        ├── CreateGameObject.cs             # 创建空白对象（仅Transform）
-        ├── CreatePrimitive.cs              # 创建基础几何体
-        ├── AlterGameObject.cs              # 修改对象属性
-        ├── DeleteGameObject.cs             # 删除单个对象
-        ├── DeleteGameObjects.cs            # 批量删除对象
-        ├── GetSceneViewVisibleGameObjects.cs  # Scene视口可见对象
-        └── GetGameViewVisibleGameObjects.cs   # Game视口可见对象
+├── LLMEditorAssistant.cs              # 主窗口 UI + 核心调度逻辑
+├── LLMDataTypes.cs                     # 数据模型（Message/LLMRequest/LLMResponse/Tool等）
+├── LLMNetworkClient.cs                 # HTTP 网络层（复用 HttpClient 单例）
+├── MarkdownRenderer.cs                 # 富文本渲染器（代码块/表格/行内格式）
+├── Tool/
+│   ├── ToolRegister.cs                 # 工具注册中心（AddSyncTool / AddAsyncTool）
+│   │
+│   ├── ComponentTool/                  # 🧩 组件管理工具集
+│   │   ├── ComponentTool.cs            #   注册入口 + FindType 类型查找辅助
+│   │   ├── AddComponent.cs             #   添加组件
+│   │   ├── RemoveComponent.cs          #   删除组件（确认弹窗 + Undo，Transform不可删）
+│   │   ├── GetComponentInfo.cs         #   反射读取组件完整信息（字段/属性/方法+当前值）
+│   │   └── SetComponentProperty.cs     #   智能修改组件属性（支持 Vector3/Color/Enum 自动解析）
+│   │
+│   ├── SceneTool/                      # 🎬 场景物体管理工具集
+│   │   ├── SceneTool.cs                #   注册入口（10个工具）
+│   │   ├── GetAllGameObjectsInfo.cs    #   获取所有游戏对象信息
+│   │   ├── GetSelectedGameObjectsInfo.cs  # 获取选中对象信息
+│   │   ├── GetGameObjectInfo.cs        #   按名称查询对象
+│   │   ├── CreateGameObject.cs         #   创建空白对象（仅Transform）
+│   │   ├── CreatePrimitive.cs          #   创建基础几何体（Cube/Sphere/Cylinder等）
+│   │   ├── AlterGameObject.cs          #   修改对象属性（改名/移动/旋转/缩放/层级/父对象）
+│   │   ├── DeleteGameObject.cs         #   删除单个对象（确认弹窗 + Undo）
+│   │   ├── DeleteGameObjects.cs        #   批量删除对象（确认弹窗 + Undo）
+│   │   ├── GetSceneViewVisibleGameObjects.cs # Scene视口视锥可见对象
+│   │   └── GetGameViewVisibleGameObjects.cs  # Game视口视锥可见对象
+│   │
+│   └── FileSystemTool/                 # 📁 文件系统工具集
+│       ├── FileSystemTool.cs           #   注册入口
+│       ├── GetAllFilesInDirectory.cs   #   列出目录下所有文件/文件夹
+│       ├── ReadFile.cs                 #   读取文件（text/line/byte + 编码选择）
+│       ├── WriteFile.cs                #   写入文件（自动创建目录）
+│       ├── CreateDirectory.cs          #   创建文件夹
+│       ├── DeleteFile.cs               #   删除文件（确认弹窗）
+│       └── RemoveDirectory.cs          #   删除文件夹（确认弹窗 + .meta 文件同步清理）
 ```
 
 > **依赖**：`com.unity.nuget.newtonsoft-json`（通过 Package Manager 安装）
@@ -62,7 +79,7 @@ Assets/Editor/
 
 通过 **Window → Package Manager** 安装 `Newtonsoft Json`：
 - 包名：`com.unity.nuget.newtonsoft-json`
-- 或搜索 "Newtonsoft" 安装
+- 或搜索 "Newtonsoft" 后安装
 
 ### 3️⃣ 打开窗口
 
@@ -77,18 +94,18 @@ Unity 顶部菜单栏 → **Tools** → **AI 游戏开发助手**
 | **模型名称** | 使用的模型名 | `deepseek-v4-flash` |
 | **启用思考过程** | 是否显示推理过程（reasoning_content） | ✅ 开启 |
 | **思考强度** | Low / Medium / High / XHigh | High |
-| **最大工具调用次数** | 单轮对话中 AI 最多连续调用几次工具 | 10 |
+| **最大工具调用次数** | 单轮中 AI 最多连续调用几次工具 | 10 |
 
 > 💡 想换模型？改 `API URL` 和 `模型名称` 即可：
-> - OpenAI：`https://api.openai.com/v1/chat/completions` + `gpt-4o`
-> - 通义千问：`https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions` + `qwen-max`
-> - Claude（OpenAI 兼容代理）：对应代理地址 + `claude-sonnet-4-20250514`
+> - **OpenAI**：`https://api.openai.com/v1/chat/completions` + `gpt-4o`
+> - **通义千问**：`https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions` + `qwen-max`
+> - **Claude（代理）**：对应代理地址 + `claude-sonnet-4-20250514`
 
 ### 5️⃣ 开始对话
 
-在底部输入框输入需求 → 点击 **发送 (Send)**，AI 会思考并在需要时自动调用工具操作场景。所有输入框支持多行文本。
+在底部输入框输入需求 → 点击 **发送 (Send)**，AI 会思考并在需要时自动调用工具操作编辑器。
 
-> ⚠️ 所有 `DeleteGameObject` 和 `DeleteGameObjects` 操作都会弹出确认对话框，点击「取消」AI 会收到反馈并调整策略。
+> ⚠️ 所有 **删除** 操作（物体/组件/文件）都会弹出确认对话框，取消后 AI 会收到反馈并调整策略。
 
 ### 6️⃣ 清空与重来
 
@@ -102,31 +119,60 @@ Unity 顶部菜单栏 → **Tools** → **AI 游戏开发助手**
 
 | 工具名 | 功能 | 参数 |
 |--------|------|------|
-| `GetAllGameObjectsInfo` | 获取场景中**所有**游戏对象的完整信息（Transform/组件/标签/层级/活跃状态/父对象） | 无 |
-| `GetSelectedGameObjectsInfo` | 获取当前 Hierarchy 中**选中**的游戏对象信息 | 无 |
-| `GetGameObjectInfo` | 按名称查询**指定**游戏对象的详细信息 | `name` |
-| `GetSceneViewVisibleGameObjects` | 获取 Scene 窗口（开发者视角）视锥体内可见的、含 Renderer 的对象，含距摄像机距离 | 无 |
-| `GetGameViewVisibleGameObjects` | 获取 Game 窗口（玩家视角）视锥体内可见的、含 Renderer 的对象，含距摄像机距离 | 无 |
+| `GetAllGameObjectsInfo` | 获取场景中**所有**游戏对象的完整信息（含 Transform/组件列表/标签/层级/活跃/静态/父对象） | 无 |
+| `GetSelectedGameObjectsInfo` | 获取当前 Hierarchy **选中**的游戏对象信息 | 无 |
+| `GetGameObjectInfo` | 按名称查询**指定**游戏对象 | `name` |
+| `GetSceneViewVisibleGameObjects` | Scene 窗口视锥体内可见、含 Renderer 的对象（含到摄像机距离） | 无 |
+| `GetGameViewVisibleGameObjects` | Game 窗口视锥体内可见、含 Renderer 的对象（含到摄像机距离） | 无 |
 
-> 每个查询工具返回 JSON 格式的完整信息：name、transform（position/rotation/scale）、layer、tag、active、is_static、components 列表、parent。视口可见工具还包含 renderer_type + distance_to_camera。
+> 全部返回 JSON 格式，含 name/transform/position/rotation/scale/layer/tag/active/is_static/components/parent 等字段。视口可见工具额外包含 renderer_type + distance_to_camera。
 
 ### ✏️ 场景创建/修改工具
 
 | 工具名 | 功能 | 关键参数 |
 |--------|------|----------|
-| `CreateGameObject` | 创建空白游戏对象（仅 Transform 组件） | `name`**必填**；可选：position/rotation/scale/tag/layer/parent |
-| `CreatePrimitive` | 创建基础几何体（带 MeshRenderer + Collider） | `name`+`type`**必填**；type 限定枚举：Cube/Sphere/Cylinder/Capsule/Plane/Quad |
-| `AlterGameObject` | 修改游戏对象（改名、移动、旋转、缩放、改标签/层级、重新指定父对象） | `name`**必填**；全部可选。设为场景根物体传 `"null"` |
-| `DeleteGameObject` | 删除单个游戏对象（确认弹窗 + Undo） | `name` |
-| `DeleteGameObjects` | 批量删除多个游戏对象（确认弹窗 + Undo） | `names`（字符串数组） |
+| `CreateGameObject` | 创建空白游戏对象（仅 Transform） | `name`(必填) + 可选 position/rotation/scale/tag/layer/parent |
+| `CreatePrimitive` | 创建基础几何体（带 MeshRenderer + Collider） | `name`+`type`(必填)；type 枚举：Cube/Sphere/Cylinder/Capsule/Plane/Quad |
+| `AlterGameObject` | 修改对象（改名/移动/旋转/缩放/标签/层级/父对象） | `name`(必填)，设场景根物体传 `"null"` |
+| `DeleteGameObject` | 删除单个对象（确认弹窗 + Undo） | `name` |
+| `DeleteGameObjects` | 批量删除对象（确认弹窗 + Undo） | `names`（字符串数组） |
 
-> 🔄 所有创建/修改/删除操作都通过 `Undo.RegisterCreatedObjectUndo` / `Undo.RecordObject` / `Undo.DestroyObjectImmediate` 注册 Undo，Ctrl+Z 可一键还原。
+> 🔄 所有操作通过 `Undo.RegisterCreatedObjectUndo` / `Undo.RecordObject` / `Undo.DestroyObjectImmediate` 注册，Ctrl+Z 可一键还原。
 
-### 🧩 组件工具
+### 🧩 组件管理工具
 
 | 工具名 | 功能 | 参数 |
 |--------|------|------|
-| `AddComponent` | 为指定游戏对象添加组件 | `gameObjectName` + `componentType`（如 Rigidbody、BoxCollider、Light 等类型名） |
+| `AddComponent` | 为对象添加组件（自动搜索 UnityEngine. + 所有程序集） | `name` + `component`（如 Rigidbody、Light） |
+| `RemoveComponent` | 删除组件（弹窗确认 + Undo，Transform 不可删） | `name` + `component` |
+| `GetComponentInfo` | 反射读取组件完整信息（public 字段/属性名+类型+当前值、方法签名） | `name` + `component` |
+| `SetComponentProperty` | 修改组件属性值（智能类型解析，见下文） | `name`+`component`+`property`+`value` |
+
+**`SetComponentProperty` 的智能类型解析：**
+
+| 参数值格式 | 解析目标 | 示例 |
+|-----------|----------|------|
+| 纯数字文本 | `int` / `float` | `"1.5"` → float, `"42"` → int |
+| `"true"` / `"false"` | `bool` | `"true"` |
+| 枚举成员名 | `Enum` | `"Directional"` → LightType.Directional |
+| `[x, y, z]` | `Vector3` | `"[1.0, 2.0, 3.0]"` |
+| `[x, y]` | `Vector2` | `"[0.5, 1.0]"` |
+| `#RRGGBB` / `#RRGGBBAA` | `Color` | `"#FF0000"` → 红色, `"[1,0,0,1]"` 也支持 |
+
+> 💡 使用前建议先调 `GetComponentInfo` 确认准确的属性变量名。
+
+### 📂 文件系统工具
+
+| 工具名 | 功能 | 参数 |
+|--------|------|------|
+| `GetAllFilesInDirectory` | 列出目录下所有文件/文件夹（不填默认为 Assets） | `directory`（可选，相对路径） |
+| `ReadFile` | 读取文件内容，支持 text/line/byte 模式 + 编码选择 | `filePath`+`readType`(必填)；`encoding`(可选：utf-8/gbk/utf-16le/utf-16be) |
+| `WriteFile` | 写入文件内容（自动创建不存在的父目录，对话结束后统一刷新资产面板） | `filePath`+`content`(必填) |
+| `CreateDictionary` | 创建文件夹（支持嵌套路径） | `path`(必填) |
+| `DeleteFile` | 删除文件（确认弹窗） | `filePath`(必填) |
+| `RemoveDirectory` | 删除文件夹及其全部内容（确认弹窗 + 自动清理 .meta） | `path`(必填) |
+
+> 🔒 **安全限制**：所有文件操作限定在 Unity 项目根目录内，越界访问会返回安全错误。
 
 ---
 
@@ -139,61 +185,61 @@ LLMEditorAssistant.SendMessageToLLM()
   ↓
 LLMNetworkClient.SendChatRequestAsync()  ← HTTP → LLM API
   ↓
-API 返回 → 解析 JSON → 提取 Message (role/tool_calls/reasoning_content)
+API 返回 → 解析 JSON → 提取 tool_calls / reasoning_content / content
   ↓
-┌─ 是 tool_calls? ──→ ExecuteToolCallAsync()
-│                          ↓
-│                    查询 toolFunctionMap → 执行 C# 函数
-│                          ↓
-│                    返回 JSON 字符串 → 作为 tool 角色消息加入对话
-│                          ↓
-│                    递归调用 GetLLMResponseAsync() (下一轮)
-│                          ↓
-└─ 是 finish_reason=stop? ──→ 显示 AI 回复 + 释放 UI
+┌─ tool_calls? ───→ ExecuteToolCallAsync()
+│                        ↓
+│                  查询 _toolFunctionMap → 执行 C# 函数
+│                        ↓
+│                  结果作为 tool 角色消息加入对话
+│                        ↓
+│                  递归 GetLLMResponseAsync() (下一轮)
+│                        ↓
+└─ finish_reason=stop? → 显示 AI 回复 + 解锁 UI + 统一刷新 AssetDatabase
      ↓
-   finish_reason 其他? ──→ 报错
+   其他 finish_reason  → 报错提示
 ```
 
-- 每轮工具调用计数，超过 `maxToolCallTimes` → 强制停止
-- `pendingAssetRefresh` 标记所有工具操作完毕后统一执行 `AssetDatabase.Refresh()`
-- `EditorPrefs` 持久化所有配置和 Token 统计
+**关键设计：**
+- 工具调用超出 `maxToolCallTimes` → 强制停止，防止无限循环
+- `pendingAssetRefresh` 标记 → 工具链全部结束后统一刷新 AssetDatabase，避免频繁刷新导致卡顿
+- `EditorPrefs` 持久化 → 所有 API 配置、折叠面板状态、Token 统计跨会话保存
+- 复用 `HttpClient` 单例 → 避免 TCP 端口耗尽
+- **Domain Reload 安全** → `OnEnable` 重置 `isRequesting = false`，防止重新编译后 UI 锁死
 
 ---
 
-## 💡 使用提示
-
-### 高效对话技巧
-
-- **明确需求**：描述越具体，AI 操作越准确（如"在 (0, 1, 0) 位置创建一个名为 Wall 的 Cube"）
-- **迭代调整**：先说"创建一个红色 Cube"，再说"把它放大到 (2, 1, 1)"，AI 会分步执行
-- **AI 能感知场景**：用"场景里有哪些物体？"开始，AI 会先查询再操作
-- **批量操作**："删掉所有名字以 Temp 开头的物体" → AI 会先用查询工具获取信息再调用批量删除
-
-### 常见场景示例
+## 💡 使用场景示例
 
 ```
-🎯 "帮我创建一个场景：地面是一个大 Plane，上面有 3 个不同颜色的球体排成一行"
-  → AI 会依次调用 CreatePrimitive(Plane) + CreatePrimitive(Sphere) ×3 + 调 AlterGameObject 调整位置
+🎯 "帮我建一个场景：地面用 Plane，上面摆 3 个不同颜色的球体排成一行"
+  → AI 调用 CreatePrimitive(Plane) → CreatePrimitive(Sphere)×3 → AddComponent(Light)→SetComponentProperty(color)
 
 🎯 "把场景里所有 Cube 的缩放改为 (2, 1, 1)"
-  → AI 调用 GetAllGameObjectsInfo 或 GetGameViewVisibleGameObjects 找到 Cube 后逐一 AlterGameObject
+  → AI 调用 GetAllGameObjectsInfo → 筛选 Cube → 逐个 AlterGameObject
 
-🎯 "给玩家角色添加一个 Rigidbody 和 BoxCollider"
-  → AI 调用 GetGameObjectInfo 确认对象存在 → AddComponent 逐个添加
+🎯 "给玩家角色添加 Rigidbody 和 BoxCollider，调整质量设为 10"
+  → GetGameObjectInfo → AddComponent(Rigidbody) → AddComponent(BoxCollider) → SetComponentProperty(mass=10)
 
-🎯 "把 Main Camera 的父对象设为空，放到根节点"
-  → AI 调用 AlterGameObject(name="Main Camera", parent="null")
+🎯 "帮我生成一个移动脚本放在 Assets/Scripts/ 下"
+  → WriteFile(filePath="Assets/Scripts/PlayerMovement.cs", content="...")
+
+🎯 "看看 Assets 目录下有什么文件"
+  → GetAllFilesInDirectory → 返回完整文件列表
+
+🎯 "这个 Light 的强度我要调到 2.0，颜色改成暖黄色"
+  → GetComponentInfo → SetComponentProperty(Light, intensity, "2.0") → SetComponentProperty(Light, color, "#FFD700")
 ```
 
 ---
 
 ## 🔌 如何添加自定义工具
 
-项目设计了简洁的工具注册体系，一行代码即可注册新工具。
+工具系统设计极简，新建 C# 文件 + 一个注册方法即可。
 
 ### 快速模板
 
-在 `Tool/` 目录下新建 C# 文件，写入以下模板：
+在 `Tool/` 下新建文件（或创建自己的工具子目录），写入：
 
 ```csharp
 using UnityEngine;
@@ -210,7 +256,7 @@ namespace UnityEditorAIAssistant.Tools
         [InitializeOnLoadMethod]
         public static void AutoRegister()
         {
-            // 注册同步工具（推荐，大部分场景用这个）
+            // 推荐：同步工具
             ToolRegister.AddSyncTool(
                 toolName: "SetTimeScale",
                 description: "设置游戏的时间缩放 (Time.timeScale)",
@@ -228,7 +274,7 @@ namespace UnityEditorAIAssistant.Tools
 
         private static string SetTimeScale(string args)
         {
-            // args 是 JSON 字符串，由 AI 填充
+            // args 是 AI 填充的 JSON 字符串
             var json = JsonConvert.DeserializeObject<Dictionary<string, object>>(args);
             float scale = Convert.ToSingle(json["scale"]);
             Time.timeScale = scale;
@@ -240,41 +286,38 @@ namespace UnityEditorAIAssistant.Tools
 
 ### 参数类型参考
 
-`ToolProperty` 支持以下类型：
-
-| ToolType | C# 映射 | 说明 | 额外要求 |
-|----------|---------|------|----------|
-| `String` | `string` | 文本参数 | 可选传 `enumValues` 限制选项 |
-| `Number` | `float/double` | 数值参数 | — |
-| `Integer` | `int` | 整数参数 | — |
-| `Boolean` | `bool` | 布尔参数 | — |
-| `Array` | `JArray/list` | 数组参数 | **必须传 `items`** |
-| `Object` | `JObject/dict` | 嵌套对象参数 | **必须传 `properties`** |
+| ToolType | 说明 | 额外要求 |
+|----------|------|----------|
+| `String` | 文本参数 | 可选传 `enumValues` 限制 AI 选项 |
+| `Number` | 浮点数 | — |
+| `Integer` | 整数 | — |
+| `Boolean` | 布尔值 | — |
+| `Array` | 数组 | **必须传 `items`** |
+| `Object` | 嵌套对象 | **必须传 `properties`** |
 
 ```csharp
-// 带枚举值（AI 只能从中选择）
-new ToolProperty(ToolType.String, "材质类型", new[] { "Standard", "URP/Lit", "HDRP/Lit" })
+// 带枚举限制（AI 只能从中选）
+new ToolProperty(ToolType.String, "渲染管线", new[] { "Standard", "URP", "HDRP" })
 
 // 数组参数（必须指定 items）
-new ToolProperty(ToolType.Array, "目标对象名称列表",
+new ToolProperty(ToolType.Array, "目标对象列表",
     new ToolProperty(ToolType.String, "游戏对象名称"))
 
 // 嵌套对象参数（必须指定 properties）
-new ToolProperty(ToolType.Object, "颜色配置", items: null, properties: new Dictionary<string, ToolProperty>
+new ToolProperty(ToolType.Object, "颜色", null, null, new Dictionary<string, ToolProperty>
 {
-    { "r", new ToolProperty(ToolType.Number, "红色分量 0-1") },
-    { "g", new ToolProperty(ToolType.Number, "绿色分量 0-1") },
-    { "b", new ToolProperty(ToolType.Number, "蓝色分量 0-1") },
-    { "a", new ToolProperty(ToolType.Number, "透明度 0-1") }
+    { "r", new ToolProperty(ToolType.Number, "红 0-1") },
+    { "g", new ToolProperty(ToolType.Number, "绿 0-1") },
+    { "b", new ToolProperty(ToolType.Number, "蓝 0-1") },
 })
 
-// 无参数工具：parameters 传 null
-ToolRegister.AddSyncTool("ToggleMaximizeGameView", "最大化/还原 Game 窗口", null, ToggleMaximizeGameView);
+// 无参数工具传 null
+ToolRegister.AddSyncTool("ToggleMaximize", "最大化/还原 Game 窗口", null, ToggleMaximize);
 ```
 
 ### 异步工具
 
-如果工具需要执行异步操作（如等待 AssetBundle 加载、网络请求等），使用 `AddAsyncTool`：
+需要异步操作（如网络请求、AssetBundle 加载）时用 `AddAsyncTool`：
 
 ```csharp
 ToolRegister.AddAsyncTool(
@@ -283,10 +326,8 @@ ToolRegister.AddAsyncTool(
     parameters: new ToolArguments { /* ... */ },
     function: async (args) =>
     {
-        // 异步逻辑
         using var client = new HttpClient();
         var data = await client.GetByteArrayAsync(url);
-        // ...
         return "下载完成";
     }
 );
@@ -294,43 +335,25 @@ ToolRegister.AddAsyncTool(
 
 ### 最佳实践
 
-1. **描述要精确** — `description` 越清晰，AI 越不会误用。例如"删除单个游戏对象"而非简单的"删除"
-2. **用枚举约束选项** — 当参数只能取固定值时，用 `enumValues` 限制，避免 AI 传无效值
-3. **返回有用信息** — 函数返回的字符串会作为 tool 消息发给 AI，包含关键信息辅助决策
-4. **用 Undo** — 修改场景的操作记得注册 Undo（`Undo.RecordObject` / `Undo.RegisterCreatedObjectUndo`）
-5. **命名空间** — 工具类统一使用 `UnityEditorAIAssistant.Tools` 命名空间
-6. **异常处理** — 捕获所有异常并返回友好的错误信息，AI 可以据此调整参数重试
-
----
-
-## ⚙️ 架构细节
-
-### 核心循环
-
-1. **消息组装** → system prompt + 对话历史拼接
-2. **请求发送** → HTTP POST 到 LLM API（流式：否）
-3. **响应解析** → JSON 反序列化为 `LLMResponse`
-4. **工具调度** → 若 `tool_calls` 存在，逐个执行并收集结果
-5. **递归重入** → 工具结果作为新消息加入对话，继续请求（上限 `maxToolCallTimes`）
-6. **完成收尾** → `finish_reason=stop` 时解锁 UI，刷新 AssetDatabase
-
-### 关键设计
-
-- **复用 HttpClient（单例）** — 避免 TCP 端口耗尽，提升性能
-- **EditorPrefs 持久化** — API 配置、折叠面板状态、Token 统计跨会话保持
-- **Domain Reload 安全** — `OnEnable()` 中重置 `isRequesting = false`，防止重新编译后 UI 锁死
-- **重绘调度** — 使用 `EditorApplication.update` 统一驱动重绘，避免跨线程报错
-- **`pendingAssetRefresh`** — 标记位在工具调用链全部执行完毕后统一刷新 AssetDatabase，避免频繁刷新
+1. **描述要精确** — `description` 越清晰，AI 越不会误用
+2. **用枚举约束选项** — 固定选项用 `enumValues` 限制，避免 AI 传无效值
+3. **返回有用信息** — 函数返回字符串会作为 tool 消息发给 AI，辅助决策
+4. **用 Undo** — 修改场景的操作记得 `Undo.RecordObject` / `Undo.RegisterCreatedObjectUndo`
+5. **异常处理** — 捕获异常并返回友好错误信息，AI 可据其调整重试
+6. **命名空间统一** — 使用 `UnityEditorAIAssistant.Tools`
+7. **用 `pendingAssetRefresh`** — 创建/修改文件的工具设此标记，避免频繁刷新
 
 ---
 
 ## 📋 系统 Prompt
 
-AI 的系统 Prompt 为：
+```text
+你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。
+只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，
+绝对不要仅用文字描述步骤！
+```
 
-> "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！"
-
-这确保了 AI **知行合一**，不会只停留在"建议怎么做"的阶段。
+> 这确保了 AI **知行合一**，不会停留在"建议怎么做"的阶段。
 
 ---
 
