@@ -9,14 +9,16 @@
 | 功能 | 说明 |
 |------|------|
 | 🤖 **LLM 多模型接入** | 兼容任何 OpenAI 格式的 API（DeepSeek、OpenAI、通义千问、Claude 等） |
-| 🛠️ **Function Calling** | AI 通过工具调用直接操作 Unity 编辑器 —— 创建/修改/删除物体、管理组件、读写文件 |
+| 🛠️ **Function Calling** | AI 通过工具调用直接操作 Unity 编辑器 —— 创建/修改/删除物体、管理组件、读写文件、移动文件、高亮资源 |
 | 💬 **聊天窗口** | 内置对话界面，支持多轮上下文，用户与 AI 消息分色显示 |
 | 🧠 **思考过程显示** | 支持显示模型的 reasoning/thinking 过程（如 DeepSeek R1） |
 | 🎨 **Markdown 渲染** | 代码块（带复制按钮 + 独立滚动）、表格、加粗/斜体/行内代码/标题自动着色 |
 | ⚡ **工具链自动循环** | 支持多轮工具调用，AI 可执行一系列操作后再给出最终回复 |
 | ↩️ **Undo 支持** | 所有 AI 操作默认注册 Undo，误操作一键 Ctrl+Z 撤销 |
 | 🔍 **反射级组件探查** | `GetComponentInfo` 可读取组件的字段/属性/方法及其当前值，`SetComponentProperty` 智能解析 Vector3/Color/Enum 等类型 |
-| 📂 **文件系统操作** | AI 可以直接读写项目文件、创建脚本/Shader/配置文件，自动创建目录 |
+| 📂 **文件系统操作** | AI 可以直接读写项目文件、创建/移动/删除脚本/Shader/配置文件，自动创建目录 |
+| 🔊 **控制台日志读取** | AI 可以直接读取 Unity Console 日志，辅助分析和排查报错 |
+| 🎯 **资源高亮定位** | AI 可以在 Project 面板中高亮选中指定文件或文件夹 |
 | 📊 **Token 消费统计** | 实时显示 token 用量、缓存命中率、总消耗 |
 | 🔒 **安全保护** | 删除操作弹出确认弹窗；文件系统限定项目根目录内，禁止越界读写 |
 | 🔌 **一键扩展工具** | `[InitializeOnLoadMethod]` + `ToolRegister.AddSyncTool()` 一行注册 |
@@ -35,13 +37,6 @@ Assets/Editor/
 ├── Tool/
 │   ├── ToolRegister.cs                 # 工具注册中心（AddSyncTool / AddAsyncTool）
 │   │
-│   ├── ComponentTool/                  # 🧩 组件管理工具集
-│   │   ├── ComponentTool.cs            #   注册入口 + FindType 类型查找辅助
-│   │   ├── AddComponent.cs             #   添加组件
-│   │   ├── RemoveComponent.cs          #   删除组件（确认弹窗 + Undo，Transform不可删）
-│   │   ├── GetComponentInfo.cs         #   反射读取组件完整信息（字段/属性/方法+当前值）
-│   │   └── SetComponentProperty.cs     #   智能修改组件属性（支持 Vector3/Color/Enum 自动解析）
-│   │
 │   ├── SceneTool/                      # 🎬 场景物体管理工具集
 │   │   ├── SceneTool.cs                #   注册入口（10个工具）
 │   │   ├── GetAllGameObjectsInfo.cs    #   获取所有游戏对象信息
@@ -55,14 +50,31 @@ Assets/Editor/
 │   │   ├── GetSceneViewVisibleGameObjects.cs # Scene视口视锥可见对象
 │   │   └── GetGameViewVisibleGameObjects.cs  # Game视口视锥可见对象
 │   │
-│   └── FileSystemTool/                 # 📁 文件系统工具集
-│       ├── FileSystemTool.cs           #   注册入口
-│       ├── GetAllFilesInDirectory.cs   #   列出目录下所有文件/文件夹
-│       ├── ReadFile.cs                 #   读取文件（text/line/byte + 编码选择）
-│       ├── WriteFile.cs                #   写入文件（自动创建目录）
-│       ├── CreateDirectory.cs          #   创建文件夹
-│       ├── DeleteFile.cs               #   删除文件（确认弹窗）
-│       └── RemoveDirectory.cs          #   删除文件夹（确认弹窗 + .meta 文件同步清理）
+│   ├── ComponentTool/                  # 🧩 组件管理工具集
+│   │   ├── ComponentTool.cs            #   注册入口
+│   │   ├── AddComponent.cs             #   添加组件
+│   │   ├── RemoveComponent.cs          #   删除组件（确认弹窗 + Undo，Transform不可删）
+│   │   ├── GetComponentInfo.cs         #   反射读取组件完整信息（字段/属性/方法+当前值）
+│   │   └── SetComponentProperty.cs     #   智能修改组件属性（支持 Vector3/Color/Enum 自动解析）
+│   │
+│   ├── FileSystemTool/                 # 📁 文件系统工具集
+│   │   ├── FileSystemTool.cs           #   注册入口
+│   │   ├── GetAllFilesInDirectory.cs   #   列出目录下所有文件/文件夹
+│   │   ├── ReadFile.cs                 #   读取文件（text/line/byte + 编码选择）
+│   │   ├── WriteFile.cs                #   写入文件（自动创建目录）
+│   │   ├── CreateDirectory.cs          #   创建文件夹
+│   │   ├── MoveFile.cs                 #   移动/重命名文件
+│   │   ├── MoveDirectory.cs            #   移动/重命名文件夹
+│   │   ├── DeleteFile.cs               #   删除文件（确认弹窗）
+│   │   └── RemoveDirectory.cs          #   删除文件夹（确认弹窗 + .meta 文件同步清理）
+│   │
+│   ├── EditorTool/                     # 🔧 编辑器实用工具集
+│   │   ├── EditorTool.cs               #   注册入口
+│   │   ├── GetConsoleMessages.cs       #   读取控制台日志（支持过滤错误/限制条数）
+│   │   └── HighlightAsset.cs           #   在 Project 面板高亮选中文件或文件夹
+│   │
+│   └── AssetTool/                      # 📦 资源管理工具集（预留，待扩展）
+│       └── AssetTool.cs                #   注册入口（当前为空）
 ```
 
 > **依赖**：`com.unity.nuget.newtonsoft-json`（通过 Package Manager 安装）
@@ -168,11 +180,23 @@ Unity 顶部菜单栏 → **Tools** → **AI 游戏开发助手**
 | `GetAllFilesInDirectory` | 列出目录下所有文件/文件夹（不填默认为 Assets） | `directory`（可选，相对路径） |
 | `ReadFile` | 读取文件内容，支持 text/line/byte 模式 + 编码选择 | `filePath`+`readType`(必填)；`encoding`(可选：utf-8/gbk/utf-16le/utf-16be) |
 | `WriteFile` | 写入文件内容（自动创建不存在的父目录，对话结束后统一刷新资产面板） | `filePath`+`content`(必填) |
-| `CreateDictionary` | 创建文件夹（支持嵌套路径） | `path`(必填) |
+| `CreateDirectory` | 创建文件夹（支持嵌套路径） | `path`(必填) |
+| `MoveFile` | 移动/重命名文件（使用 AssetDatabase，自动处理 .meta） | `origin_path`+`target_path`(必填) |
+| `MoveDirectory` | 移动/重命名文件夹（自动创建目标父目录，Unity 资产目录使用 AssetDatabase） | `origin_path`+`target_path`(必填) |
 | `DeleteFile` | 删除文件（确认弹窗） | `filePath`(必填) |
 | `RemoveDirectory` | 删除文件夹及其全部内容（确认弹窗 + 自动清理 .meta） | `path`(必填) |
 
 > 🔒 **安全限制**：所有文件操作限定在 Unity 项目根目录内，越界访问会返回安全错误。
+
+### 🔧 编辑器实用工具
+
+| 工具名 | 功能 | 参数 |
+|--------|------|------|
+| `GetConsoleMessages` | 读取 Unity 控制台日志，支持过滤和数量限制 | `limit`(可选，默认20) + `errors_only`(可选，布尔值) |
+| `HighlightAsset` | 在 Project 面板高亮并选中指定文件或文件夹 | `path`(必填，相对路径) |
+
+> `GetConsoleMessages` 兼容 Unity 2022 和 Unity 6000+ 的 Console 内部 API 差异。
+> `HighlightAsset` 结合 `PingObject` 和 `Selection.activeObject` 实现精准定位。
 
 ---
 
@@ -229,6 +253,15 @@ API 返回 → 解析 JSON → 提取 tool_calls / reasoning_content / content
 
 🎯 "这个 Light 的强度我要调到 2.0，颜色改成暖黄色"
   → GetComponentInfo → SetComponentProperty(Light, intensity, "2.0") → SetComponentProperty(Light, color, "#FFD700")
+
+🎯 "把 Assets/Shaders/ 文件夹改名为 Assets/Shaders_Old/"
+  → MoveDirectory(origin_path="Assets/Shaders", target_path="Assets/Shaders_Old")
+
+🎯 "帮我把 Console 报错信息读出来分析一下"
+  → GetConsoleMessages(limit=30, errors_only=true) → AI 分析错误原因并给出修复建议
+
+🎯 "高亮选中 Assets/Prefabs/Player.prefab"
+  → HighlightAsset(path="Assets/Prefabs/Player.prefab")
 ```
 
 ---
@@ -359,7 +392,7 @@ ToolRegister.AddAsyncTool(
 
 ## 📄 许可证
 
-MIT License
+本项目采用 MIT 许可证。详见 [LICENSE](./LICENSE) 文件。
 
 ---
 
