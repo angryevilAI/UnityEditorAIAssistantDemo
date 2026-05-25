@@ -41,6 +41,15 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "path" }
             }, RemoveDirectory);
+            ToolRegister.AddSyncTool("MoveDirectory","移动文件夹。路径相对于Unity项目根目录。",new ToolArguments
+            {
+                properties=new Dictionary<string, ToolProperty>
+                {
+                    {"origin_path",new ToolProperty(ToolType.String,"要移动文件夹的原相对路径")},
+                    {"target_path",new ToolProperty(ToolType.String,"要移动文件夹的目标相对路径")}
+                },
+                required= new string [] {"origin_path","target_path"}
+            },MoveDirectory);
             ToolRegister.AddSyncTool("WriteFile", "写入文本内容到指定文件。可以用来生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录，例如 'Assets/Scripts/MyScript.cs'", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
@@ -58,6 +67,15 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] {"filePath"}
             },DeleteFile);
+            ToolRegister.AddSyncTool("MoveFile","移动指定文件。路径相对于Unity项目根目录。",new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"origin_path",new ToolProperty(ToolType.String,"要移动文件的原相对路径")},
+                    {"target_path",new ToolProperty(ToolType.String,"要移动文件的目的相对路径")}
+                },
+                required = new string[] {"origin_path","target_path"}
+            },MoveFile);
         }
     }
 }

@@ -39,8 +39,6 @@ namespace UnityEditorAIAssistant.Tools
                 // 写入文件
                 File.WriteAllText(absFilePath, content);
                 
-                // 【核心修复】：不要在这里直接调用 AssetDatabase.Refresh()
-                // 而是设置一个标记，让主进程在对话全部结束时再统一刷新
                 LLMEditorAssistant.pendingAssetRefresh = true;
                 
                 return $"写入文件:{filePath}成功! (操作已挂起，对话结束后将统一刷新资产面板)";

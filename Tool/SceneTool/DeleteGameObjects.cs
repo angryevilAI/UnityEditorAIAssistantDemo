@@ -30,7 +30,7 @@ namespace UnityEditorAIAssistant.Tools
             {
                 foreach (var name in names)
                 {
-                    GameObject obj = GameObject.Find(name.ToString());
+                    GameObject obj = FindGameObject(name.ToString());
                     if (obj == null)
                     {
                         fail += name.ToString() + " ";

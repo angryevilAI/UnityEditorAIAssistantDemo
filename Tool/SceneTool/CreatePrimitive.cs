@@ -82,7 +82,7 @@ namespace UnityEditorAIAssistant.Tools
                     }
                     else
                     {
-                        parent = GameObject.Find(targetParent.ToString());
+                        parent = FindGameObject(targetParent.ToString());
                         if (parent == null)
                         {
                             return "该父对象不存在";

@@ -27,7 +27,7 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     if (!string.IsNullOrEmpty(parent.ToString()))
                     {
-                        var parentObj = GameObject.Find(parent.ToString());
+                        var parentObj = FindGameObject(parent.ToString());
                         if (parentObj != null)
                         {
                             obj.transform.SetParent(parentObj.transform, false);

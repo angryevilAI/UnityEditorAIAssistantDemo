@@ -14,7 +14,7 @@ namespace UnityEditorAIAssistant
             float height = style.CalcHeight(content, width);
             EditorGUILayout.SelectableLabel(text, style, GUILayout.Width(width), GUILayout.Height(height));
         }
-        public static void DrawMarkdownContent(string markdown, GUIStyle chatStyle, float chatWidth,Dictionary<string, Vector2> codeBlockScrollStates)
+        public static void DrawMarkdownContent(string markdown, GUIStyle chatStyle, float chatWidth, Dictionary<string, Vector2> codeBlockScrollStates)
         {
             if (string.IsNullOrEmpty(markdown)) return;
             string[] lines = markdown.Split('\n');
@@ -52,7 +52,7 @@ namespace UnityEditorAIAssistant
                     }
                     else
                     {
-                        DrawCodeBlock(currentCodeBlock, codeLanguage,codeBlockScrollStates);
+                        DrawCodeBlock(currentCodeBlock, codeLanguage, codeBlockScrollStates);
                         currentCodeBlock.Clear();
                         inCodeBlock = false;
                     }
@@ -105,7 +105,7 @@ namespace UnityEditorAIAssistant
 
             FlushTextBuffer();
             if (inTable) DrawTable(currentTable);
-            if (inCodeBlock) DrawCodeBlock(currentCodeBlock, codeLanguage,codeBlockScrollStates);
+            if (inCodeBlock) DrawCodeBlock(currentCodeBlock, codeLanguage, codeBlockScrollStates);
         }
         private static string ParseInlineRichText(string text)
         {
@@ -187,7 +187,9 @@ namespace UnityEditorAIAssistant
                 for (int j = 0; j < maxColumns; j++)
                 {
                     string cellContent = j < rows[i].Length ? rows[i][j] : "";
-                    GUIStyle tempStyle = new GUIStyle("box") { wordWrap = true, richText = true, padding = new RectOffset(6, 6, 6, 6) };
+                    GUIStyle tempStyle = new GUIStyle("box") { wordWrap = true, richText = true, padding = new RectOffset(6, 6, 6, 6) };       
+                    tempStyle.normal.textColor = EditorStyles.label.normal.textColor;
+
                     if (i == 0) tempStyle.fontStyle = FontStyle.Bold;
                     float h = tempStyle.CalcHeight(new GUIContent(cellContent), columnWidth);
                     if (h > maxRowHeight) maxRowHeight = h;
@@ -204,6 +206,9 @@ namespace UnityEditorAIAssistant
                         padding = new RectOffset(6, 6, 6, 6),
                         margin = new RectOffset(1, 1, 1, 1)
                     };
+
+                    cellStyle.normal.textColor = EditorStyles.label.normal.textColor;
+                    
                     if (i == 0) cellStyle.fontStyle = FontStyle.Bold;
                     EditorGUILayout.SelectableLabel(cellContent, cellStyle, GUILayout.Width(columnWidth), GUILayout.Height(maxRowHeight));
                 }

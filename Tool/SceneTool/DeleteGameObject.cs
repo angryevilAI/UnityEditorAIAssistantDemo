@@ -14,7 +14,7 @@ namespace UnityEditorAIAssistant.Tools
                 return "游戏对象名称参数错误";
             }
             var name = argsJson["name"].ToString();
-            var obj = GameObject.Find(name);
+            var obj = FindGameObject(name);
             if (obj == null)
             {
                 return "游戏对象不存在";

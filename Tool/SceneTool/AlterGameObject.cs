@@ -2,12 +2,16 @@ using UnityEngine;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using System;
+
+
 namespace UnityEditorAIAssistant.Tools
 {
     public static partial class SceneTool
     {
         private static string AlterGameObject(string args)
         {
+
             try
             {
                 var argsJson = JObject.Parse(args);
@@ -18,7 +22,7 @@ namespace UnityEditorAIAssistant.Tools
                     return "游戏对象名称参数错误";
                 }
 
-                var obj = GameObject.Find(argsJson["name"].ToString());
+                var obj = FindGameObject(argsJson["name"].ToString());
                 if (obj == null)
                 {
                     return "游戏对象不存在";
@@ -38,7 +42,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else
                         {
-                            var parentObj = GameObject.Find(parent.ToString());
+                            var parentObj = FindGameObject(parent.ToString());
                             if (parentObj != null)
                             {
                                 obj.transform.SetParent(parentObj.transform, false);
@@ -100,6 +104,27 @@ namespace UnityEditorAIAssistant.Tools
                         {
                             return "游戏对象缩放参数错误,格式应为 [x, y, z]";
                         }
+                    }
+                }
+
+                if(argsJson.TryGetValue("active",out JToken active))
+                {
+                    if(active != null)
+                    {
+                        try
+                        {
+                            bool isAcitvate=bool.Parse(active.ToString());
+                            obj.SetActive(isAcitvate);
+                            isAlter=true;
+                        }
+                        catch(Exception e)
+                        {
+                            return $"active解析发生错误:{e.Message}";
+                        }
+                    }
+                    else
+                    {
+                        return "游戏对象激活参数错误";
                     }
                 }
 

@@ -23,10 +23,10 @@ namespace UnityEditorAIAssistant.Tools
                 string propertyName = argsJson["property"].ToString();
                 string valueStr = argsJson["value"].ToString();
 
-                GameObject obj = GameObject.Find(name);
+                GameObject obj = SceneTool.FindGameObject(name);
                 if (obj == null) return "游戏对象不存在";
 
-                Type compType = ComponentTool.FindType(componentName);
+                Type compType = FindType(componentName);
                 if (compType == null) return "组件类型不存在";
 
                 Component comp = obj.GetComponent(compType);

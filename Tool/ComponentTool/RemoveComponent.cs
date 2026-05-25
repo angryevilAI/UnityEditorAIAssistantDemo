@@ -19,10 +19,10 @@ namespace UnityEditorAIAssistant.Tools
             if (String.IsNullOrEmpty(name)) return "游戏对象名称参数错误";
             if (String.IsNullOrEmpty(type)) return "组件类型参数错误";
 
-            GameObject gameObject = GameObject.Find(name);
+            GameObject gameObject = SceneTool.FindGameObject(name);
             if (gameObject == null) return "游戏对象不存在";
 
-            Type targetType = ComponentTool.FindType(type);
+            Type targetType = FindType(type);
             if (targetType == null) return "组件类型不存在";
 
             Component component = gameObject.GetComponent(type);

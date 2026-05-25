@@ -63,10 +63,13 @@ namespace UnityEditorAIAssistant.Tools
                 type = assembly.GetType(typeName);
                 if (type != null) return type;
 
-                // 针对 Unity 常见组件的特例：允许不带 UnityEngine 命名空间查找
+                // 针对 Unity 常见组件的特例：允许不带命名空间查找
                 if (!typeName.Contains("."))
                 {
                     type = assembly.GetType("UnityEngine." + typeName);
+                    if (type != null) return type;
+
+                    type = assembly.GetType("UnityEngine.UI." + typeName);
                     if (type != null) return type;
                 }
             }

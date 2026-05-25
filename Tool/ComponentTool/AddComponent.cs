@@ -13,12 +13,12 @@ namespace UnityEditorAIAssistant.Tools
             {
                 var name = argsJson["name"];
                 var componentType = argsJson["component"];
-                var obj = GameObject.Find(name);
+                var obj = SceneTool.FindGameObject(name);
                 if (obj == null)
                 {
                     return "游戏对象不存在";
                 }
-                Type targetType = ComponentTool.FindType(componentType);
+                Type targetType = FindType(componentType);
                 if (targetType == null)
                 {
                     return "组件类型不存在";
