@@ -50,7 +50,9 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required= new string [] {"origin_path","target_path"}
             },MoveDirectory);
-            ToolRegister.AddSyncTool("WriteFile", "写入文本内容到指定文件。可以用来生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录，例如 'Assets/Scripts/MyScript.cs'", new ToolArguments
+            ToolRegister.AddSyncTool("WriteFile", 
+            "写入文本内容到指定文件，写入完成需要先停止与用户对话让Unity重新加载。可以用来生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录，例如 'Assets/Scripts/MyScript.cs'", 
+            new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {

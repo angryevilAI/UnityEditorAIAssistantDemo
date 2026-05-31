@@ -17,6 +17,7 @@ namespace UnityEditorAIAssistant
         public string modelName = "deepseek-v4-flash";
         public ReasoningEffort reasoningEffort = ReasoningEffort.High;
         public bool enableThinking = true;
+        public bool enableStream = true;
         public string[] stopSequences = new string[0];
         public int maxToolCallTimes = 10;
 
@@ -75,6 +76,7 @@ namespace UnityEditorAIAssistant
             apiKey = EditorPrefs.GetString("LLM_API_KEY", apiKey);
             modelName = EditorPrefs.GetString("LLM_MODEL_NAME", modelName);
             enableThinking = EditorPrefs.GetBool("LLM_ENABLE_THINKING", enableThinking);
+            enableStream = EditorPrefs.GetBool("LLM_ENABLE_STREAM",enableStream);
             reasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
             maxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
 
@@ -114,6 +116,7 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetString("LLM_API_KEY", apiKey);
             EditorPrefs.SetString("LLM_MODEL_NAME", modelName);
             EditorPrefs.SetBool("LLM_ENABLE_THINKING", enableThinking);
+            EditorPrefs.SetBool("LLM_ENABLE_STREAM",enableStream);
             EditorPrefs.SetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
             EditorPrefs.SetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
 
@@ -159,6 +162,7 @@ namespace UnityEditorAIAssistant
             if (_showFunctionSettings)
             {
                 EditorGUI.indentLevel++;
+                enableStream=EditorGUILayout.Toggle("启动流式传输",enableStream);
                 enableThinking = EditorGUILayout.Toggle("启用思考过程", enableThinking);
                 reasoningEffort = (ReasoningEffort)EditorGUILayout.EnumPopup("思考强度", reasoningEffort);
                 maxToolCallTimes = EditorGUILayout.IntField("最大工具调用次数", maxToolCallTimes);

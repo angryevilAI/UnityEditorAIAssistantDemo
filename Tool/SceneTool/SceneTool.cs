@@ -72,15 +72,7 @@ namespace UnityEditorAIAssistant.Tools
             },
                 required = new string[] { "name" }
             }, AlterGameObject);
-            ToolRegister.AddSyncTool("DeleteGameObject", "删除单个游戏对象", new ToolArguments
-            {
-                properties = new Dictionary<string, ToolProperty>
-            {
-                {"name",new ToolProperty(ToolType.String,"游戏对象的名称")}
-            },
-                required = new string[] { "name" }
-            }, DeleteGameObject);
-            ToolRegister.AddSyncTool("DeleteGameObjects", "删除多个游戏对象", new ToolArguments
+            ToolRegister.AddSyncTool("DeleteGameObjects", "删除单个或多个游戏对象", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
             {

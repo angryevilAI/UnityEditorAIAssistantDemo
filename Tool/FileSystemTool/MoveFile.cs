@@ -42,9 +42,22 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     return $"目标地点已存在文件：{targetPath}";
                 }
-                AssetDatabase.MoveAsset(originPath,targetPath);
-                LLMEditorAssistant.pendingAssetRefresh = true;
-                return "文件移动成功";
+                bool confirm = EditorUtility.DisplayDialog(
+                    "AI 操作确认",
+                    $"AI 助手请求移动文件: '{absOriginPath}'\n到:'{absTargetPath}'\n\n允许执行吗?",
+                    "确定",
+                    "取消"
+                );
+                if (confirm)
+                {
+                    AssetDatabase.MoveAsset(originPath, targetPath);
+                    LLMEditorAssistant.pendingAssetRefresh = true;
+                    return "文件移动成功";
+                }
+                else
+                {
+                    return "用户拒绝了移动文件操作";
+                }
             }
             catch (Exception e)
             {
