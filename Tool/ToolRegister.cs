@@ -41,7 +41,7 @@ namespace UnityEditorAIAssistant.Tools
             _asyncFunctionList.Clear();
             _syncFunctionList.Clear();
         }
-        public static void AddAsyncTool(string toolName, string description, object parameters, Func<string, Task<string>> function)
+        public static void AddAsyncTool(string toolName, string description, ToolArguments parameters, Func<string, Task<string>> function)
         {
             _asyncFunctionList.Add(new AsyncToolArgument
             {
@@ -51,7 +51,7 @@ namespace UnityEditorAIAssistant.Tools
                 function = function
             });
         }
-        public static void AddSyncTool(string toolName, string description, object parameters, Func<string, string> function)
+        public static void AddSyncTool(string toolName, string description, ToolArguments parameters, Func<string, string> function)
         {
             _syncFunctionList.Add(new SyncToolArgument
             {

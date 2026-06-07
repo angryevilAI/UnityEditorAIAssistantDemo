@@ -67,9 +67,24 @@ namespace UnityEditorAIAssistant
         public string name;
     }
 
-    [Serializable] public class Tool_Call { public string id; public string type; public ResponsesFunction function; }
+    [Serializable] public class Tool_Call {public int index; public string id; public string type; public ResponsesFunction function; }
     [Serializable] public class ResponsesFunction { public string name; public string arguments; }
-    [Serializable] public class LLMRequest { public Message[] messages; public string model; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public Thinking thinking; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public string reasoning_effort; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public Tool[] tools; [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public string[] stop; }
+    [Serializable]
+    public class LLMRequest
+    {
+        public Message[] messages; 
+        public string model;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Thinking thinking;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string reasoning_effort;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Tool[] tools;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string[] stop;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool stream;
+    }
     [Serializable] public class Thinking { public string type; }
     [Serializable] public class Tool { public string type = "function"; public RequestFunction function; }
     [Serializable] public class RequestFunction { public string description; public string name; public object parameters; }
@@ -84,6 +99,32 @@ namespace UnityEditorAIAssistant
         public string system_fingerprint;
         public string @object;
         public Usage usage;
+    }
+    [Serializable] 
+    public class LLMStreamResponse
+    {
+        public string id;
+        public StreamChoice[] choices;
+        public int created;
+        public string model;
+        public string system_fingerprint;
+        public string @object;
+    }
+    [Serializable]
+    public class StreamChoice
+    {
+        public Delta delta;
+        public string finish_reason;
+        public int index;
+
+    }
+    [Serializable]
+    public class Delta
+    {
+        public string content;
+        public string reasoning_content;
+        public string role;
+        public Tool_Call[] tool_calls;
     }
     [Serializable]
     public class Usage

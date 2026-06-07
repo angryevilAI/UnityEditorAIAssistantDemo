@@ -7,13 +7,50 @@ namespace UnityEditorAIAssistant
 {
     public static class MarkdownRenderer
     {
+        // 缓存的 GUIStyle（减少每帧 GC）
+        private static GUIStyle _codeBlockStyle;
+        private static GUIStyle _tableCellStyle;
+        private static GUIStyle _tableHeaderStyle;
+        // 可复用的 GUIContent，避免每帧 new
+        private static GUIContent _sharedContent = new GUIContent();
+
+        private static void InitStyles()
+        {
+            if (_codeBlockStyle != null) return;
+
+            _codeBlockStyle = new GUIStyle(EditorStyles.textArea)
+            {
+                wordWrap = false,
+                richText = false,
+                normal = { textColor = new Color(0.8f, 0.9f, 1f) }
+            };
+
+            _tableCellStyle = new GUIStyle("box")
+            {
+                wordWrap = true,
+                richText = true,
+                alignment = TextAnchor.UpperLeft,
+                padding = new RectOffset(6, 6, 6, 6),
+                margin = new RectOffset(1, 1, 1, 1)
+            };
+            _tableCellStyle.normal.textColor = EditorStyles.label.normal.textColor;
+
+            _tableHeaderStyle = new GUIStyle(_tableCellStyle)
+            {
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+        }
+
         public static void DrawSelectableText(string text, GUIStyle style, float width)
         {
             if (string.IsNullOrEmpty(text)) return;
-            GUIContent content = new GUIContent(text);
-            float height = style.CalcHeight(content, width);
+            // 复用同一个 GUIContent，避免每帧 new
+            _sharedContent.text = text;
+            float height = style.CalcHeight(_sharedContent, width);
             EditorGUILayout.SelectableLabel(text, style, GUILayout.Width(width), GUILayout.Height(height));
         }
+
         public static void DrawMarkdownContent(string markdown, GUIStyle chatStyle, float chatWidth, Dictionary<string, Vector2> codeBlockScrollStates)
         {
             if (string.IsNullOrEmpty(markdown)) return;
@@ -72,7 +109,8 @@ namespace UnityEditorAIAssistant
                     continue;
                 }
 
-                if (trimmed.StartsWith("|") && trimmed.EndsWith("|"))
+                // 修复：处理表格行时，确保字符串长度足够
+                if (trimmed.StartsWith("|") && trimmed.EndsWith("|") && trimmed.Length >= 2)
                 {
                     if (!inTable)
                     {
@@ -80,6 +118,7 @@ namespace UnityEditorAIAssistant
                         inTable = true;
                     }
 
+                    // 跳过分隔行如 |---|---|
                     if (Regex.IsMatch(trimmed, @"^\|[\s\-:|]+\|$")) continue;
 
                     string content = trimmed.Substring(1, trimmed.Length - 2);
@@ -107,6 +146,7 @@ namespace UnityEditorAIAssistant
             if (inTable) DrawTable(currentTable);
             if (inCodeBlock) DrawCodeBlock(currentCodeBlock, codeLanguage, codeBlockScrollStates);
         }
+
         private static string ParseInlineRichText(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
@@ -118,8 +158,11 @@ namespace UnityEditorAIAssistant
             text = Regex.Replace(text, @"^\#\s(.*?)$", "<size=18><b><color=#FCE205>$1</color></b></size>", RegexOptions.Multiline);
             return text;
         }
+
         private static void DrawCodeBlock(List<string> codeLines, string language, Dictionary<string, Vector2> codeBlockScrollStates)
         {
+            InitStyles();
+
             GUILayout.Space(5);
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.BeginHorizontal();
@@ -134,12 +177,6 @@ namespace UnityEditorAIAssistant
             GUILayout.EndHorizontal();
 
             string codeContent = string.Join("\n", codeLines);
-            GUIStyle codeStyle = new GUIStyle(EditorStyles.textArea)
-            {
-                wordWrap = false,
-                richText = false,
-                normal = { textColor = new Color(0.8f, 0.9f, 1f) }
-            };
 
             string blockId = codeContent.GetHashCode().ToString();
             if (!codeBlockScrollStates.ContainsKey(blockId))
@@ -153,12 +190,13 @@ namespace UnityEditorAIAssistant
               GUILayout.MaxHeight(300f)
             );
 
-            GUILayout.TextArea(codeContent, codeStyle);
+            GUILayout.TextArea(codeContent, _codeBlockStyle);
             GUILayout.EndScrollView();
 
             GUILayout.EndVertical();
             GUILayout.Space(5);
         }
+
         private static void DrawSeparator()
         {
             GUILayout.Space(10);
@@ -166,8 +204,11 @@ namespace UnityEditorAIAssistant
             EditorGUI.DrawRect(rect, Color.gray);
             GUILayout.Space(10);
         }
+
         private static void DrawTable(List<string[]> rows)
         {
+            InitStyles();
+
             if (rows == null || rows.Count == 0) return;
             int maxColumns = 0;
             foreach (var row in rows)
@@ -187,29 +228,17 @@ namespace UnityEditorAIAssistant
                 for (int j = 0; j < maxColumns; j++)
                 {
                     string cellContent = j < rows[i].Length ? rows[i][j] : "";
-                    GUIStyle tempStyle = new GUIStyle("box") { wordWrap = true, richText = true, padding = new RectOffset(6, 6, 6, 6) };       
-                    tempStyle.normal.textColor = EditorStyles.label.normal.textColor;
-
-                    if (i == 0) tempStyle.fontStyle = FontStyle.Bold;
-                    float h = tempStyle.CalcHeight(new GUIContent(cellContent), columnWidth);
+                    // 复用同一个 GUIContent，避免每帧 new
+                    _sharedContent.text = cellContent;
+                    float h = _tableCellStyle.CalcHeight(_sharedContent, columnWidth);
                     if (h > maxRowHeight) maxRowHeight = h;
                 }
 
                 for (int j = 0; j < maxColumns; j++)
                 {
                     string cellContent = j < rows[i].Length ? rows[i][j] : "";
-                    GUIStyle cellStyle = new GUIStyle("box")
-                    {
-                        wordWrap = true,
-                        richText = true,
-                        alignment = i == 0 ? TextAnchor.MiddleCenter : TextAnchor.UpperLeft,
-                        padding = new RectOffset(6, 6, 6, 6),
-                        margin = new RectOffset(1, 1, 1, 1)
-                    };
-
-                    cellStyle.normal.textColor = EditorStyles.label.normal.textColor;
-                    
-                    if (i == 0) cellStyle.fontStyle = FontStyle.Bold;
+                    // 表头用加粗样式，表体用普通样式
+                    GUIStyle cellStyle = i == 0 ? _tableHeaderStyle : _tableCellStyle;
                     EditorGUILayout.SelectableLabel(cellContent, cellStyle, GUILayout.Width(columnWidth), GUILayout.Height(maxRowHeight));
                 }
                 GUILayout.EndHorizontal();
