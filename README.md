@@ -8,7 +8,7 @@
 
 | 功能 | 说明 |
 |------|------|
-| 🤖 **LLM 多模型接入** | 兼容任何 OpenAI 格式的 API（DeepSeek、OpenAI、通义千问、Claude 等） |
+| 🤖 **LLM 多模型接入** | 兼容任何 OpenAI 格式的 API（DeepSeek、OpenAI、通义千问 等） |
 | 🛠️ **Function Calling** | AI 通过工具调用直接操作 Unity 编辑器 —— 创建/修改/删除物体、管理组件、读写文件、高亮资源 |
 | 💬 **聊天窗口** | 内置 EditorWindow 对话界面，用户与 AI 消息分色显示，支持多轮上下文 |
 | 🌊 **流式输出** | SSE 逐 token 实时显示 AI 回复，思考过程与回复内容同步渲染 |
