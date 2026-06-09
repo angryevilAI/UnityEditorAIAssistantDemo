@@ -125,15 +125,22 @@ namespace UnityEditorAIAssistant
                                                         {
                                                             target.function.name = (target.function.name ?? "") + chunkCall.function.name;
                                                         }
-                                                        if (chunkCall.function?.arguments!=null)
+                                                        if (chunkCall.function?.arguments != null)
                                                         {
                                                             target.function.arguments = (target.function.arguments ?? "") + chunkCall.function.arguments;
                                                         }
                                                     }
                                                 }
-                                                finalResponse.choices[0].message.tool_calls=currentToolCalls.ToArray();
+                                                finalResponse.choices[0].message.tool_calls = currentToolCalls.ToArray();
                                             }
                                         }
+                                    }
+
+                                    // 🔥 修复：尝试从流式响应的最后一条消息中提取 usage 信息
+                                    // 有些 API（如 DeepSeek / OpenAI）在流式结束前会返回 usage 数据
+                                    if (chunk?.usage != null)
+                                    {
+                                        finalResponse.usage = chunk.usage;
                                     }
                                 }
                                 catch (Exception)

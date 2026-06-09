@@ -109,6 +109,8 @@ namespace UnityEditorAIAssistant
         public string model;
         public string system_fingerprint;
         public string @object;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Usage usage;  // 部分 API 在流式最后的 chunk 中返回 usage 信息
     }
     [Serializable]
     public class StreamChoice

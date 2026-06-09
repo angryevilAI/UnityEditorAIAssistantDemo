@@ -22,6 +22,7 @@ namespace UnityEditorAIAssistant
 
         public static bool pendingAssetRefresh = false;
         public bool IsRequesting { get; private set; } = false;
+        public bool enableExternalTools = false;
 
         // Token 统计状态
         public int lastCompletionTokens = 0;
@@ -30,10 +31,9 @@ namespace UnityEditorAIAssistant
         public int lastCacheMissTokens = 0;
         public int lastTotalTokens = 0;
 
-
         public event Action<string> OnLLMResponse;
         public event Action<string> OnLLMError;
-        public event Action OnRepaintRequested; // 通知 UI 需要刷新
+        public event Action OnRepaintRequested;
 
         private List<Message> _systemMessageList = new List<Message>();
         public List<Message> MessageList { get; set; } = new List<Message>();
@@ -60,7 +60,6 @@ namespace UnityEditorAIAssistant
             _toolFunctionMap.Clear();
             toolList.Clear();
 
-            // 注意：你的 ToolRegister 需要修改为接收 LLMEditorAssistant 类型的参数
             Tools.ToolRegister.RegisterEditorTools(this);
         }
 
@@ -73,6 +72,7 @@ namespace UnityEditorAIAssistant
             enableStream = EditorPrefs.GetBool("LLM_ENABLE_STREAM", enableStream);
             reasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
             maxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
+            enableExternalTools = EditorPrefs.GetBool("LLM_ENABLE_EXTERNAL_TOOLS", enableExternalTools);
 
             lastCompletionTokens = EditorPrefs.GetInt("LLM_TOKENS_COMPLETION", 0);
             lastPromptTokens = EditorPrefs.GetInt("LLM_TOKENS_PROMPT", 0);
@@ -101,7 +101,7 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetBool("LLM_ENABLE_STREAM", enableStream);
             EditorPrefs.SetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
             EditorPrefs.SetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
-
+            EditorPrefs.SetBool("LLM_ENABLE_EXTERNAL_TOOLS", enableExternalTools);
             EditorPrefs.SetInt("LLM_TOKENS_COMPLETION", lastCompletionTokens);
             EditorPrefs.SetInt("LLM_TOKENS_PROMPT", lastPromptTokens);
             EditorPrefs.SetInt("LLM_TOKENS_CACHE_HIT", lastCacheHitTokens);
@@ -121,20 +121,21 @@ namespace UnityEditorAIAssistant
         public void ClearContext()
         {
             MessageList.Clear();
+
+            // 清空对话的同时清空 Token 统计
             lastCompletionTokens = 0;
             lastPromptTokens = 0;
             lastCacheHitTokens = 0;
             lastCacheMissTokens = 0;
             lastTotalTokens = 0;
 
-            // 清理 EditorPrefs 中的 Token 统计
             EditorPrefs.DeleteKey("LLM_TOKENS_COMPLETION");
             EditorPrefs.DeleteKey("LLM_TOKENS_PROMPT");
             EditorPrefs.DeleteKey("LLM_TOKENS_CACHE_HIT");
             EditorPrefs.DeleteKey("LLM_TOKENS_CACHE_MISS");
             EditorPrefs.DeleteKey("LLM_TOKENS_TOTAL");
 
-            // 清空上下文文件，防止编辑器崩溃后读到旧数据
+            // 清空上下文文件
             try
             {
                 File.WriteAllText(_contextFilePath, "[]");
@@ -157,7 +158,6 @@ namespace UnityEditorAIAssistant
                 OnRepaintRequested?.Invoke();
             }
         }
-
 
         public void SendMessageToLLM(string role, string content)
         {
@@ -240,7 +240,7 @@ namespace UnityEditorAIAssistant
                     if (response.choices != null && response.choices.Length > 0)
                     {
                         Choice choice = response.choices[0];
-                        if(!enableStream)
+                        if (!enableStream)
                         {
                             AddMessage(choice.message);
                         }
