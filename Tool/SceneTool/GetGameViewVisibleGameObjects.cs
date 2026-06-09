@@ -16,7 +16,11 @@ namespace UnityEditorAIAssistant.Tools
                     return "当前没有活动的摄像机";
                 }
                 Plane[] planes = GeometryUtility.CalculateFrustumPlanes(cam);
+#if UNITY_2022_1_OR_NEWER
                 var allObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None);
+#else
+                var allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
+#endif
                 List<object> visibleObjectsList = new List<object>();
                 foreach (var obj in allObjects)
                 {

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -45,7 +46,27 @@ namespace UnityEditorAIAssistant.Tools
                 else
                 {
                     // 正常场景模式
+#if UNITY_2022_1_OR_NEWER
                     var allObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+#else
+                    // Unity 2020 兼容：遍历所有场景来获取包括未激活在内的所有对象
+                    var allObjects = new List<GameObject>();
+                    for (int i = 0; i < SceneManager.sceneCount; i++)
+                    {
+                        var scene = SceneManager.GetSceneAt(i);
+                        if (!scene.isLoaded) continue;
+                        var rootObjects = scene.GetRootGameObjects();
+                        foreach (var root in rootObjects)
+                        {
+                            allObjects.Add(root);
+                            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                            {
+                                if (child != root.transform)
+                                    allObjects.Add(child.gameObject);
+                            }
+                        }
+                    }
+#endif
                     foreach (var obj in allObjects)
                     {
                         objectList.Add(new
