@@ -16,9 +16,9 @@ namespace UnityEditorAIAssistant
         [SerializeField] private bool _showApiSettings = true;
         [SerializeField] private bool _showFunctionSettings = true;
         private Dictionary<string, Vector2> _codeBlockScrollStates = new Dictionary<string, Vector2>();
-        // 工具调用结果的折叠状态
+
         private Dictionary<string, bool> _toolResultFoldoutStates = new Dictionary<string, bool>();
-        // 缓存的 GUIStyle（减少每帧 GC）
+
         private GUIStyle _chatStyle;
 
         [MenuItem("Tools/AI 游戏开发助手")]

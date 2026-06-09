@@ -186,7 +186,7 @@ namespace UnityEditorAIAssistant
 
             codeBlockScrollStates[blockId] = GUILayout.BeginScrollView(
               codeBlockScrollStates[blockId],
-              GUILayout.MinHeight(codeLines.Count * 15f + 10f),
+              GUILayout.MinHeight(codeLines.Count * 15f + 30f),
               GUILayout.MaxHeight(300f)
             );
 

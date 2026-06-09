@@ -271,6 +271,7 @@ namespace UnityEditorAIAssistant
                                     name = toolCall.function.name
                                 };
                                 AddMessage(toolResponseMessage);
+                                await Task.Delay(10);
                             }
                         }
 
