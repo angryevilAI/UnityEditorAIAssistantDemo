@@ -9,9 +9,9 @@
 | 功能 | 说明 |
 |------|------|
 | 🤖 **LLM 多模型接入** | 兼容任何 OpenAI 格式的 API（DeepSeek、OpenAI、通义千问 等） |
-| 🛠️ **Function Calling** | AI 通过工具调用直接操作 Unity 编辑器 —— 创建/修改/删除物体、管理组件、读写文件、高亮资源 |
+| 🛠️ **Function Calling** | AI 通过工具调用直接操作 Unity 编辑器 —— 27 个内置工具覆盖场景/组件/资产/编辑器/网络 |
 | 💬 **聊天窗口** | 内置 EditorWindow 对话界面，用户与 AI 消息分色显示，支持多轮上下文 |
-| 🌊 **流式输出** | SSE 逐 token 实时显示 AI 回复，思考过程与回复内容同步渲染 |
+| 🌊 **流式输出** | SSE 逐 token 实时显示 AI 回复，60fps 定时刷新，文字流畅无卡顿 |
 | 🧠 **思考过程显示** | 支持显示模型的 reasoning/thinking 过程（如 DeepSeek R1），带闪烁光标动画 |
 | 🎨 **Markdown 渲染** | 代码块（带复制按钮 + 独立滚动）、表格、加粗/斜体/行内代码/标题自动着色 |
 | ⚡ **工具链自动循环** | 支持多轮连续工具调用，AI 执行完一系列操作后再给出最终回复 |
@@ -20,11 +20,13 @@
 | 📦 **资产管理** | 批量读取、写入、创建、移动、删除 Project 资产 |
 | 🔊 **控制台日志读取** | AI 可以直接读取 Unity Console 日志，辅助排查报错 |
 | 🎯 **资源高亮定位** | 在 Project 面板中高亮选中指定文件或文件夹 |
-| 📊 **Token 消费统计** | 实时显示 token 用量、缓存命中率、总消耗 |
+| 📊 **Token 消费统计 + 上下文进度条** | 实时显示 token 用量、缓存命中率、上下文使用率，进度条随填充率变色 |
+| 🌐 **网络搜索** | 可选集成 SearXNG 搜索引擎，AI 可联网获取实时信息 |
 | 🔒 **安全保护** | 删除操作弹出确认弹窗；文件操作限定项目根目录内 |
-| 🔌 **一键扩展工具** | `[InitializeOnLoadMethod]` + `ToolRegister.AddSyncTool()` 一行注册 |
+| 🔌 **一键扩展工具** | 实现 `IToolProvider` 接口 + `TypeCache` 自动发现，零配置注册 |
 | 💾 **配置持久化** | API URL/Key、模型名、面板状态、Token 统计通过 `EditorPrefs` 自动保存 |
 | 🔄 **对话持久化** | 对话上下文自动保存到 `Library/LLM_Context.json`，重启 Unity 后仍在 |
+| 🏗️ **MVP 架构** | Model-View-Presenter 分层，职责清晰，便于扩展和维护 |
 
 ---
 
@@ -32,17 +34,25 @@
 
 ```
 Assets/Editor/
-├── LLMEditorAssistant.cs              # 核心调度逻辑 + 工具注册 + Token 统计
-├── LLMDataTypes.cs                     # 数据模型（Message/LLMRequest/LLMResponse/Tool等）
-├── LLMNetworkClient.cs                 # HTTP/SSE 网络层（复用 HttpClient 单例）
-├── UnityEditorAIAssistantWindow.cs     # EditorWindow 窗口 UI
+├── LLMEditorAssistant.cs              # 核心调度 / 消息管理 / 工具执行 / Token 统计
+├── LLMEditorAssistantPresenter.cs      # MVP Presenter 层（桥接 Model 与 View）
+├── LLMDataTypes.cs                     # 数据模型（LLMConfig / Message / Tool / Response 等）
+├── LLMNetworkClient.cs                 # HTTP/SSE 网络层（复用 HttpClient 单例，60fps 定时刷新）
+├── UnityEditorAIAssistantWindow.cs     # EditorWindow 窗口 UI（View 层）
 ├── MarkdownRenderer.cs                 # 富文本渲染器（代码块/表格/行内格式）
+├── ToolsSettingsWindow.cs              # 独立工具设置面板（网络搜索开关 + URL）
 │
 └── Tool/
-    ├── ToolRegister.cs                 # 工具注册中心（AddSyncTool / AddAsyncTool）
+    ├── ToolRegister.cs                 # 工具注册中心（实例化，TypeCache 自动发现 IToolProvider）
+    │
+    ├── SystemTool/                     # 🌐 系统工具（3 工具）
+    │   ├── SystemTool.cs               #   注册入口（IToolProvider）
+    │   ├── WebSearch.cs                #   SearXNG 网页搜索
+    │   ├── WebFetch.cs                 #   网页内容抓取
+    │   └── GetLocalTime.cs             #   获取本地时间
     │
     ├── SceneTool/                      # 🎬 场景物体管理（9 工具）
-    │   ├── SceneTool.cs                #   注册入口
+    │   ├── SceneTool.cs                #   注册入口（IToolProvider）
     │   ├── GetAllGameObjectsInfo.cs    #   获取所有游戏对象信息
     │   ├── GetSelectedGameObjectsInfo.cs # 获取选中对象信息
     │   ├── GetGameObjectInfo.cs        #   按名称查询对象
@@ -54,7 +64,7 @@ Assets/Editor/
     │   └── GetGameViewVisibleGameObjects.cs  # Game视口可见对象
     │
     ├── ComponentTool/                  # 🧩 组件管理（5 工具）
-    │   ├── ComponentTool.cs            #   注册入口
+    │   ├── ComponentTool.cs            #   注册入口（IToolProvider）
     │   ├── AddComponent.cs             #   添加组件
     │   ├── RemoveComponent.cs          #   删除组件
     │   ├── GetComponentInfo.cs         #   反射读取组件完整信息
@@ -62,16 +72,16 @@ Assets/Editor/
     │   └── SetComponentReference.cs    #   设置组件引用/关联资源
     │
     ├── EditorTool/                     # 🔧 编辑器实用工具（2 工具）
-    │   ├── EditorTool.cs               #   注册入口
+    │   ├── EditorTool.cs               #   注册入口（IToolProvider）
     │   ├── GetConsoleMessages.cs       #   读取控制台日志
     │   └── HighlightAsset.cs           #   高亮选中资源
     │
     └── AssetTool/                      # 📦 资产批量管理（8 工具）
-        ├── AssetTool.cs                #   注册入口
+        ├── AssetTool.cs                #   注册入口（IToolProvider）
         ├── GetSelectedAssetInfo.cs     #   获取选中资产信息
         ├── GetAllAssetsInDirectory.cs  #   列出目录下所有资产
-        ├── ReadFiles.cs                #   批量读取多个文件
-        ├── WriteFiles.cs               #   批量写入多个文件
+        ├── ReadFiles.cs                #   批量读取多个文件（异步）
+        ├── WriteFiles.cs               #   批量写入多个文件（异步）
         ├── CreateDirectories.cs        #   批量创建文件夹
         ├── MoveAssets.cs               #   批量移动资产
         ├── MoveDirectories.cs          #   批量移动文件夹
@@ -105,6 +115,7 @@ Unity 顶部菜单栏 → **Tools** → **AI 游戏开发助手**（窗口标题
 | **API URL** | LLM 接口地址（OpenAI 兼容格式） | `https://api.deepseek.com/v1/chat/completions` |
 | **API Key** | 你的 API 密钥 | （留空） |
 | **模型名称** | 使用的模型名 | `deepseek-v4-flash` |
+| **上下文长度** | 模型最大上下文 token 数（用于进度条显示） | 128000 |
 | **启用流式传输** | SSE 流式输出 | ✅ 开启 |
 | **启用思考过程** | 是否显示推理过程（reasoning_content） | ✅ 开启 |
 | **思考强度** | Low / Medium / High / XHigh | High |
@@ -115,19 +126,36 @@ Unity 顶部菜单栏 → **Tools** → **AI 游戏开发助手**（窗口标题
 > - **通义千问**：`https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions` + `qwen-max`
 > - **Claude（代理）**：对应代理地址 + 模型名
 
+`API Key` 和配置跨会话持久化，关闭窗口不丢失。发送对话后 Token 统计和上下文进度条会自动更新。
+
 ### 5️⃣ 开始对话
 
 在底部输入框输入需求 → 点击 **发送 (Send)**，AI 会思考并在需要时自动调用工具操作编辑器。请求中可随时点击 **停止 (Stop)** 中断。
 
 > ⚠️ 所有 **删除** 操作（物体/组件/文件）都会弹出确认对话框，取消后 AI 会收到反馈并调整策略。
+> 对话结束后自动保存上下文，重启 Unity 后可继续上次对话。
 
 ### 6️⃣ 清空与重来
 
 点击 **清空对话** 按钮，对话历史、Token 统计全部重置。
 
+### 7️⃣ （可选）配置网络搜索
+
+菜单栏 **Tools → 工具设置** 打开设置面板，开启网络搜索并填写 SearXNG 实例 URL。
+
 ---
 
-## 🛠️ 工具清单（24 个）
+## 🛠️ 工具清单（27 个）
+
+### 系统工具
+
+| 工具名 | 类型 | 功能 | 关键参数 |
+|--------|------|------|----------|
+| `WebSearch` | 异步 | 通过 SearXNG 搜索引擎获取信息 | `query` **必填**；可选 `categories`/`language`/`pageno` |
+| `WebFetch` | 异步 | 访问网页并获取内容（类似 curl） | `url` **必填**；可选 `timeout`/`max_length`/`user_agent` |
+| `GetLocalTime` | 同步 | 获取计算机本地时间（日期、时间、星期） | 无参数 |
+
+> 网络搜索需要在 **Tools → 工具设置** 中开启并配置 SearXNG 实例 URL。
 
 ### 场景查询
 
@@ -201,8 +229,8 @@ Unity 顶部菜单栏 → **Tools** → **AI 游戏开发助手**（窗口标题
 |--------|------|------|
 | `GetSelectedAssetInfo` | 获取 Project 面板当前选中资产的信息 | 无 |
 | `GetAllAssetsInDirectory` | 获取指定目录下所有资产 | `directory`（可选） |
-| `ReadFiles` | 批量读取文件（支持字符串路径数组或对象数组） | `files`（Array）**必填** |
-| `WriteFiles` | 批量写入文本到多个文件（完成后统一刷新 AssetDatabase） | `files`（含 filePath + content）**必填** |
+| `ReadFiles` | 批量读取文件（异步，支持字符串路径数组或对象数组） | `files`（Array）**必填** |
+| `WriteFiles` | 批量写入文本到多个文件（异步，完成后需要停止本轮对话让 Unity 刷新资产） | `files`（含 filePath + content）**必填** |
 | `CreateDirectories` | 批量创建文件夹 | `paths`（Array）**必填** |
 | `MoveAssets` | 批量移动资产 | `assetMoves`（含 origin_path + target_path）**必填** |
 | `MoveDirectories` | 批量移动文件夹 | `folderMoves`（含 origin_path + target_path）**必填** |
@@ -212,45 +240,84 @@ Unity 顶部菜单栏 → **Tools** → **AI 游戏开发助手**（窗口标题
 
 ---
 
-## 🔧 架构设计与执行流程
+## 🏗️ 架构设计
+
+### MVP 三层架构
+
+```
+┌─────────────────────────────────────────────────────┐
+│  View (UnityEditorAIAssistantWindow)                │
+│    EditorWindow / OnGUI / EditorApplication.update   │
+│    绘制设置面板 / 对话历史 / Token 进度条            │
+│    每帧通过 OnEditorUpdate 驱动 Repaint              │
+└──────────────┬──────────────────────────────────────┘
+               │ 用户交互
+               ▼
+┌─────────────────────────────────────────────────────┐
+│  Presenter (LLMEditorAssistantPresenter)            │
+│    桥接 View ↔ Model，事件监听与数据转发             │
+│    OnDataChanged → View.RefreshUI()                  │
+│    OnErrorOccurred / OnResponseCompleted              │
+└──────────────┬──────────────────────────────────────┘
+               │ 业务调用
+               ▼
+┌─────────────────────────────────────────────────────┐
+│  Model (LLMEditorAssistant)                         │
+│    消息管理 / 工具注册 / 网络调度 / Token 统计      │
+│    通过 LLMConfig 管理配置                          │
+│    SSE 流响应 + StringBuilder 优化拼接               │
+│    响应完成后自动 SaveSettings()                     │
+└───────┬──────────────┬──────────────┬───────────────┘
+        │              │              │
+        ▼              ▼              ▼
+   LLMNetworkClient  ToolRegister   EditorPrefs
+   (HTTP/SSE网络层)  (IToolProvider  (配置/Token持久化)
+                     自动发现)
+```
+
+### 执行流程
 
 ```
 用户输入
   ↓
-UnityEditorAIAssistantWindow (EditorWindow)
-  └─ OnGUI() → DrawSettingsPanels / DrawChatHistory / DrawBottomPanel
-       ↓
-LLMEditorAssistant.SendMessageToLLM("user", text)
+Presenter.SendUserMessage(text)
+  ↓
+Model.SendMessageToLLM("user", text)
   └─ MessageList 追加 → 异步调用
        ↓
-LLMNetworkClient.SendChatRequestAsync()  ──HTTP/SSE──→ LLM API
-  ├─ 流式: SSE 逐行解析 → onStreamDelta 实时更新 UI
+LLMNetworkClient.SendChatRequestAsync() ──HTTP/SSE──→ LLM API
+  ├─ 流式: SSE 逐行解析 → onStreamDelta → StringBuilder → OnDataChanged
+  │       每 16ms（≈60fps）Task.Yield() 让 UI 线程刷新
   └─ 非流式: 一次性读取完整响应
        ↓
-解析 response → 提取 tool_calls / reasoning_content / content
+解析 response → tool_calls / reasoning_content / content
   ↓
-┌─ tool_calls? ───→ ExecuteToolCallAsync()
-│                       ↓
-│                  _toolFunctionMap[name] → 执行 C# 函数
+┌─ tool_calls? ───→ ExecuteToolCallAsync() → await _toolFunctionMap[name]
 │                       ↓
 │                  结果作为 tool 角色消息加入对话
 │                       ↓
 │                  递归 GetLLMResponseAsync()（下一轮）
 │                       ↓
-└─ finish_reason=stop? → 解锁 UI + 统一刷新 AssetDatabase
+└─ finish_reason=stop? → 解锁 UI + 统一 AssetDatabase.Refresh + SaveSettings()
      ↓
    其他 finish_reason → 报错提示
 ```
 
-**关键设计：**
-- 工具调用超出 `maxToolCallTimes` → 强制停止，防止无限循环
-- `pendingAssetRefresh` 标记 → 工具链全部结束后统一 `AssetDatabase.Refresh()`，避免频繁刷新导致卡顿
-- `EditorPrefs` 持久化 → API 配置、折叠面板状态、Token 统计跨会话保存
-- `Library/LLM_Context.json` → MessageList 序列化保存，重启 Unity 后自动恢复
-- 复用 `HttpClient` 单例 → 避免 TCP 端口耗尽
-- **Domain Reload 安全** → `OnEnable` 重置 `IsRequesting = false`，防止重新编译后 UI 锁死
-- **取消机制** → `CancellationTokenSource` 支持中断进行中的请求
-- **Prefab Stage 兼容** → `FindGameObject` 同时支持普通场景和 Prefab 编辑模式
+### 关键设计
+
+| 机制 | 说明 |
+|------|------|
+| **MVP 分层** | Model 不感知 View，通过 Presenter 桥接，职责清晰 |
+| **IToolProvider + TypeCache** | Unity 编译时缓存反射，自动发现所有工具实现，零配置注册 |
+| **60fps 定时刷新** | SSE 流式解析中每 16ms yield 一次，兼顾 UI 流畅与处理吞吐 |
+| **EditorApplication.update** | 流式刷新由 Editor 每帧驱动，替代在 SSE 循环内直接调用 Repaint |
+| **StringBuilder 拼接** | 流式内容拼接改用 StringBuilder，减少 GC 分配 |
+| **异步文件 I/O** | `File.ReadAllTextAsync` / `File.WriteAllTextAsync` 避免工具调用阻塞主线程 |
+| **自动保存** | 对话完成后自动 `SaveSettings()`，防止异常退出丢失上下文 |
+| **工具循环上限** | 超出 `maxToolCallTimes` 强制停止，防止无限递归 |
+| **取消机制** | `CancellationTokenSource` + `httpResponse.Dispose()` 双重保障，中断无残留 |
+| **Domain Reload 安全** | `OnEnable` 重置 `IsRequesting = false`，重新编译后 UI 不会锁死 |
+| **Prefab Stage 兼容** | `FindGameObject` 同时支持普通场景和 Prefab 编辑模式 |
 
 ---
 
@@ -281,29 +348,31 @@ LLMNetworkClient.SendChatRequestAsync()  ──HTTP/SSE──→ LLM API
 
 🎯 "高亮选中 Assets/Prefabs/Player.prefab"
   → HighlightAsset(path="Assets/Prefabs/Player.prefab")
+
+🎯 "现在几点？"
+  → GetLocalTime → "当前本地时间: 2026-06-10 22:01:00"
+
+🎯 "帮我搜一下 Unity 6 的新特性"
+  → WebSearch(query="Unity 6 new features", language="zh-CN")
 ```
 
 ---
 
 ## 🔌 扩展自定义工具
 
-工具系统极简：新建 C# 文件 + 一行注册。
+从 2.0 开始，工具注册改用 `IToolProvider` 接口 + `TypeCache` 自动发现，不再需要 `[InitializeOnLoadMethod]`。
 
 ### 同步工具模板
 
 ```csharp
-using UnityEngine;
-using UnityEditor;
-using Newtonsoft.Json;
-using System.Collections.Generic;
 using UnityEditorAIAssistant.Tools;
+using System.Collections.Generic;
 
-public static class MyCustomTool
+public class MyCustomTool : IToolProvider
 {
-    [InitializeOnLoadMethod]
-    public static void AutoRegister()
+    public void RegisterTools(ToolRegister toolRegister)
     {
-        ToolRegister.AddSyncTool(
+        toolRegister.AddSyncTool(
             toolName: "SetTimeScale",
             description: "设置游戏的时间缩放 (Time.timeScale)",
             parameters: new ToolArguments
@@ -317,14 +386,16 @@ public static class MyCustomTool
             function: (args) =>
             {
                 var json = JsonConvert.DeserializeObject<Dictionary<string, object>>(args);
-                float scale = Convert.ToSingle(json["scale"]);
-                Time.timeScale = scale;
+                float scale = System.Convert.ToSingle(json["scale"]);
+                UnityEngine.Time.timeScale = scale;
                 return $"时间缩放已设置为: {scale}";
             }
         );
     }
 }
 ```
+
+> 💡 只需让类实现 `IToolProvider` 接口，放在 `Assets/Editor/` 下即可被自动发现。**不需要**任何 `[InitializeOnLoadMethod]` 或手动注册代码。
 
 ### 参数类型参考
 
@@ -354,23 +425,33 @@ new ToolProperty(ToolType.Object, "颜色", null, null, new Dictionary<string, T
 })
 
 // 无参数工具：parameters 传 null
-ToolRegister.AddSyncTool("ToggleMaximize", "最大化/还原 Game 窗口", null, ToggleMaximize);
+new ToolProperty(ToolType.Array, "目标列表",
+    new ToolProperty(ToolType.String, "名称"))
+
+// 简洁构造
+new ToolProperty(ToolType.String, "渲染管线", enumValues: new[] { "Standard", "URP", "HDRP" })
 ```
 
 ### 异步工具
 
 ```csharp
-ToolRegister.AddAsyncTool(
-    toolName: "DownloadAsset",
-    description: "从 URL 下载资源到本地",
-    parameters: new ToolArguments { /* ... */ },
-    function: async (args) =>
+public class NetworkTool : IToolProvider
+{
+    public void RegisterTools(ToolRegister toolRegister)
     {
-        using var client = new HttpClient();
-        var data = await client.GetByteArrayAsync(url);
-        return "下载完成";
+        toolRegister.AddAsyncTool(
+            toolName: "DownloadAsset",
+            description: "从 URL 下载资源到本地",
+            parameters: new ToolArguments { /* ... */ },
+            function: async (args) =>
+            {
+                using var client = new System.Net.Http.HttpClient();
+                var data = await client.GetByteArrayAsync(url);
+                return "下载完成";
+            }
+        );
     }
-);
+}
 ```
 
 ### 最佳实践
@@ -380,7 +461,7 @@ ToolRegister.AddAsyncTool(
 3. **返回有用信息** — 返回值作为 tool 消息发给 AI 辅助决策
 4. **使用 Undo** — 修改场景的操作记得 `Undo.RecordObject`
 5. **异常处理** — 捕获异常并返回友好信息，AI 可据此重试
-6. **用 `pendingAssetRefresh`** — 修改了文件的工具设 `LLMEditorAssistant.pendingAssetRefresh = true`
+6. **全异步化** — 涉及文件 I/O 或网络的操作优先用异步工具，避免阻塞主线程
 
 ---
 
@@ -391,6 +472,7 @@ ToolRegister.AddAsyncTool(
 | API URL | string | `https://api.deepseek.com/v1/chat/completions` | EditorPrefs |
 | API Key | string | — | EditorPrefs |
 | 模型名称 | string | `deepseek-v4-flash` | EditorPrefs |
+| 上下文长度 | int | 128000 | EditorPrefs |
 | 启用流式传输 | bool | true | EditorPrefs |
 | 启用思考过程 | bool | true | EditorPrefs |
 | 思考强度 | enum | High | EditorPrefs |
@@ -408,9 +490,9 @@ ToolRegister.AddAsyncTool(
 
 【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）
 内部使用多行代码块（```）。如果需要展示代码，请务必将其单独放在表格外部展示。
+Markdown最多只能使用到三级标题（###）。
+当你写入文件后，需要停止对话让Unity编辑器刷新资产。
 ```
-
-> 这确保了 AI **知行合一**，不会停留在"建议怎么做"的阶段。
 
 ---
 
