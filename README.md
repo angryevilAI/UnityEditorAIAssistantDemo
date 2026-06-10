@@ -89,24 +89,167 @@
 
 ## 🔌 扩展自定义工具
 
-实现 `IToolProvider` 接口后放在 `Assets/Editor/` 下即可被自动发现：
+工具系统通过 `IToolProvider` 接口 + `TypeCache` 自动发现机制运作。你只需要三步就能添加新工具：
+
+1. 新建一个 C# 类
+2. 实现 `IToolProvider` 接口的 `RegisterTools` 方法
+3. 调用 `toolRegister.AddSyncTool` 或 `AddAsyncTool`
+
+**不需要**任何 `[InitializeOnLoadMethod]`，也不需要手动注册。TypeCache 在编译时自动扫描所有实现了 `IToolProvider` 的类并调用它们。
+
+### 注册方法
+
+`AddSyncTool` 和 `AddAsyncTool` 的完整签名：
 
 ```csharp
-public class MyTool : IToolProvider
+AddSyncTool(
+    string toolName,       // 工具名，AI 通过这个名字调用
+    string description,    // 工具描述，越清晰越好
+    ToolArguments parameters,  // 参数定义，null 表示无参数
+    Func<string, string> function  // 同步执行函数
+)
+
+AddAsyncTool(
+    string toolName,
+    string description,
+    ToolArguments parameters,
+    Func<string, Task<string>> function  // 异步执行函数
+)
+```
+
+### 基础示例：同步工具
+
+```csharp
+using UnityEditorAIAssistant.Tools;
+using System.Collections.Generic;
+
+public class MyTools : IToolProvider
 {
     public void RegisterTools(ToolRegister toolRegister)
     {
-        toolRegister.AddSyncTool("SetTimeScale",
-            "设置游戏时间缩放",
-            new ToolArguments { properties = new Dictionary<string, ToolProperty> {
-                { "scale", new ToolProperty(ToolType.Number, "缩放值，0=暂停，1=正常") }
-            }, required = new[] { "scale" } },
-            (args) => { /* 实现逻辑 */ return "ok"; });
+        // 注册一个无参数工具
+        toolRegister.AddSyncTool(
+            "GetUnityVersion",
+            "获取当前 Unity 编辑器的版本号",
+            null,  // 无参数
+            (args) => $"Unity {UnityEngine.Application.unityVersion}"
+        );
     }
 }
 ```
 
-> 异步工具用 `AddAsyncTool`。参数类型：`String` / `Number` / `Integer` / `Boolean` / `Array`（需 `items`）/ `Object`（需 `properties`）。枚举用 `enumValues` 约束。
+### 完整示例：带参数的同步工具
+
+```csharp
+public class MyTools : IToolProvider
+{
+    public void RegisterTools(ToolRegister toolRegister)
+    {
+        // 注册一个带数字参数的同步工具
+        toolRegister.AddSyncTool(
+            "SetTimeScale",
+            "设置游戏的时间缩放 (Time.timeScale)",
+            new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    { "scale", new ToolProperty(ToolType.Number, "时间缩放值，0=暂停，1=正常") }
+                },
+                required = new[] { "scale" }
+            },
+            (args) =>
+            {
+                var json = Newtonsoft.Json.JsonConvert
+                    .DeserializeObject<Dictionary<string, object>>(args);
+                float scale = System.Convert.ToSingle(json["scale"]);
+                UnityEngine.Time.timeScale = scale;
+                return $"时间缩放已设置为: {scale}";
+            }
+        );
+    }
+}
+```
+
+### 异步工具示例
+
+支持网络请求或文件 I/O 的操作应该注册为异步工具：
+
+```csharp
+public class MyTools : IToolProvider
+{
+    public void RegisterTools(ToolRegister toolRegister)
+    {
+        toolRegister.AddAsyncTool(
+            "DownloadTexture",
+            "从 URL 下载纹理并保存到指定路径",
+            new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    { "url", new ToolProperty(ToolType.String, "下载地址") },
+                    { "savePath", new ToolProperty(ToolType.String, "保存路径，相对于 Assets/") }
+                },
+                required = new[] { "url", "savePath" }
+            },
+            async (args) =>
+            {
+                var json = Newtonsoft.Json.JsonConvert
+                    .DeserializeObject<Dictionary<string, string>>(args);
+                using var client = new System.Net.Http.HttpClient();
+                var bytes = await client.GetByteArrayAsync(json["url"]);
+                var fullPath = System.IO.Path.Combine(
+                    UnityEngine.Application.dataPath, json["savePath"]);
+                System.IO.Directory.CreateDirectory(
+                    System.IO.Path.GetDirectoryName(fullPath));
+                await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
+                LLMEditorAssistant.pendingAssetRefresh = true;  // 标记刷新
+                return $"已下载 {bytes.Length} 字节到 {json["savePath"]}";
+            }
+        );
+    }
+}
+```
+
+### ToolProperty 参数类型表
+
+| ToolType | 说明 | 额外要求 |
+|----------|------|----------|
+| `String` | 文本参数 | 可选 `enumValues` 限制 AI 选项 |
+| `Number` | 浮点数 | — |
+| `Integer` | 整数 | — |
+| `Boolean` | 布尔值 | — |
+| `Array` | 数组 | **必须传 `items`** 指定元素类型 |
+| `Object` | 嵌套对象 | **必须传 `properties`** 定义子字段 |
+
+### 参数构造速查
+
+```csharp
+// 字符串 + 枚举限制（AI 只能从指定选项中选）
+new ToolProperty(ToolType.String, "渲染管线",
+    new[] { "Standard", "URP", "HDRP" })
+
+// 数组参数（必须指定元素类型）
+new ToolProperty(ToolType.Array, "目标对象列表",
+    new ToolProperty(ToolType.String, "游戏对象名称"))
+
+// 嵌套对象
+new ToolProperty(ToolType.Object, "颜色", null, null,
+    new Dictionary<string, ToolProperty>
+    {
+        { "r", new ToolProperty(ToolType.Number, "红 0-1") },
+        { "g", new ToolProperty(ToolType.Number, "绿 0-1") },
+        { "b", new ToolProperty(ToolType.Number, "蓝 0-1") },
+    })
+```
+
+### 最佳实践
+
+1. **描述越具体越好** — `description` 决定了 AI 什么时候该用这个工具。写清楚什么场景下调用、参数含义
+2. **正确区分同步/异步** — 网络请求、文件 I/O 用 `AddAsyncTool`；纯计算、简单操作用 `AddSyncTool`
+3. **返回值要有用** — 工具返回的字符串会作为 tool 消息发给 AI，辅助它做下一步决策。返回成功/失败信息和关键数据
+4. **不要遗忘注册标记** — 修改了项目资产的工具记得设置 `LLMEditorAssistant.pendingAssetRefresh = true`，所有工具链完成后会自动调用 `AssetDatabase.Refresh()`
+5. **使用 Undo** — 修改场景对象的操作建议用 `Undo.RecordObject` 注册，方便用户 Ctrl+Z 撤销
+6. **捕获异常** — 用 try-catch 包裹功能逻辑，失败返回友好信息，AI 可以据此重试
 
 ---
 
