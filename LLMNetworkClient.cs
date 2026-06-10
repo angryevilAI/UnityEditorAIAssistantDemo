@@ -73,6 +73,8 @@ namespace UnityEditorAIAssistant
                     using (var stream = await httpResponse.Content.ReadAsStreamAsync())
                     using (var reader = new StreamReader(stream))
                     {
+                        DateTime lastYieldTime = DateTime.UtcNow;
+
                         while (!reader.EndOfStream)
                         {
                             if (cancellationToken.IsCancellationRequested) throw new OperationCanceledException();
@@ -136,8 +138,6 @@ namespace UnityEditorAIAssistant
                                         }
                                     }
 
-                                    // 🔥 修复：尝试从流式响应的最后一条消息中提取 usage 信息
-                                    // 有些 API（如 DeepSeek / OpenAI）在流式结束前会返回 usage 数据
                                     if (chunk?.usage != null)
                                     {
                                         finalResponse.usage = chunk.usage;
@@ -145,7 +145,13 @@ namespace UnityEditorAIAssistant
                                 }
                                 catch (Exception)
                                 {
+                                }
 
+                                // 每 16ms（约 60fps）让出一次控制权，兼顾 UI 流畅与处理速度
+                                if ((DateTime.UtcNow - lastYieldTime).TotalMilliseconds >= 16)
+                                {
+                                    lastYieldTime = DateTime.UtcNow;
+                                    await Task.Yield();
                                 }
                             }
                         }

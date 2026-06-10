@@ -73,12 +73,12 @@ namespace UnityEditorAIAssistant.Tools
 
                         if (readType == "text")
                         {
-                            string content = File.ReadAllText(absoluteFilePath, encoding);
+                            string content = await File.ReadAllTextAsync(absoluteFilePath, encoding);
                             results.Add(new { filePath, success = true, content });
                         }
                         else if (readType == "line")
                         {
-                            string[] lines = File.ReadAllLines(absoluteFilePath, encoding);
+                            string[] lines = await File.ReadAllLinesAsync(absoluteFilePath, encoding);
                             results.Add(new { filePath, success = true, content = lines });
                         }
                         else if (readType == "byte")

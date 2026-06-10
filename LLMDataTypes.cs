@@ -15,6 +15,7 @@ namespace UnityEditorAIAssistant
         public ReasoningEffort ReasoningEffort = ReasoningEffort.High;
         public string[] stopSequences = new string[0];
         public int MaxToolCallTimes = 10;
+        public int ContextLength = 128000;  // 模型最大上下文长度（默认 DeepSeek 128K）
     }
     public enum ReasoningEffort { Low, Medium, High, XHigh }
 
@@ -118,7 +119,7 @@ namespace UnityEditorAIAssistant
         public string system_fingerprint;
         public string @object;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public Usage usage;  // 部分 API 在流式最后的 chunk 中返回 usage 信息
+        public Usage usage;
     }
     [Serializable]
     public class StreamChoice

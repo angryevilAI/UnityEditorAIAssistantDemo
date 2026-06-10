@@ -80,7 +80,7 @@ namespace UnityEditorAIAssistant.Tools
                             continue;
                         }
                         Directory.CreateDirectory(Path.GetDirectoryName(absFilePath));
-                        File.WriteAllText(absFilePath, content);
+                        await File.WriteAllTextAsync(absFilePath, content);
                         resultBuilder.AppendLine($"[成功] {filePath}");
                         successCount++;
                     }

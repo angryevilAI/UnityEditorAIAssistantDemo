@@ -5,6 +5,7 @@ using System;
 using System.Threading.Tasks;
 using System.Threading;
 using System.IO;
+using System.Text;
 using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant
@@ -34,6 +35,10 @@ namespace UnityEditorAIAssistant
         private List<Tool> toolList = new List<Tool>();
         private CancellationTokenSource _cancellationTokenSource;
 
+        // 使用 StringBuilder 优化流式字符串拼接，减少 GC 压力
+        private StringBuilder _streamingContentBuilder = new StringBuilder();
+        private StringBuilder _streamingReasoningBuilder = new StringBuilder();
+
         private string _contextFilePath => Path.Combine(Application.dataPath, "../Library/LLM_Context.json");
 
         public LLMEditorAssistant()
@@ -45,10 +50,10 @@ namespace UnityEditorAIAssistant
             _systemMessageList.Add(new Message
             {
                 role = "system",
-                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。"+
-                "只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！"+
-                "【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。"+
-                "如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。"+
+                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。" +
+                "只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！" +
+                "【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。" +
+                "如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。" +
                 "当你写入文件后，需要停止对话让Unity编辑器刷新资产。"
             });
             var toolRegister = new Tools.ToolRegister();
@@ -65,7 +70,8 @@ namespace UnityEditorAIAssistant
                 EnableThinking = EditorPrefs.GetBool("LLM_ENABLE_THINKING", Config.EnableThinking),
                 EnableStream = EditorPrefs.GetBool("LLM_ENABLE_STREAM", Config.EnableStream),
                 ReasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)Config.ReasoningEffort),
-                MaxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", Config.MaxToolCallTimes)
+                MaxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", Config.MaxToolCallTimes),
+                ContextLength = EditorPrefs.GetInt("LLM_CONTEXT_LENGTH", Config.ContextLength)
             };
 
             lastCompletionTokens = EditorPrefs.GetInt("LLM_TOKENS_COMPLETION", 0);
@@ -97,6 +103,7 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetBool("LLM_ENABLE_STREAM", Config.EnableStream);
             EditorPrefs.SetInt("LLM_REASONING_EFFORT", (int)Config.ReasoningEffort);
             EditorPrefs.SetInt("LLM_MAX_TOOL_CALL_TIMES", Config.MaxToolCallTimes);
+            EditorPrefs.SetInt("LLM_CONTEXT_LENGTH", Config.ContextLength);
             EditorPrefs.SetInt("LLM_TOKENS_COMPLETION", lastCompletionTokens);
             EditorPrefs.SetInt("LLM_TOKENS_PROMPT", lastPromptTokens);
             EditorPrefs.SetInt("LLM_TOKENS_CACHE_HIT", lastCacheHitTokens);
@@ -182,7 +189,10 @@ namespace UnityEditorAIAssistant
                 messageList.AddRange(_systemMessageList);
                 messageList.AddRange(messages);
                 Message streamingPlaceholder = null;
-                
+
+                _streamingContentBuilder.Clear();
+                _streamingReasoningBuilder.Clear();
+
                 if (Config.EnableStream)
                 {
                     streamingPlaceholder = new Message { role = "assistant", content = "", reasoning_content = "" };
@@ -198,8 +208,13 @@ namespace UnityEditorAIAssistant
                   {
                       if (streamingPlaceholder != null)
                       {
-                          streamingPlaceholder.content += contentChunk;
-                          streamingPlaceholder.reasoning_content += reasoningChunk;
+                          if (!string.IsNullOrEmpty(contentChunk))
+                              _streamingContentBuilder.Append(contentChunk);
+                          if (!string.IsNullOrEmpty(reasoningChunk))
+                              _streamingReasoningBuilder.Append(reasoningChunk);
+                          streamingPlaceholder.content = _streamingContentBuilder.ToString();
+                          streamingPlaceholder.reasoning_content = _streamingReasoningBuilder.ToString();
+
                           OnDataChanged?.Invoke();
                       }
                   }
@@ -240,7 +255,7 @@ namespace UnityEditorAIAssistant
                             {
                                 if (_cancellationTokenSource == null || _cancellationTokenSource.IsCancellationRequested)
                                     throw new OperationCanceledException(_cancellationTokenSource?.Token ?? default);
-                                    
+
                                 string toolResult = await ExecuteToolCallAsync(toolCall);
                                 Message toolResponseMessage = new Message
                                 {
@@ -266,6 +281,7 @@ namespace UnityEditorAIAssistant
                                 AssetDatabase.Refresh();
                             }
                             OnDataChanged?.Invoke();
+                            SaveSettings();
                         }
                         else if (choice.finish_reason == "tool_calls")
                         {
@@ -311,12 +327,17 @@ namespace UnityEditorAIAssistant
         {
             string name = toolCall.function.name;
             string arguments = toolCall.function.arguments;
-
             if (!_toolFunctionMap.ContainsKey(name))
                 return $"未找到工具 {name} 的实现";
 
-            try { return await _toolFunctionMap[name](arguments); }
-            catch (Exception e) { return $"调用工具 {name} 时发生错误: {e.Message}"; }
+            try 
+            {
+                return await _toolFunctionMap[name](arguments); 
+            }
+            catch (Exception e) 
+            {
+                return $"调用工具 {name} 时发生错误: {e.Message}"; 
+            }
         }
     }
 }

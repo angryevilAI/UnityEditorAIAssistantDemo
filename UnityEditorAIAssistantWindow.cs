@@ -26,42 +26,40 @@ namespace UnityEditorAIAssistant
 
         private void OnEnable()
         {
-
             var model = new LLMEditorAssistant();
             _presenter = new LLMEditorAssistantPresenter(this, model);
-
 
             _showApiSettings = EditorPrefs.GetBool("LLM_SHOW_API_SETTINGS", true);
             _showFunctionSettings = EditorPrefs.GetBool("LLM_SHOW_FUNC_SETTINGS", true);
             _presenter.LoadSettings();
-            //EditorApplication.update += OnEditorUpdate;
+
+            EditorApplication.update += OnEditorUpdate;
         }
 
         private void OnDisable()
         {
             EditorPrefs.SetBool("LLM_SHOW_API_SETTINGS", _showApiSettings);
             EditorPrefs.SetBool("LLM_SHOW_FUNC_SETTINGS", _showFunctionSettings);
-            
+
+            EditorApplication.update -= OnEditorUpdate;
+
             _presenter?.SaveSettings();
-            //EditorApplication.update -= OnEditorUpdate;
             _presenter?.Deinitialize();
         }
 
         public void RefreshUI()
         {
-            // 当 Presenter 下发重绘通知时，强制滚动条置底并刷新
-            scrollPosition.y = float.MaxValue; 
-            Repaint();
+            scrollPosition.y = float.MaxValue;
         }
 
-        // private void OnEditorUpdate()
-        // {
-        //     // 如果处于思考中，为了体现打字机逐字输出的光标闪烁，需要每帧刷新 UI
-        //     if (_presenter != null && _presenter.IsRequesting)
-        //     {
-        //         Repaint();
-        //     }
-        // }
+        private void OnEditorUpdate()
+        {
+            if (_presenter == null) return;
+            if (_presenter.IsRequesting)
+            {
+                Repaint();
+            }
+        }
 
         private void OnGUI()
         {
@@ -80,15 +78,15 @@ namespace UnityEditorAIAssistant
             }
 
             GUI.enabled = !_presenter.IsRequesting;
-            
+
             _showApiSettings = EditorGUILayout.BeginFoldoutHeaderGroup(_showApiSettings, "API 设置");
             if (_showApiSettings)
             {
                 EditorGUI.indentLevel++;
-                // 所有的读写全部通过 Presenter 的安全通道进行
                 _presenter.Config.ApiUrl = EditorGUILayout.TextField("API URL", _presenter.Config.ApiUrl);
                 _presenter.Config.ApiKey = EditorGUILayout.PasswordField("API Key", _presenter.Config.ApiKey);
                 _presenter.Config.ModelName = EditorGUILayout.TextField("模型名称", _presenter.Config.ModelName);
+                _presenter.Config.ContextLength = EditorGUILayout.IntField("上下文长度", _presenter.Config.ContextLength);
                 EditorGUI.indentLevel--;
             }
             EditorGUILayout.EndFoldoutHeaderGroup();
@@ -127,7 +125,6 @@ namespace UnityEditorAIAssistant
             float chatWidth = EditorGUIUtility.currentViewWidth - 50f;
             scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition, GUILayout.ExpandHeight(true));
 
-            // 通过 Presenter 拉取上下文
             var messages = _presenter.GetMessages().ToList();
 
             foreach (var msg in messages)
@@ -219,16 +216,36 @@ namespace UnityEditorAIAssistant
                 normal = new GUIStyleState { textColor = Color.gray }
             };
 
-            // 通过 Presenter 获取 Token 统计
-            if (_presenter.LastTotalTokens > 0)
+            int ctxTotal = _presenter.Config.ContextLength;
+            if (_presenter.LastTotalTokens > 0 && ctxTotal > 0)
             {
+                int usedTokens = _presenter.LastTotalTokens;
+                float ratio = Mathf.Clamp01((float)usedTokens / ctxTotal);
+                string ctxText = $"上下文: {usedTokens:N0} / {ctxTotal:N0} tokens ({ratio * 100:F1}%)";
+                GUILayout.Label(ctxText, statStyle);
+
+                EditorGUILayout.BeginHorizontal();
+                Rect barRect = GUILayoutUtility.GetRect(1, 6);
+                if (barRect.width > 10)
+                {
+                    EditorGUI.DrawRect(barRect, new Color(0.15f, 0.15f, 0.15f));
+                    Color barColor = ratio < 0.7f ? new Color(0.2f, 0.8f, 0.3f) :
+                                   ratio < 0.9f ? new Color(0.9f, 0.7f, 0.1f) :
+                                                  new Color(0.9f, 0.2f, 0.2f);
+                    Rect filledRect = new Rect(barRect.x, barRect.y, barRect.width * ratio, barRect.height);
+                    EditorGUI.DrawRect(filledRect, barColor);
+                }
+                EditorGUILayout.EndHorizontal();
+
+                GUILayout.Space(2);
+
                 float hitRate = _presenter.LastPromptTokens > 0 ? ((float)_presenter.LastCacheHitTokens / _presenter.LastPromptTokens) * 100f : 0f;
-                string statText = $"Tokens 消耗 - 总计: {_presenter.LastTotalTokens} | 输出: {_presenter.LastCompletionTokens} | 缓存命中: {_presenter.LastCacheHitTokens} | 未命中: {_presenter.LastCacheMissTokens} | 命中率: {hitRate:F1}%";
+                string statText = $"输出: {_presenter.LastCompletionTokens:N0} | 缓存命中: {_presenter.LastCacheHitTokens:N0} | 未命中: {_presenter.LastCacheMissTokens:N0} | 命中率: {hitRate:F1}%";
                 GUILayout.Label(statText, statStyle);
             }
             else
             {
-                GUILayout.Label("Tokens 消耗 - 暂无数据（发送消息后将自动统计）", statStyle);
+                GUILayout.Label("暂无上下文信息，快发送一条消息吧！", statStyle);
             }
 
             GUI.enabled = !_presenter.IsRequesting;
@@ -236,14 +253,14 @@ namespace UnityEditorAIAssistant
 
             EditorGUILayout.BeginHorizontal();
             GUI.enabled = true;
-            
+
             if (_presenter.IsRequesting)
             {
                 Color originalColor = GUI.backgroundColor;
                 GUI.backgroundColor = Color.red;
                 if (GUILayout.Button("停止 (Stop)", GUILayout.Height(30)))
                 {
-                    _presenter.CancelRequest(); 
+                    _presenter.CancelRequest();
                 }
                 GUI.backgroundColor = originalColor;
             }
@@ -255,16 +272,16 @@ namespace UnityEditorAIAssistant
                     {
                         string textToSend = userInput;
                         userInput = "";
-                        GUI.FocusControl(null); // 清除焦点
-                        _presenter.SendUserMessage(textToSend); // 触发发送意图
+                        GUI.FocusControl(null);
+                        _presenter.SendUserMessage(textToSend);
                     }
                 }
             }
-            
+
             GUI.enabled = !_presenter.IsRequesting;
             if (GUILayout.Button("清空对话", GUILayout.Width(80), GUILayout.Height(30)))
             {
-                _presenter.ClearContext(); 
+                _presenter.ClearContext();
                 _codeBlockScrollStates.Clear();
                 _toolResultFoldoutStates.Clear();
             }

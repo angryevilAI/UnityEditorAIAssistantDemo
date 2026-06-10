@@ -63,7 +63,7 @@ namespace UnityEditorAIAssistant.Tools
 
             // ===== 批量文件写入 =====
             toolRegister.AddAsyncTool("WriteFiles",
-            "批量写入文本内容到多个文件，所有文件写入完成后统一刷新。可以用来批量生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录。",
+            "批量写入文本内容到多个文件，所有文件写入完成后需要停止本轮对话让Unity刷新资产。可以用来批量生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录。",
             new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
