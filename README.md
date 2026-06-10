@@ -95,8 +95,6 @@
 2. 实现 `IToolProvider` 接口的 `RegisterTools` 方法
 3. 在方法内调用 `toolRegister.AddSyncTool` 或 `AddAsyncTool`
 
-**不需要** `[InitializeOnLoadMethod]` 或手动注册。TypeCache 是 Unity 的编译时缓存反射，编译前完成扫描，自动发现所有实现并调用。整个工具系统就是最好的参考——去看看 `Tool/SystemTool/SystemTool.cs` 就能看到完整注册代码。
-
 ---
 
 ### 数据模型
