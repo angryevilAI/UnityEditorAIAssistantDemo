@@ -95,8 +95,6 @@
 2. 实现 `IToolProvider` 接口的 `RegisterTools` 方法
 3. 调用 `toolRegister.AddSyncTool` 或 `AddAsyncTool`
 
-**不需要**任何 `[InitializeOnLoadMethod]`，也不需要手动注册。TypeCache 在编译时自动扫描所有实现了 `IToolProvider` 的类并调用它们。
-
 ### 注册方法
 
 `AddSyncTool` 和 `AddAsyncTool` 的完整签名：
