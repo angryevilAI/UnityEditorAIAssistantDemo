@@ -1,12 +1,8 @@
 # UnityEditorAIAssistant 🧠🎮
 
-在 Unity Editor 中集成 LLM 的智能对话插件，支持 Function Calling，让 AI 直接操作编辑器。
-
----
-
 ## ✨ 功能
 
-LLM 多模型接入 · Function Calling（27 工具） · SSE 流式输出（60fps 平滑刷新） · 思考过程显示 · Markdown 渲染 · 多轮工具链循环 · Undo 支持 · 反射级组件探查 · 批量资产管理 · 控制台日志读取 · Token 统计 + 上下文进度条 · 网络搜索（SearXNG） · MVP 架构
+在 Unity Editor 中集成 LLM 的智能对话插件，支持 Function Calling，让 AI 直接操作编辑器。
 
 ---
 
@@ -18,8 +14,8 @@ LLM 多模型接入 · Function Calling（27 工具） · SSE 流式输出（60f
 4. **配置 API** — 在窗口中填写 API URL / Key / 模型名
 5. **开始对话** — 输入需求，点击发送
 
-> 换模型只需修改 API URL 和模型名：DeepSeek / OpenAI / 通义千问 / Claude 均可。
-> 可选的网络搜索在 **Tools → 工具设置** 中配置 SearXNG 实例。
+> 换模型只需修改 API URL 和模型名。
+> 可选的网络搜索在 **工具设置** 中配置 SearXNG 实例。
 
 ---
 
@@ -79,25 +75,6 @@ LLM 多模型接入 · Function Calling（27 工具） · SSE 流式输出（60f
 
 ---
 
-## 🏗️ 架构
-
-```
-View (UnityEditorAIAssistantWindow)
-  │ EditorApplication.update 每帧驱动 Repaint
-  ▼
-Presenter (LLMEditorAssistantPresenter)
-  │ 事件桥接 View ↔ Model
-  ▼
-Model (LLMEditorAssistant)
-  ├─ LLMNetworkClient  — HTTP/SSE，每 16ms yield 刷新 UI
-  ├─ ToolRegister       — 通过 IToolProvider + TypeCache 自动发现工具
-  └─ EditorPrefs        — 配置/Token 持久化
-```
-
-**关键机制：** MVP 分层 · `IToolProvider` 零配置注册 · `StringBuilder` 流式拼接 · 异步文件 I/O · `CancellationTokenSource` + 流关闭双重取消 · 对话完成自动 `SaveSettings()`
-
----
-
 ## 💡 使用示例
 
 ```
@@ -130,21 +107,6 @@ public class MyTool : IToolProvider
 ```
 
 > 异步工具用 `AddAsyncTool`。参数类型：`String` / `Number` / `Integer` / `Boolean` / `Array`（需 `items`）/ `Object`（需 `properties`）。枚举用 `enumValues` 约束。
-
----
-
-## 📋 系统 Prompt
-
-```
-你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。
-只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，
-绝对不要仅用文字描述步骤！
-
-【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）
-内部使用多行代码块（```）。如果需要展示代码，请务必将其单独放在表格外部展示。
-Markdown最多只能使用到三级标题（###）。
-当你写入文件后，需要停止对话让Unity编辑器刷新资产。
-```
 
 ---
 
