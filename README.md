@@ -89,165 +89,445 @@
 
 ## 🔌 扩展自定义工具
 
-工具系统通过 `IToolProvider` 接口 + `TypeCache` 自动发现机制运作。你只需要三步就能添加新工具：
+工具系统通过 `IToolProvider` 接口 + `TypeCache` 自动发现机制运作。只需三步添加新工具：
 
 1. 新建一个 C# 类
 2. 实现 `IToolProvider` 接口的 `RegisterTools` 方法
-3. 调用 `toolRegister.AddSyncTool` 或 `AddAsyncTool`
+3. 在方法内调用 `toolRegister.AddSyncTool` 或 `AddAsyncTool`
 
-### 注册方法
+**不需要** `[InitializeOnLoadMethod]` 或手动注册。TypeCache 是 Unity 的编译时缓存反射，编译前完成扫描，自动发现所有实现并调用。整个工具系统就是最好的参考——去看看 `Tool/SystemTool/SystemTool.cs` 就能看到完整注册代码。
 
-`AddSyncTool` 和 `AddAsyncTool` 的完整签名：
+---
 
-```csharp
-AddSyncTool(
-    string toolName,       // 工具名，AI 通过这个名字调用
-    string description,    // 工具描述，越清晰越好
-    ToolArguments parameters,  // 参数定义，null 表示无参数
-    Func<string, string> function  // 同步执行函数
-)
+### 数据模型
 
-AddAsyncTool(
-    string toolName,
-    string description,
-    ToolArguments parameters,
-    Func<string, Task<string>> function  // 异步执行函数
-)
-```
+**`ToolProperty`** — 描述一个参数：
 
-### 基础示例：同步工具
+| 构造参数 | 类型 | 说明 |
+|----------|------|------|
+| `type` | `ToolType` | 参数类型 |
+| `description` | `string` | 参数含义描述 |
+| `enumValues` | `string[]` | （可选）限制 AI 只能从指定值中选择 |
+| `items` | `ToolProperty` | （Array 必填）数组元素类型 |
+| `properties` | `Dictionary<string, ToolProperty>` | （Object 必填）嵌套字段定义 |
 
-```csharp
-using UnityEditorAIAssistant.Tools;
-using System.Collections.Generic;
+**`ToolArguments`** — 描述工具有哪些参数：
 
-public class MyTools : IToolProvider
-{
-    public void RegisterTools(ToolRegister toolRegister)
-    {
-        // 注册一个无参数工具
-        toolRegister.AddSyncTool(
-            "GetUnityVersion",
-            "获取当前 Unity 编辑器的版本号",
-            null,  // 无参数
-            (args) => $"Unity {UnityEngine.Application.unityVersion}"
-        );
-    }
-}
-```
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `type` | `string` | 固定 `"object"` |
+| `properties` | `Dictionary<string, ToolProperty>` | 参数名到定义的映射 |
+| `required` | `string[]` | 必填参数名列表 |
 
-### 完整示例：带参数的同步工具
+**注册方法签名：**
 
 ```csharp
-public class MyTools : IToolProvider
-{
-    public void RegisterTools(ToolRegister toolRegister)
-    {
-        // 注册一个带数字参数的同步工具
-        toolRegister.AddSyncTool(
-            "SetTimeScale",
-            "设置游戏的时间缩放 (Time.timeScale)",
-            new ToolArguments
-            {
-                properties = new Dictionary<string, ToolProperty>
-                {
-                    { "scale", new ToolProperty(ToolType.Number, "时间缩放值，0=暂停，1=正常") }
-                },
-                required = new[] { "scale" }
-            },
-            (args) =>
-            {
-                var json = Newtonsoft.Json.JsonConvert
-                    .DeserializeObject<Dictionary<string, object>>(args);
-                float scale = System.Convert.ToSingle(json["scale"]);
-                UnityEngine.Time.timeScale = scale;
-                return $"时间缩放已设置为: {scale}";
-            }
-        );
-    }
-}
+AddSyncTool(string toolName, string description,
+    ToolArguments parameters, Func<string, string> function)
+
+AddAsyncTool(string toolName, string description,
+    ToolArguments parameters, Func<string, Task<string>> function)
 ```
 
-### 异步工具示例
+`args` 是 AI 传入的 JSON 字符串，结构由你的 `ToolArguments` 定义决定。
 
-支持网络请求或文件 I/O 的操作应该注册为异步工具：
-
-```csharp
-public class MyTools : IToolProvider
-{
-    public void RegisterTools(ToolRegister toolRegister)
-    {
-        toolRegister.AddAsyncTool(
-            "DownloadTexture",
-            "从 URL 下载纹理并保存到指定路径",
-            new ToolArguments
-            {
-                properties = new Dictionary<string, ToolProperty>
-                {
-                    { "url", new ToolProperty(ToolType.String, "下载地址") },
-                    { "savePath", new ToolProperty(ToolType.String, "保存路径，相对于 Assets/") }
-                },
-                required = new[] { "url", "savePath" }
-            },
-            async (args) =>
-            {
-                var json = Newtonsoft.Json.JsonConvert
-                    .DeserializeObject<Dictionary<string, string>>(args);
-                using var client = new System.Net.Http.HttpClient();
-                var bytes = await client.GetByteArrayAsync(json["url"]);
-                var fullPath = System.IO.Path.Combine(
-                    UnityEngine.Application.dataPath, json["savePath"]);
-                System.IO.Directory.CreateDirectory(
-                    System.IO.Path.GetDirectoryName(fullPath));
-                await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
-                LLMEditorAssistant.pendingAssetRefresh = true;  // 标记刷新
-                return $"已下载 {bytes.Length} 字节到 {json["savePath"]}";
-            }
-        );
-    }
-}
-```
+---
 
 ### ToolProperty 参数类型表
 
-| ToolType | 说明 | 额外要求 |
-|----------|------|----------|
-| `String` | 文本参数 | 可选 `enumValues` 限制 AI 选项 |
-| `Number` | 浮点数 | — |
-| `Integer` | 整数 | — |
-| `Boolean` | 布尔值 | — |
-| `Array` | 数组 | **必须传 `items`** 指定元素类型 |
-| `Object` | 嵌套对象 | **必须传 `properties`** 定义子字段 |
+| ToolType | C# 对应 | 额外要求 |
+|----------|---------|----------|
+| `String` | `string` | 可选 `enumValues` |
+| `Number` | `float` / `double` | — |
+| `Integer` | `int` | — |
+| `Boolean` | `bool` | — |
+| `Array` | `JArray` / `List<T>` | **必须传 `items`** |
+| `Object` | `JObject` / `Dictionary` | **必须传 `properties`** |
+
+---
+
+### 场景 1：无参数工具
+
+适合查询状态、获取信息的场景。`parameters` 传 `null`：
+
+```csharp
+using UnityEditorAIAssistant.Tools;
+
+public class MyTools : IToolProvider
+{
+    public void RegisterTools(ToolRegister toolRegister)
+    {
+        toolRegister.AddSyncTool("GetUnityVersion",
+            "获取当前 Unity 编辑器的版本号",
+            null,  // 无参数
+            (args) => $"Unity {UnityEngine.Application.unityVersion}");
+    }
+}
+```
+
+AI 传参：无
+
+---
+
+### 场景 2：单个基础参数
+
+```csharp
+toolRegister.AddSyncTool("SetTimeScale",
+    "设置游戏的时间缩放。0=暂停，1=正常，2=两倍速",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"scale", new ToolProperty(ToolType.Number, "时间缩放值")}
+        },
+        required = new[] { "scale" }
+    },
+    (args) =>
+    {
+        var d = Newtonsoft.Json.JsonConvert
+            .DeserializeObject<Dictionary<string, object>>(args);
+        float scale = System.Convert.ToSingle(d["scale"]);
+        UnityEngine.Time.timeScale = scale;
+        return $"时间缩放已设置为: {scale}";
+    });
+```
+
+AI 传参：`{"scale": 2.0}`
+
+---
+
+### 场景 3：字符串 + 枚举约束
+
+用 `enumValues` 限制 AI 只能从指定选项中选择：
+
+```csharp
+new ToolProperty(ToolType.String, "渲染管线",
+    enumValues: new[] { "Standard", "URP", "HDRP" })
+```
+
+完整示例：
+
+```csharp
+toolRegister.AddSyncTool("SetRenderPipeline",
+    "切换项目的渲染管线",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"pipeline", new ToolProperty(ToolType.String, "目标渲染管线",
+                enumValues: new[] { "Standard", "URP", "HDRP" })}
+        },
+        required = new[] { "pipeline" }
+    },
+    (args) =>
+    {
+        var d = Newtonsoft.Json.JsonConvert
+            .DeserializeObject<Dictionary<string, string>>(args);
+        return $"准备切换到: {d["pipeline"]}";
+    });
+```
+
+AI 传参：`{"pipeline": "URP"}`
+
+---
+
+### 场景 4：多参数 + 错误处理
+
+包含异常捕获、参数验证、Undo 操作的完整写法：
+
+```csharp
+toolRegister.AddSyncTool("SetLightIntensity",
+    "修改场景中指定灯光组件的 Intensity 属性",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"objectName", new ToolProperty(ToolType.String, "游戏对象名称")},
+            {"intensity", new ToolProperty(ToolType.Number, "光照强度，0-8")}
+        },
+        required = new[] { "objectName", "intensity" }
+    },
+    (args) =>
+    {
+        try
+        {
+            var d = Newtonsoft.Json.JsonConvert
+                .DeserializeObject<Dictionary<string, object>>(args);
+            string objName = d["objectName"].ToString();
+            float intensity = System.Convert.ToSingle(d["intensity"]);
+
+            GameObject go = GameObject.Find(objName);
+            if (go == null) return $"未找到对象: {objName}";
+
+            Light light = go.GetComponent<Light>();
+            if (light == null) return $"{objName} 上没有 Light 组件";
+
+            Undo.RecordObject(light, "修改光照强度");
+            light.intensity = intensity;
+            return $"已将 {objName} 光照强度设为 {intensity}";
+        }
+        catch (System.Exception e)
+        {
+            return $"执行出错: {e.Message}";
+        }
+    });
+```
+
+AI 传参：`{"objectName": "Directional Light", "intensity": 2.0}`
+
+---
+
+### 场景 5：数组参数
+
+Array 类型**必须指定 `items`**：
+
+```csharp
+toolRegister.AddSyncTool("BatchRename",
+    "批量重命名多个游戏对象为 prefix_1, prefix_2, ...",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"objectNames", new ToolProperty(ToolType.Array, "要重命名的对象",
+                items: new ToolProperty(ToolType.String, "对象名称"))},
+            {"prefix", new ToolProperty(ToolType.String, "新名称前缀")}
+        },
+        required = new[] { "objectNames", "prefix" }
+    },
+    (args) =>
+    {
+        var d = Newtonsoft.Json.JsonConvert
+            .DeserializeObject<Dictionary<string, object>>(args);
+        var names = ((Newtonsoft.Json.Linq.JArray)d["objectNames"])
+            .Select(n => n.ToString()).ToArray();
+        string prefix = d["prefix"].ToString();
+
+        for (int i = 0; i < names.Length; i++)
+        {
+            var go = GameObject.Find(names[i]);
+            if (go != null) { Undo.RecordObject(go, "Batch Rename"); go.name = $"{prefix}_{i+1}"; }
+        }
+        return $"已重命名 {names.Length} 个对象";
+    });
+```
+
+AI 传参：`{"objectNames": ["Cube", "Sphere"], "prefix": "Enemy"}`
+
+---
+
+### 场景 6：嵌套对象参数
+
+Object 类型**必须指定 `properties`**：
+
+```csharp
+toolRegister.AddSyncTool("SpawnObjectAt",
+    "在指定世界坐标生成游戏对象",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"name", new ToolProperty(ToolType.String, "对象名称")},
+            {"position", new ToolProperty(ToolType.Object, "世界坐标",
+                properties: new Dictionary<string, ToolProperty>
+                {
+                    {"x", new ToolProperty(ToolType.Number, "X")},
+                    {"y", new ToolProperty(ToolType.Number, "Y")},
+                    {"z", new ToolProperty(ToolType.Number, "Z")}
+                })}
+        },
+        required = new[] { "name", "position" }
+    },
+    (args) =>
+    {
+        var d = Newtonsoft.Json.JsonConvert
+            .DeserializeObject<Dictionary<string, object>>(args);
+        var pos = (Newtonsoft.Json.Linq.JObject)d["position"];
+        Vector3 vec = new Vector3((float)pos["x"], (float)pos["y"], (float)pos["z"]);
+
+        var go = new GameObject(d["name"].ToString());
+        go.transform.position = vec;
+        Undo.RegisterCreatedObjectUndo(go, $"生成 {go.name}");
+        return $"已在 ({vec.x}, {vec.y}, {vec.z}) 生成 {go.name}";
+    });
+```
+
+AI 传参：`{"name": "Player", "position": {"x": 0, "y": 1, "z": 0}}`
+
+---
+
+### 场景 7：异步工具（网络请求）
+
+网络和文件 I/O 必须用 async，避免阻塞主线程：
+
+```csharp
+toolRegister.AddAsyncTool("DownloadTexture",
+    "从 URL 下载纹理并保存",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"url", new ToolProperty(ToolType.String, "下载地址")},
+            {"savePath", new ToolProperty(ToolType.String, "保存路径，相对 Assets/")}
+        },
+        required = new[] { "url", "savePath" }
+    },
+    async (args) =>
+    {
+        try
+        {
+            var d = Newtonsoft.Json.JsonConvert
+                .DeserializeObject<Dictionary<string, string>>(args);
+            using var client = new System.Net.Http.HttpClient();
+            var bytes = await client.GetByteArrayAsync(d["url"]);
+
+            var fullPath = System.IO.Path.Combine(
+                UnityEngine.Application.dataPath, d["savePath"]);
+            System.IO.Directory.CreateDirectory(
+                System.IO.Path.GetDirectoryName(fullPath));
+            await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
+
+            LLMEditorAssistant.pendingAssetRefresh = true;
+            return $"已下载 {bytes.Length} 字节到 {d["savePath"]}";
+        }
+        catch (System.Exception e) { return $"下载失败: {e.Message}"; }
+    });
+```
+
+AI 传参：`{"url": "https://...", "savePath": "Textures/tex.png"}`
+
+---
+
+### 场景 8：带确认对话框的工具
+
+危险操作应该弹确认框，取消后 AI 会收到反馈：
+
+```csharp
+toolRegister.AddSyncTool("ClearPlayerPrefs",
+    "清空所有 PlayerPrefs 数据，不可恢复",
+    null,
+    (args) =>
+    {
+        bool ok = UnityEditor.EditorUtility.DisplayDialog(
+            "确认操作", "确定要清空所有 PlayerPrefs 吗？不可撤销！",
+            "确认清空", "取消");
+        if (!ok) return "用户取消了操作";
+
+        UnityEngine.PlayerPrefs.DeleteAll();
+        return "已清空所有 PlayerPrefs";
+    });
+```
+
+---
+
+### 场景 9：读取编辑器状态
+
+读取 Unity Editor 实时状态返回给 AI 辅助决策：
+
+```csharp
+toolRegister.AddSyncTool("GetEditorState",
+    "获取编辑器当前状态：选中对象、场景名、Build Target",
+    null,
+    (args) =>
+    {
+        string sel = UnityEditor.Selection.activeGameObject?.name ?? "（无选中）";
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        string platform = UnityEditor.EditorUserBuildSettings.activeBuildTarget.ToString();
+        return $"场景: {scene.name}\n选中: {sel}\n平台: {platform}";
+    });
+```
+
+---
+
+### 场景 10：一个类注册多个工具
+
+```csharp
+using UnityEditorAIAssistant.Tools;
+
+public class UtilityTools : IToolProvider
+{
+    public void RegisterTools(ToolRegister toolRegister)
+    {
+        toolRegister.AddSyncTool("GetUnityVersion", "获取 Unity 版本号", null,
+            (args) => $"Unity {UnityEngine.Application.unityVersion}");
+
+        toolRegister.AddSyncTool("GetTimeScale", "获取当前时间缩放", null,
+            (args) => $"Time.timeScale = {UnityEngine.Time.timeScale}");
+
+        toolRegister.AddSyncTool("GetEditorState", "获取编辑器状态", null,
+            (args) =>
+            {
+                string platform = UnityEditor.EditorUserBuildSettings
+                    .activeBuildTarget.ToString();
+                var scene = UnityEngine.SceneManagement
+                    .SceneManager.GetActiveScene();
+                return $"场景: {scene.name} | 平台: {platform}";
+            });
+    }
+}
+```
+
+---
+
+### 注意事项
+
+1. **namespace 随意** — 工具类不需要特定 namespace，`IToolProvider` 的引用路径是 `UnityEditorAIAssistant.Tools`
+2. **文件位置随意** — `Assets/Editor/` 下任意位置都可以被 TypeCache 发现
+3. **参数定义与实际解析要一致** — `Number` 在 JSON 中可能变成 `long` 或 `double`，用 `Convert.ToSingle` / `Convert.ToInt32` 安全转换
+4. **同步工具不要做网络请求** — 阻塞主线程会导致 Unity Editor 卡住
+5. **修改资源要标记刷新** — 往 `Assets/` 写了文件后设置 `LLMEditorAssistant.pendingAssetRefresh = true`
+6. **description 决定 AI 会不会用它** — 写清楚什么场景调用、参数含义
+7. **返回值会被 LLM 消费** — 返回有用信息让 AI 做后续决策，失败返回原因而不是抛出异常
+8. **`required` 遗漏导致 AI 不传参** — 必填参数一定要加 `required`，否则 AI 可能选择性忽略
+9. **JSON 参数解析参考：**
+
+```csharp
+// 通用解析（值可能是 long/double/string/JArray/JObject）
+var d = JsonConvert.DeserializeObject<Dictionary<string, object>>(args);
+float f = System.Convert.ToSingle(d["key"]);
+int i = System.Convert.ToInt32(d["key"]);
+string s = d["key"].ToString();
+bool b = (bool)d["key"];
+
+// 数组（JArray）
+var items = (Newtonsoft.Json.Linq.JArray)d["names"];
+foreach (var item in items) { string name = item.ToString(); }
+
+// 嵌套对象（JObject）
+var pos = (Newtonsoft.Json.Linq.JObject)d["position"];
+float x = (float)pos["x"];
+```
+
+---
 
 ### 参数构造速查
 
 ```csharp
-// 字符串 + 枚举限制（AI 只能从指定选项中选）
+// 字符串
+new ToolProperty(ToolType.String, "文件名")
+// 字符串 + 枚举限制
 new ToolProperty(ToolType.String, "渲染管线",
-    new[] { "Standard", "URP", "HDRP" })
-
-// 数组参数（必须指定元素类型）
-new ToolProperty(ToolType.Array, "目标对象列表",
-    new ToolProperty(ToolType.String, "游戏对象名称"))
-
+    enumValues: new[] { "Standard", "URP", "HDRP" })
+// 浮点数
+new ToolProperty(ToolType.Number, "缩放值")
+// 整数
+new ToolProperty(ToolType.Integer, "最大数量")
+// 布尔值
+new ToolProperty(ToolType.Boolean, "是否开启")
+// 字符串数组
+new ToolProperty(ToolType.Array, "名称列表",
+    items: new ToolProperty(ToolType.String, "名称"))
+// 整数数组
+new ToolProperty(ToolType.Array, "ID 列表",
+    items: new ToolProperty(ToolType.Integer, "ID"))
 // 嵌套对象
-new ToolProperty(ToolType.Object, "颜色", null, null,
-    new Dictionary<string, ToolProperty>
-    {
-        { "r", new ToolProperty(ToolType.Number, "红 0-1") },
-        { "g", new ToolProperty(ToolType.Number, "绿 0-1") },
-        { "b", new ToolProperty(ToolType.Number, "蓝 0-1") },
+new ToolProperty(ToolType.Object, "颜色",
+    properties: new Dictionary<string, ToolProperty> {
+        {"r", new ToolProperty(ToolType.Number, "红 0-1")},
+        {"g", new ToolProperty(ToolType.Number, "绿 0-1")},
+        {"b", new ToolProperty(ToolType.Number, "蓝 0-1")},
     })
+// 无参数：null
 ```
-
-### 最佳实践
-
-1. **描述越具体越好** — `description` 决定了 AI 什么时候该用这个工具。写清楚什么场景下调用、参数含义
-2. **正确区分同步/异步** — 网络请求、文件 I/O 用 `AddAsyncTool`；纯计算、简单操作用 `AddSyncTool`
-3. **返回值要有用** — 工具返回的字符串会作为 tool 消息发给 AI，辅助它做下一步决策。返回成功/失败信息和关键数据
-4. **不要遗忘注册标记** — 修改了项目资产的工具记得设置 `LLMEditorAssistant.pendingAssetRefresh = true`，所有工具链完成后会自动调用 `AssetDatabase.Refresh()`
-5. **使用 Undo** — 修改场景对象的操作建议用 `Undo.RecordObject` 注册，方便用户 Ctrl+Z 撤销
-6. **捕获异常** — 用 try-catch 包裹功能逻辑，失败返回友好信息，AI 可以据此重试
 
 ---
 
