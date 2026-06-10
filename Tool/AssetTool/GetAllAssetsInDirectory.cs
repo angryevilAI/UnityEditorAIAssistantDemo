@@ -8,12 +8,12 @@ using System.IO;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class AssetTool
+    public partial class AssetTool
     {
         /// <summary>
         /// 使用 AssetDatabase API 获取指定目录下的所有资产信息
         /// </summary>
-        public static string GetAllAssetsInDirectory(string args)
+        public string GetAllAssetsInDirectory(string args)
         {
             try
             {

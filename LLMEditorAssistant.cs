@@ -11,41 +11,32 @@ namespace UnityEditorAIAssistant
 {
     public class LLMEditorAssistant
     {
-        public string apiUrl = "https://api.deepseek.com/v1/chat/completions";
-        public string apiKey = "";
-        public string modelName = "deepseek-v4-flash";
-        public ReasoningEffort reasoningEffort = ReasoningEffort.High;
-        public bool enableThinking = true;
-        public bool enableStream = true;
-        public string[] stopSequences = new string[0];
-        public int maxToolCallTimes = 10;
-
+        public LLMConfig Config { get; private set; } = new LLMConfig();
+        // 全局静态标记，供外部工具跨脚本调用以触发刷新
         public static bool pendingAssetRefresh = false;
         public bool IsRequesting { get; private set; } = false;
-        public bool enableExternalTools = false;
 
-        // Token 统计状态
+        // Token 统计
         public int lastCompletionTokens = 0;
         public int lastPromptTokens = 0;
         public int lastCacheHitTokens = 0;
         public int lastCacheMissTokens = 0;
         public int lastTotalTokens = 0;
 
-        public event Action<string> OnLLMResponse;
-        public event Action<string> OnLLMError;
-        public event Action OnRepaintRequested;
-
-        private List<Message> _systemMessageList = new List<Message>();
         public List<Message> MessageList { get; set; } = new List<Message>();
+        private List<Message> _systemMessageList = new List<Message>();
+
+        public event Action OnDataChanged;
+        public event Action<string> OnErrorOccurred;
+        public event Action<string> OnResponseCompleted;
 
         private Dictionary<string, Func<string, Task<string>>> _toolFunctionMap = new Dictionary<string, Func<string, Task<string>>>();
         private List<Tool> toolList = new List<Tool>();
-
         private CancellationTokenSource _cancellationTokenSource;
 
         private string _contextFilePath => Path.Combine(Application.dataPath, "../Library/LLM_Context.json");
 
-        public void Initialize()
+        public LLMEditorAssistant()
         {
             IsRequesting = false;
             pendingAssetRefresh = false;
@@ -54,25 +45,28 @@ namespace UnityEditorAIAssistant
             _systemMessageList.Add(new Message
             {
                 role = "system",
-                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！\n\n【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。如果需要展示代码，请务必将其单独放在表格外部展示。"
+                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。"+
+                "只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！"+
+                "【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。"+
+                "如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。"+
+                "当你写入文件后，需要停止对话让Unity编辑器刷新资产。"
             });
-
-            _toolFunctionMap.Clear();
-            toolList.Clear();
-
-            Tools.ToolRegister.RegisterEditorTools(this);
+            var toolRegister = new Tools.ToolRegister();
+            toolRegister.RegisterEditorTools(this);
         }
 
         public void LoadSettings()
         {
-            apiUrl = EditorPrefs.GetString("LLM_API_URL", apiUrl);
-            apiKey = EditorPrefs.GetString("LLM_API_KEY", apiKey);
-            modelName = EditorPrefs.GetString("LLM_MODEL_NAME", modelName);
-            enableThinking = EditorPrefs.GetBool("LLM_ENABLE_THINKING", enableThinking);
-            enableStream = EditorPrefs.GetBool("LLM_ENABLE_STREAM", enableStream);
-            reasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
-            maxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
-            enableExternalTools = EditorPrefs.GetBool("LLM_ENABLE_EXTERNAL_TOOLS", enableExternalTools);
+            Config = new LLMConfig
+            {
+                ApiUrl = EditorPrefs.GetString("LLM_API_URL", Config.ApiUrl),
+                ApiKey = EditorPrefs.GetString("LLM_API_KEY", Config.ApiKey),
+                ModelName = EditorPrefs.GetString("LLM_MODEL_NAME", Config.ModelName),
+                EnableThinking = EditorPrefs.GetBool("LLM_ENABLE_THINKING", Config.EnableThinking),
+                EnableStream = EditorPrefs.GetBool("LLM_ENABLE_STREAM", Config.EnableStream),
+                ReasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)Config.ReasoningEffort),
+                MaxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", Config.MaxToolCallTimes)
+            };
 
             lastCompletionTokens = EditorPrefs.GetInt("LLM_TOKENS_COMPLETION", 0);
             lastPromptTokens = EditorPrefs.GetInt("LLM_TOKENS_PROMPT", 0);
@@ -90,18 +84,19 @@ namespace UnityEditorAIAssistant
             {
                 MessageList = new List<Message>();
             }
+
+            OnDataChanged?.Invoke();
         }
 
         public void SaveSettings()
         {
-            EditorPrefs.SetString("LLM_API_URL", apiUrl);
-            EditorPrefs.SetString("LLM_API_KEY", apiKey);
-            EditorPrefs.SetString("LLM_MODEL_NAME", modelName);
-            EditorPrefs.SetBool("LLM_ENABLE_THINKING", enableThinking);
-            EditorPrefs.SetBool("LLM_ENABLE_STREAM", enableStream);
-            EditorPrefs.SetInt("LLM_REASONING_EFFORT", (int)reasoningEffort);
-            EditorPrefs.SetInt("LLM_MAX_TOOL_CALL_TIMES", maxToolCallTimes);
-            EditorPrefs.SetBool("LLM_ENABLE_EXTERNAL_TOOLS", enableExternalTools);
+            EditorPrefs.SetString("LLM_API_URL", Config.ApiUrl);
+            EditorPrefs.SetString("LLM_API_KEY", Config.ApiKey);
+            EditorPrefs.SetString("LLM_MODEL_NAME", Config.ModelName);
+            EditorPrefs.SetBool("LLM_ENABLE_THINKING", Config.EnableThinking);
+            EditorPrefs.SetBool("LLM_ENABLE_STREAM", Config.EnableStream);
+            EditorPrefs.SetInt("LLM_REASONING_EFFORT", (int)Config.ReasoningEffort);
+            EditorPrefs.SetInt("LLM_MAX_TOOL_CALL_TIMES", Config.MaxToolCallTimes);
             EditorPrefs.SetInt("LLM_TOKENS_COMPLETION", lastCompletionTokens);
             EditorPrefs.SetInt("LLM_TOKENS_PROMPT", lastPromptTokens);
             EditorPrefs.SetInt("LLM_TOKENS_CACHE_HIT", lastCacheHitTokens);
@@ -117,17 +112,10 @@ namespace UnityEditorAIAssistant
                 Debug.LogWarning($"保存对话历史失败: {e.Message}");
             }
         }
-
         public void ClearContext()
         {
             MessageList.Clear();
-
-            // 清空对话的同时清空 Token 统计
-            lastCompletionTokens = 0;
-            lastPromptTokens = 0;
-            lastCacheHitTokens = 0;
-            lastCacheMissTokens = 0;
-            lastTotalTokens = 0;
+            lastCompletionTokens = 0; lastPromptTokens = 0; lastCacheHitTokens = 0; lastCacheMissTokens = 0; lastTotalTokens = 0;
 
             EditorPrefs.DeleteKey("LLM_TOKENS_COMPLETION");
             EditorPrefs.DeleteKey("LLM_TOKENS_PROMPT");
@@ -135,17 +123,10 @@ namespace UnityEditorAIAssistant
             EditorPrefs.DeleteKey("LLM_TOKENS_CACHE_MISS");
             EditorPrefs.DeleteKey("LLM_TOKENS_TOTAL");
 
-            // 清空上下文文件
-            try
-            {
-                File.WriteAllText(_contextFilePath, "[]");
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"清空上下文文件失败: {e.Message}");
-            }
+            try { File.WriteAllText(_contextFilePath, "[]"); }
+            catch (Exception e) { Debug.LogWarning($"清空上下文文件失败: {e.Message}"); }
 
-            OnRepaintRequested?.Invoke();
+            OnDataChanged?.Invoke();
         }
 
         public void CancelRequest()
@@ -154,25 +135,21 @@ namespace UnityEditorAIAssistant
             {
                 _cancellationTokenSource.Cancel();
                 IsRequesting = false;
-                OnLLMError?.Invoke("AI 请求已被用户手动停止。");
-                OnRepaintRequested?.Invoke();
+                OnErrorOccurred?.Invoke("AI 请求已被用户手动停止。");
+                OnDataChanged?.Invoke();
             }
         }
 
         public void SendMessageToLLM(string role, string content)
         {
             Message message = new Message { role = role, content = content };
-            AddMessage(message);
+            MessageList.Add(message);
+            OnDataChanged?.Invoke();
+
             IsRequesting = true;
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
             _ = GetLLMResponseAsync(MessageList.ToArray());
-        }
-
-        private void AddMessage(Message message)
-        {
-            MessageList.Add(message);
-            OnRepaintRequested?.Invoke();
         }
 
         public bool RegisterTool(string toolName, string description, object parameters, Func<string, Task<string>> function)
@@ -205,23 +182,25 @@ namespace UnityEditorAIAssistant
                 messageList.AddRange(_systemMessageList);
                 messageList.AddRange(messages);
                 Message streamingPlaceholder = null;
-                if (enableStream)
+                
+                if (Config.EnableStream)
                 {
                     streamingPlaceholder = new Message { role = "assistant", content = "", reasoning_content = "" };
-                    AddMessage(streamingPlaceholder);
+                    MessageList.Add(streamingPlaceholder);
+                    OnDataChanged?.Invoke();
                 }
 
                 LLMResponse response = await LLMNetworkClient.SendChatRequestAsync(
-                  apiUrl, apiKey, messageList.ToArray(), modelName,
-                  enableThinking, enableStream, reasoningEffort.ToString().ToLower(),
-                  _cancellationTokenSource.Token, toolList.ToArray(), stopSequences,
+                  Config.ApiUrl, Config.ApiKey, messageList.ToArray(), Config.ModelName,
+                  Config.EnableThinking, Config.EnableStream, Config.ReasoningEffort.ToString().ToLower(),
+                  _cancellationTokenSource.Token, toolList.ToArray(), Config.stopSequences,
                   (contentChunk, reasoningChunk) =>
                   {
                       if (streamingPlaceholder != null)
                       {
                           streamingPlaceholder.content += contentChunk;
                           streamingPlaceholder.reasoning_content += reasoningChunk;
-                          OnRepaintRequested?.Invoke();
+                          OnDataChanged?.Invoke();
                       }
                   }
                 );
@@ -240,9 +219,10 @@ namespace UnityEditorAIAssistant
                     if (response.choices != null && response.choices.Length > 0)
                     {
                         Choice choice = response.choices[0];
-                        if (!enableStream)
+                        if (!Config.EnableStream)
                         {
-                            AddMessage(choice.message);
+                            MessageList.Add(choice.message);
+                            OnDataChanged?.Invoke();
                         }
                         else if (streamingPlaceholder != null)
                         {
@@ -259,9 +239,8 @@ namespace UnityEditorAIAssistant
                             foreach (var toolCall in choice.message.tool_calls)
                             {
                                 if (_cancellationTokenSource == null || _cancellationTokenSource.IsCancellationRequested)
-                                {
                                     throw new OperationCanceledException(_cancellationTokenSource?.Token ?? default);
-                                }
+                                    
                                 string toolResult = await ExecuteToolCallAsync(toolCall);
                                 Message toolResponseMessage = new Message
                                 {
@@ -270,7 +249,8 @@ namespace UnityEditorAIAssistant
                                     tool_call_id = toolCall.id,
                                     name = toolCall.function.name
                                 };
-                                AddMessage(toolResponseMessage);
+                                MessageList.Add(toolResponseMessage);
+                                OnDataChanged?.Invoke();
                                 await Task.Delay(10);
                             }
                         }
@@ -278,20 +258,22 @@ namespace UnityEditorAIAssistant
                         if (choice.finish_reason == "stop")
                         {
                             IsRequesting = false;
-                            OnLLMResponse?.Invoke(choice.message.content ?? "");
+                            OnResponseCompleted?.Invoke(choice.message.content ?? "");
 
                             if (pendingAssetRefresh)
                             {
                                 pendingAssetRefresh = false;
                                 AssetDatabase.Refresh();
                             }
+                            OnDataChanged?.Invoke();
                         }
                         else if (choice.finish_reason == "tool_calls")
                         {
-                            if (toolCallCount >= maxToolCallTimes)
+                            if (toolCallCount >= Config.MaxToolCallTimes)
                             {
                                 IsRequesting = false;
-                                OnLLMError?.Invoke("工具调用次数超过限制，强制结束对话。");
+                                OnErrorOccurred?.Invoke("工具调用次数超过限制，强制结束对话。");
+                                OnDataChanged?.Invoke();
                                 return;
                             }
                             await GetLLMResponseAsync(MessageList.ToArray(), toolCallCount + 1);
@@ -299,7 +281,8 @@ namespace UnityEditorAIAssistant
                         else
                         {
                             IsRequesting = false;
-                            OnLLMError?.Invoke($"停止原因为: {choice.finish_reason}");
+                            OnErrorOccurred?.Invoke($"停止原因为: {choice.finish_reason}");
+                            OnDataChanged?.Invoke();
                         }
                     }
                 }
@@ -308,15 +291,13 @@ namespace UnityEditorAIAssistant
             {
                 IsRequesting = false;
                 if (_cancellationTokenSource != null && _cancellationTokenSource.IsCancellationRequested)
-                {
                     Debug.Log(" AI 对话已手动停止。");
-                    OnRepaintRequested?.Invoke();
-                }
                 else
                 {
                     Debug.LogError("AI 助手异常: " + e.Message);
-                    OnLLMError?.Invoke(e.Message);
+                    OnErrorOccurred?.Invoke(e.Message);
                 }
+                OnDataChanged?.Invoke();
             }
             finally
             {
@@ -334,14 +315,8 @@ namespace UnityEditorAIAssistant
             if (!_toolFunctionMap.ContainsKey(name))
                 return $"未找到工具 {name} 的实现";
 
-            try
-            {
-                return await _toolFunctionMap[name](arguments);
-            }
-            catch (Exception e)
-            {
-                return $"调用工具 {name} 时发生错误: {e.Message}";
-            }
+            try { return await _toolFunctionMap[name](arguments); }
+            catch (Exception e) { return $"调用工具 {name} 时发生错误: {e.Message}"; }
         }
     }
 }

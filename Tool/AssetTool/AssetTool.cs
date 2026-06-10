@@ -4,19 +4,18 @@ using System.Collections.Generic;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class AssetTool
+    public partial class AssetTool:IToolProvider
     {
-        [InitializeOnLoadMethod]
-        public static void AutoRegister()
+        public void RegisterTools(ToolRegister toolRegister)
         {
             // ===== 资产信息查询 =====
-            ToolRegister.AddSyncTool("GetSelectedAssetInfo",
+            toolRegister.AddSyncTool("GetSelectedAssetInfo",
             "获取用户当前在 Project 面板中选中的资产（包括文件、脚本、预制体、文件夹等）的信息。",
             null,
             GetSelectedAssetInfo);
 
             // ===== 资产目录遍历 =====
-            ToolRegister.AddSyncTool("GetAllAssetsInDirectory",
+            toolRegister.AddSyncTool("GetAllAssetsInDirectory",
             "获取指定目录下的所有资产，只能获取Unity工作路径下的资产。不填默认为Assets文件夹",
             new ToolArguments
             {
@@ -27,7 +26,7 @@ namespace UnityEditorAIAssistant.Tools
             }, GetAllAssetsInDirectory);
 
             // ===== 批量文件读取 =====
-            ToolRegister.AddSyncTool("ReadFiles",
+            toolRegister.AddAsyncTool("ReadFiles",
             "批量读取文件内容。files可以是字符串数组[\"path1\",\"path2\"]，或对象数组[{filePath, readType, encoding}]",
             new ToolArguments
             {
@@ -39,7 +38,7 @@ namespace UnityEditorAIAssistant.Tools
             }, ReadFiles);
 
             // ===== 批量创建文件夹 =====
-            ToolRegister.AddSyncTool("CreateDirectories",
+            toolRegister.AddSyncTool("CreateDirectories",
             "批量创建文件夹。路径相对于Unity项目根目录，例如 ['Assets/MyFolder', 'Assets/MyFolder2']",
             new ToolArguments
             {
@@ -51,7 +50,7 @@ namespace UnityEditorAIAssistant.Tools
             }, CreateDirectories);
 
             // ===== 批量移动文件夹 =====
-            ToolRegister.AddSyncTool("MoveDirectories",
+            toolRegister.AddSyncTool("MoveDirectories",
             "批量移动文件夹。路径相对于Unity项目根目录。",
             new ToolArguments
             {
@@ -63,7 +62,7 @@ namespace UnityEditorAIAssistant.Tools
             }, MoveDirectories);
 
             // ===== 批量文件写入 =====
-            ToolRegister.AddSyncTool("WriteFiles",
+            toolRegister.AddAsyncTool("WriteFiles",
             "批量写入文本内容到多个文件，所有文件写入完成后统一刷新。可以用来批量生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录。",
             new ToolArguments
             {
@@ -75,7 +74,7 @@ namespace UnityEditorAIAssistant.Tools
             }, WriteFiles);
 
             // ===== 批量资产删除 =====
-            ToolRegister.AddSyncTool("DeleteAssets",
+            toolRegister.AddSyncTool("DeleteAssets",
             "批量删除指定资产（文件或文件夹）。路径相对于Unity项目根目录。",
             new ToolArguments
             {
@@ -87,7 +86,7 @@ namespace UnityEditorAIAssistant.Tools
             }, DeleteAssets);
 
             // ===== 批量资产移动 =====
-            ToolRegister.AddSyncTool("MoveAssets",
+            toolRegister.AddSyncTool("MoveAssets",
             "批量移动指定资产（文件或文件夹）。路径相对于Unity项目根目录。",
             new ToolArguments
             {

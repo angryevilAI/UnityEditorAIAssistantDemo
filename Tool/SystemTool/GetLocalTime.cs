@@ -2,7 +2,7 @@ using System;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SystemTool
+    public partial class SystemTool
     {
         public static string GetLocalTime(string args)
         {

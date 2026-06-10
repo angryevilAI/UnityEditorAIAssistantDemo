@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class ComponentTool
+    public partial class ComponentTool
     {
-        private static string AddComponent(string args)
+        private string AddComponent(string args)
         {
             var argsJson = JsonConvert.DeserializeObject<Dictionary<string, string>>(args);
             try

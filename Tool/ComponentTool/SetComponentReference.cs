@@ -1,16 +1,14 @@
-using Codice.Client.BaseCommands;
 using UnityEditor;
 using UnityEngine;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class ComponentTool
+    public partial class ComponentTool
     {
-        public static string SetComponentReference(string args)
+        public string SetComponentReference(string args)
         {
             try
             {
@@ -97,7 +95,7 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private static UnityEngine.Object GetObject(string nameOrPath, bool isAsset)
+        private UnityEngine.Object GetObject(string nameOrPath, bool isAsset)
         {
             if (isAsset)
             {

@@ -1,13 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
-using Newtonsoft.Json;
-using System.Linq;
+using UnityEditor;
 using System;
 using System.Threading.Tasks;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static class ToolRegister
+    public interface IToolProvider
+    {
+        void RegisterTools(ToolRegister toolRegister);
+    }
+    public class ToolRegister
     {
         private class AsyncToolArgument
         {
@@ -23,10 +26,35 @@ namespace UnityEditorAIAssistant.Tools
             public object parameters;
             public Func<string, string> function;
         }
-        private static List<AsyncToolArgument> _asyncFunctionList = new List<AsyncToolArgument>();
-        private static List<SyncToolArgument> _syncFunctionList = new List<SyncToolArgument>();
-        public static void RegisterEditorTools(LLMEditorAssistant window)
+        private List<AsyncToolArgument> _asyncFunctionList = new List<AsyncToolArgument>();
+        private List<SyncToolArgument> _syncFunctionList = new List<SyncToolArgument>();
+        private void AutoRegisterAll()
         {
+            // TypeCache 是 Unity 专属的高性能反射，编译时就做好了缓存，速度极快
+            var toolTypes = TypeCache.GetTypesDerivedFrom<IToolProvider>();
+
+            foreach (var type in toolTypes)
+            {
+                // 过滤掉接口本身和抽象类
+                if (type.IsInterface || type.IsAbstract) continue;
+
+                try
+                {
+                    // 实例化工具类
+                    IToolProvider provider = (IToolProvider)Activator.CreateInstance(type);
+                    // 调用它的注册方法，把当前的 ToolRegister 传进去
+                    provider.RegisterTools(this);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"自动注册工具 [{type.Name}] 时发生错误: {e.Message}");
+                }
+            }
+        }
+        public void RegisterEditorTools(LLMEditorAssistant window)
+        {
+            ClearTools();
+            AutoRegisterAll();
             foreach (var tool in _asyncFunctionList)
             {
                 window.RegisterTool(tool.toolName, tool.description, tool.parameters, tool.function);
@@ -36,12 +64,12 @@ namespace UnityEditorAIAssistant.Tools
                 window.RegisterTool(tool.toolName, tool.description, tool.parameters, tool.function);
             }
         }
-        public static void ClearTools()
+        public void ClearTools()
         {
             _asyncFunctionList.Clear();
             _syncFunctionList.Clear();
         }
-        public static void AddAsyncTool(string toolName, string description, ToolArguments parameters, Func<string, Task<string>> function)
+        public void AddAsyncTool(string toolName, string description, ToolArguments parameters, Func<string, Task<string>> function)
         {
             _asyncFunctionList.Add(new AsyncToolArgument
             {
@@ -51,7 +79,7 @@ namespace UnityEditorAIAssistant.Tools
                 function = function
             });
         }
-        public static void AddSyncTool(string toolName, string description, ToolArguments parameters, Func<string, string> function)
+        public void AddSyncTool(string toolName, string description, ToolArguments parameters, Func<string, string> function)
         {
             _syncFunctionList.Add(new SyncToolArgument
             {
@@ -61,11 +89,11 @@ namespace UnityEditorAIAssistant.Tools
                 function = function
             });
         }
-        public static int GetSyncToolCount()
+        public int GetSyncToolCount()
         {
             return _syncFunctionList.Count;
         }
-        public static int GetAsyncToolCount()
+        public int GetAsyncToolCount()
         {
             return _asyncFunctionList.Count;
         }

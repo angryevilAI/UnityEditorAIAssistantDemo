@@ -4,12 +4,11 @@ using System.Collections.Generic;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SystemTool
+    public partial class SystemTool:IToolProvider
     {
-        [InitializeOnLoadMethod]
-        public static void AutoRegister()
+        public void RegisterTools(ToolRegister toolRegister)
         {
-            ToolRegister.AddAsyncTool("WebSearch","通过SearXNG搜索引擎获取信息",new ToolArguments
+            toolRegister.AddAsyncTool("WebSearch","通过SearXNG搜索引擎获取信息",new ToolArguments
             {
                 properties=new Dictionary<string,ToolProperty>
                 {
@@ -21,7 +20,7 @@ namespace UnityEditorAIAssistant.Tools
                 required = new string [] {"query"}
             },WebSearch);
             
-            ToolRegister.AddAsyncTool("WebFetch","访问网页并获取内容（类似curl）",new ToolArguments
+            toolRegister.AddAsyncTool("WebFetch","访问网页并获取内容（类似curl）",new ToolArguments
             {
                 properties=new Dictionary<string,ToolProperty>
                 {
@@ -33,7 +32,7 @@ namespace UnityEditorAIAssistant.Tools
                 required = new string [] {"url"}
             },WebFetch);
 
-            ToolRegister.AddSyncTool("GetLocalTime","获取计算机本地时间（日期、时间、星期等）",null,GetLocalTime);
+            toolRegister.AddSyncTool("GetLocalTime","获取计算机本地时间（日期、时间、星期等）",null,GetLocalTime);
         }
     }
 }

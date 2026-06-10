@@ -4,9 +4,9 @@ using UnityEditor;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool
     {
-        private static string CreateGameObject(string args)
+        private string CreateGameObject(string args)
         {
             try
             {

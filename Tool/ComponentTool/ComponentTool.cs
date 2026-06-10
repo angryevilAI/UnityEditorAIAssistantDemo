@@ -4,13 +4,11 @@ using System.Collections.Generic;
 using System;
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class ComponentTool
+    public partial class ComponentTool:IToolProvider
     {
-
-        [InitializeOnLoadMethod]
-        public static void AutoRegister()
+        public void RegisterTools(ToolRegister toolRegister)
         {
-            ToolRegister.AddSyncTool("AddComponent", "为指定游戏对象添加组件", new ToolArguments
+            toolRegister.AddSyncTool("AddComponent", "为指定游戏对象添加组件", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
@@ -19,7 +17,7 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "name", "component" }
             }, AddComponent);
-            ToolRegister.AddSyncTool("RemoveComponent", "删除指定游戏对象的组件", new ToolArguments
+            toolRegister.AddSyncTool("RemoveComponent", "删除指定游戏对象的组件", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
@@ -28,7 +26,7 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "name", "component" }
             }, RemoveComponent);
-            ToolRegister.AddSyncTool("GetComponentInfo", "获取指定游戏对象的组件信息", new ToolArguments
+            toolRegister.AddSyncTool("GetComponentInfo", "获取指定游戏对象的组件信息", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
@@ -37,7 +35,7 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "name", "component" }
             }, GetComponentInfo);
-            ToolRegister.AddSyncTool("SetComponentProperty", "修改指定游戏对象上任意组件的特定公开属性或字段值。在使用此工具前，建议先调用 GetComponentInfo 确认准确的 property 变量名。", new ToolArguments
+            toolRegister.AddSyncTool("SetComponentProperty", "修改指定游戏对象上任意组件的特定公开属性或字段值。在使用此工具前，建议先调用 GetComponentInfo 确认准确的 property 变量名。", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
@@ -48,7 +46,7 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "name", "component", "property", "value" }
             }, SetComponentProperty);
-            ToolRegister.AddSyncTool("SetComponentReference", "设置 public 或 [SerializeField] private 的引用，支持场景对象和 Project 面板中的资产（如Prefab、Material等）",
+            toolRegister.AddSyncTool("SetComponentReference", "设置 public 或 [SerializeField] private 的引用，支持场景对象和 Project 面板中的资产（如Prefab、Material等）",
             new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>

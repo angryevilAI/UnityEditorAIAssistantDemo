@@ -7,9 +7,9 @@ using System.Net.Http;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SystemTool
+    public partial class SystemTool
     {
-        public static async Task<string> WebFetch(string args)
+        public async Task<string> WebFetch(string args)
         {
             bool canUseWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE", false);
             if(!canUseWebSearch)

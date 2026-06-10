@@ -5,9 +5,9 @@ using System;
 using UnityEditor;
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class ComponentTool
+    public partial class ComponentTool
     {
-        public static string RemoveComponent(string args)
+        public string RemoveComponent(string args)
         {
             var argsJson = JObject.Parse(args);
             if (!argsJson.ContainsKey("name") || !argsJson.ContainsKey("component"))

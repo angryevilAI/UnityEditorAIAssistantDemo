@@ -4,9 +4,9 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool
     {
-        public static string GetGameViewVisibleGameObjects(string args)
+        public string GetGameViewVisibleGameObjects(string args)
         {
             try
             {

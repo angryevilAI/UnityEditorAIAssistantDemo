@@ -1,7 +1,5 @@
 using UnityEngine;
-using UnityEditor;
 using System.Collections.Generic;
-using Newtonsoft.Json.Linq;
 using System.Linq;
 using UnityEngine.SceneManagement;
 #if UNITY_2021_2_OR_NEWER
@@ -12,16 +10,15 @@ using UnityEditor.Experimental.SceneManagement;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool:IToolProvider
     {
-        [InitializeOnLoadMethod]
-        public static void AutoRegister()
+        public void RegisterTools(ToolRegister toolRegister)
         {
-            ToolRegister.AddSyncTool("GetAllGameObjectsInfo", "获取所有游戏对象的信息,如非必要不要使用该工具，可以先使用按照名字查询的工具", new ToolArguments(), GetAllGameObjectsInfo);
+            toolRegister.AddSyncTool("GetAllGameObjectsInfo", "获取所有游戏对象的信息,如非必要不要使用该工具，可以先使用按照名字查询的工具", new ToolArguments(), GetAllGameObjectsInfo);
 
-            ToolRegister.AddSyncTool("GetSelectedGameObjectsInfo", "获取当前用户选中游戏对象的信息", new ToolArguments(), GetSelectedGameObjectsInfo);
+            toolRegister.AddSyncTool("GetSelectedGameObjectsInfo", "获取当前用户选中游戏对象的信息", new ToolArguments(), GetSelectedGameObjectsInfo);
 
-            ToolRegister.AddSyncTool("GetGameObjectInfo", "获取指定游戏对象的信息", new ToolArguments
+            toolRegister.AddSyncTool("GetGameObjectInfo", "获取指定游戏对象的信息", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
             {
@@ -30,7 +27,7 @@ namespace UnityEditorAIAssistant.Tools
                 required = new string[] { "name" }
             }, GetGameObjectInfo);
 
-            ToolRegister.AddSyncTool("CreateGameObject", "创建一个新的游戏对象，只有Transform组件", new ToolArguments
+            toolRegister.AddSyncTool("CreateGameObject", "创建一个新的游戏对象，只有Transform组件", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
             {
@@ -44,7 +41,7 @@ namespace UnityEditorAIAssistant.Tools
             },
                 required = new string[] { "name" }
             }, CreateGameObject);
-            ToolRegister.AddSyncTool("CreatePrimitive", "创建游戏的基础对象，比如立方体、球体、圆柱、胶囊、平面和四边形", new ToolArguments
+            toolRegister.AddSyncTool("CreatePrimitive", "创建游戏的基础对象，比如立方体、球体、圆柱、胶囊、平面和四边形", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
             {
@@ -60,7 +57,7 @@ namespace UnityEditorAIAssistant.Tools
                 required = new string[] { "name", "type" }
             }, CreatePrimitive);
 
-            ToolRegister.AddSyncTool("AlterGameObject", "修改游戏对象的数据。如果修改父对象的同时修改位置、旋转或缩放，则会先修改父对象再修改位置、旋转或缩放", new ToolArguments
+            toolRegister.AddSyncTool("AlterGameObject", "修改游戏对象的数据。如果修改父对象的同时修改位置、旋转或缩放，则会先修改父对象再修改位置、旋转或缩放", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
             {
@@ -76,7 +73,7 @@ namespace UnityEditorAIAssistant.Tools
             },
                 required = new string[] { "name" }
             }, AlterGameObject);
-            ToolRegister.AddSyncTool("DeleteGameObjects", "删除单个或多个游戏对象", new ToolArguments
+            toolRegister.AddSyncTool("DeleteGameObjects", "删除单个或多个游戏对象", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
             {
@@ -84,8 +81,8 @@ namespace UnityEditorAIAssistant.Tools
             },
                 required = new string[] { "names" }
             }, DeleteGameObjects);
-            ToolRegister.AddSyncTool("GetSceneViewVisibleGameObjects", "获取当前 Scene 窗口（开发者视角）视野内可见的、包含渲染器的所有游戏对象信息", null, GetSceneViewVisibleGameObjects);
-            ToolRegister.AddSyncTool("GetGameViewVisibleGameObjects", "获取当前 Game 窗口（玩家视角）视野内可见的、包含渲染器的所有游戏对象信息", null, GetGameViewVisibleGameObjects);
+            toolRegister.AddSyncTool("GetSceneViewVisibleGameObjects", "获取当前 Scene 窗口（开发者视角）视野内可见的、包含渲染器的所有游戏对象信息", null, GetSceneViewVisibleGameObjects);
+            toolRegister.AddSyncTool("GetGameViewVisibleGameObjects", "获取当前 Game 窗口（玩家视角）视野内可见的、包含渲染器的所有游戏对象信息", null, GetGameViewVisibleGameObjects);
         }
 
         public static GameObject FindGameObject(string name)
@@ -115,23 +112,37 @@ namespace UnityEditorAIAssistant.Tools
                     } 
                 }
 
-                // 如果在运行时，搜索 DontDestroyOnLoad 场景中的物体
                 if (Application.isPlaying)
                 {
-                    var tempGO = new GameObject("Temp_Find_DontDestroyOnLoad");
-                    Object.DontDestroyOnLoad(tempGO);
-                    var dontDestroyOnLoadScene = tempGO.scene;
-                    var rootObjects = dontDestroyOnLoadScene.GetRootGameObjects();
-                    Object.DestroyImmediate(tempGO);
-
-                    foreach (var obj in rootObjects)
+                    GameObject tempGO = null;
+                    GameObject[] rootObjects = null;
+                    try
                     {
-                        if (obj.name == name) return obj;
-                        var allTransforms = obj.GetComponentsInChildren<Transform>(true);
-                        var match = allTransforms.FirstOrDefault(t => t.name == name);
-                        if (match != null)
+                        tempGO = new GameObject("Temp_Find_DontDestroyOnLoad");
+                        Object.DontDestroyOnLoad(tempGO);
+                        var dontDestroyOnLoadScene = tempGO.scene;
+                        rootObjects = dontDestroyOnLoadScene.GetRootGameObjects();
+                    }
+                    finally
+                    {
+                        // 在 try-finally 中保证 tempGO 最终被销毁
+                        if (tempGO != null)
+                            Object.DestroyImmediate(tempGO);
+                    }
+
+                    if (rootObjects != null)
+                    {
+                        foreach (var obj in rootObjects)
                         {
-                            return match.gameObject;
+                            // 跳过已销毁的对象（包括我们创建的 tempGO）
+                            if (obj == null) continue;
+                            if (obj.name == name) return obj;
+                            var allTransforms = obj.GetComponentsInChildren<Transform>(true);
+                            var match = allTransforms.FirstOrDefault(t => t.name == name);
+                            if (match != null)
+                            {
+                                return match.gameObject;
+                            }
                         }
                     }
                 }

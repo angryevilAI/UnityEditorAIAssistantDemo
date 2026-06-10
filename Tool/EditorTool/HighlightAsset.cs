@@ -6,9 +6,9 @@ using System;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class EditorTool
+    public partial class EditorTool
     {
-        public static string HighlightAsset(string args)
+        public string HighlightAsset(string args)
         {
             try
             {

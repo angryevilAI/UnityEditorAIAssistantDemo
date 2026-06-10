@@ -4,9 +4,9 @@ using UnityEditor;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool
     {
-        private static string CreatePrimitive(string args)
+        private string CreatePrimitive(string args)
         {
             var argsJson = JObject.Parse(args);
             if (!argsJson.ContainsKey("name"))

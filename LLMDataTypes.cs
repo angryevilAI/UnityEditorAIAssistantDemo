@@ -4,10 +4,18 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant
 {
-
-    // ==========================================
-    // LLM 数据序列化模型
-    // ==========================================
+    [Serializable]
+    public class LLMConfig
+    {
+        public string ApiUrl = "https://api.deepseek.com/v1/chat/completions";
+        public string ApiKey = "";
+        public string ModelName = "deepseek-v4-flash";
+        public bool EnableStream = true;
+        public bool EnableThinking = true;
+        public ReasoningEffort ReasoningEffort = ReasoningEffort.High;
+        public string[] stopSequences = new string[0];
+        public int MaxToolCallTimes = 10;
+    }
     public enum ReasoningEffort { Low, Medium, High, XHigh }
 
     public enum ToolType { String, Number, Integer, Boolean, Array, Object }
@@ -67,12 +75,12 @@ namespace UnityEditorAIAssistant
         public string name;
     }
 
-    [Serializable] public class Tool_Call {public int index; public string id; public string type; public ResponsesFunction function; }
+    [Serializable] public class Tool_Call { public int index; public string id; public string type; public ResponsesFunction function; }
     [Serializable] public class ResponsesFunction { public string name; public string arguments; }
     [Serializable]
     public class LLMRequest
     {
-        public Message[] messages; 
+        public Message[] messages;
         public string model;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public Thinking thinking;
@@ -100,7 +108,7 @@ namespace UnityEditorAIAssistant
         public string @object;
         public Usage usage;
     }
-    [Serializable] 
+    [Serializable]
     public class LLMStreamResponse
     {
         public string id;

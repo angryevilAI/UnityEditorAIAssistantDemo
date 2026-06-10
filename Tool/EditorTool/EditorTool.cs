@@ -4,12 +4,11 @@ using System.Collections.Generic;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class EditorTool
+    public partial class EditorTool:IToolProvider
     {
-        [InitializeOnLoadMethod]
-        public static void AutoRegister()
+        public void RegisterTools(ToolRegister toolRegister)
         {
-            ToolRegister.AddSyncTool("GetConsoleMessages","获取控制台的信息",new ToolArguments
+            toolRegister.AddSyncTool("GetConsoleMessages","获取控制台的信息",new ToolArguments
             {
                 properties = new Dictionary<string,ToolProperty>
                 {
@@ -17,7 +16,7 @@ namespace UnityEditorAIAssistant.Tools
                     {"errors_only",new ToolProperty(ToolType.Boolean,"是否只显示报错信息.true为只显示报错信息")}
                 }
             },GetConsoleMessages);
-            ToolRegister.AddSyncTool("HighlightAsset","在 Project 面板中高亮并选中指定文件或文件夹",new ToolArguments
+            toolRegister.AddSyncTool("HighlightAsset","在 Project 面板中高亮并选中指定文件或文件夹",new ToolArguments
             {
                 properties=new Dictionary<string,ToolProperty>
                 {

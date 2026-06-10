@@ -7,9 +7,9 @@ using System;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool
     {
-        private static string AlterGameObject(string args)
+        private string AlterGameObject(string args)
         {
 
             try

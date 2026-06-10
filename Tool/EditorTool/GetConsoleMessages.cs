@@ -6,9 +6,9 @@ using UnityEditor;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class EditorTool
+    public partial class EditorTool
     {
-        public static string GetConsoleMessages(string args)
+        public string GetConsoleMessages(string args)
         {
             try
             {

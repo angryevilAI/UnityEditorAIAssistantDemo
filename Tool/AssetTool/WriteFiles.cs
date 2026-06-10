@@ -1,20 +1,20 @@
 using UnityEngine;
 using UnityEditor;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class AssetTool
+    public partial class AssetTool
     {
         /// <summary>
         /// 批量写入文本内容到多个文件，所有文件写入完成后统一刷新。
         /// 可以用来批量生成脚本、Shader代码或配置文件。
         /// </summary>
-        public static string WriteFiles(string args)
+        public async Task<string> WriteFiles(string args)
         {
             try
             {

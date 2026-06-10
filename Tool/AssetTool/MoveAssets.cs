@@ -7,12 +7,12 @@ using System.Text;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class AssetTool
+    public partial class AssetTool
     {
         /// <summary>
         /// 批量移动资产，所有 AssetDatabase 操作合并后统一刷新
         /// </summary>
-        public static string MoveAssets(string args)
+        public string MoveAssets(string args)
         {
             try
             {

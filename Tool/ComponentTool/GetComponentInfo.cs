@@ -8,9 +8,9 @@ using Newtonsoft.Json.Linq;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class ComponentTool
+    public partial class ComponentTool
     {
-        public static string GetComponentInfo(string args)
+        public string GetComponentInfo(string args)
         {
             try
             {
@@ -93,7 +93,7 @@ namespace UnityEditorAIAssistant.Tools
         }
 
         // 安全获取值的辅助方法（防止某些属性在 Editor 模式下读取抛出异常）
-        private static string GetSafeValue(MemberInfo member, object obj)
+        private string GetSafeValue(MemberInfo member, object obj)
         {
             try
             {

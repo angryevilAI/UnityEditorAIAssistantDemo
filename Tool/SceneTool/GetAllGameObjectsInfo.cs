@@ -11,9 +11,9 @@ using UnityEditor.Experimental.SceneManagement;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool
     {
-        private static string GetAllGameObjectsInfo(string args)
+        private string GetAllGameObjectsInfo(string args)
         {
             List<object> objectList = new List<object>();
             try

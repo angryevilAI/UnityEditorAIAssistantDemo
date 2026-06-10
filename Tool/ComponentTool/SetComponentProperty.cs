@@ -7,9 +7,9 @@ using UnityEditor;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class ComponentTool
+    public partial class ComponentTool
     {
-        public static string SetComponentProperty(string args)
+        public string SetComponentProperty(string args)
         {
             try
             {
@@ -63,7 +63,7 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private static object ParseValue(string valueStr, Type targetType)
+        private object ParseValue(string valueStr, Type targetType)
         {
             // 基础类型
             if (targetType == typeof(string)) return valueStr;

@@ -9,9 +9,9 @@ using System.Linq;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SystemTool
+    public partial class SystemTool
     {
-        public static async Task<string> WebSearch(string args)
+        public async Task<string> WebSearch(string args)
         {
             bool canUseWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE", false);
             if(!canUseWebSearch)
@@ -34,7 +34,7 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private static async Task<string> SearchWithSearXNG(JObject argsJson, string query)
+        private async Task<string> SearchWithSearXNG(JObject argsJson, string query)
         {
             try
             {
@@ -63,7 +63,7 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private static async Task<string> TrySearXNGInstance(HttpClient httpClient, string instance, string query, string categories, string language, int pageno)
+        private async Task<string> TrySearXNGInstance(HttpClient httpClient, string instance, string query, string categories, string language, int pageno)
         {
             if(string.IsNullOrEmpty(instance))
             {

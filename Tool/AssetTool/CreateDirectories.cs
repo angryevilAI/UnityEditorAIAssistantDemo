@@ -7,12 +7,12 @@ using System.Text;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class AssetTool
+    public partial class AssetTool
     {
         /// <summary>
         /// 批量创建文件夹，所有 AssetDatabase 操作合并后统一刷新
         /// </summary>
-        public static string CreateDirectories(string args)
+        public string CreateDirectories(string args)
         {
             try
             {
@@ -117,7 +117,7 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private static void CreateDirectoryRecursive(string path)
+        private void CreateDirectoryRecursive(string path)
         {
             if (string.IsNullOrEmpty(path) || path == "Assets")
                 return;

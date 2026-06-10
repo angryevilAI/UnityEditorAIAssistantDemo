@@ -5,9 +5,9 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool
     {
-        private static string GetSelectedGameObjectsInfo(string args)
+        private string GetSelectedGameObjectsInfo(string args)
         {
             var selectedObjects = UnityEditor.Selection.gameObjects;
             List<object> objectList = new List<object>();

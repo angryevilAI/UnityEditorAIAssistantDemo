@@ -1,20 +1,20 @@
 using UnityEngine;
-using UnityEditor;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class AssetTool
+    public partial class AssetTool
     {
         /// <summary>
         /// 批量读取文件内容
         /// </summary>
-        public static string ReadFiles(string args)
+        public async Task<string> ReadFiles(string args)
         {
             try
             {
@@ -104,7 +104,7 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private static Encoding ParseEncoding(string encodingStr)
+        private Encoding ParseEncoding(string encodingStr)
         {
             switch (encodingStr.ToLower())
             {

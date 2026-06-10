@@ -6,9 +6,9 @@ using System.Linq;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class SceneTool
+    public partial class SceneTool
     {
-        private static string GetGameObjectInfo(string args)
+        private string GetGameObjectInfo(string args)
         {
             try
             {

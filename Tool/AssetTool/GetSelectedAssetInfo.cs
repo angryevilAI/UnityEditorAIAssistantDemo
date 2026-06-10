@@ -6,9 +6,9 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public static partial class AssetTool
+    public partial class AssetTool
     {
-        public static string GetSelectedAssetInfo(string args)
+        public string GetSelectedAssetInfo(string args)
         {
             try
             {
