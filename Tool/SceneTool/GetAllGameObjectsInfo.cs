@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using UnityEditor.SceneManagement;
 #else
 using UnityEditor.Experimental.SceneManagement;
+using UnityEngine.SceneManagement;
 #endif
 
 namespace UnityEditorAIAssistant.Tools
