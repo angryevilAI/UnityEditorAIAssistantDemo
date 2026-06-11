@@ -73,7 +73,7 @@ namespace UnityEditorAIAssistant.Tools
 
                         if (readType == "text")
                         {
-                            #if NET_4_5_OR_NEWER
+                            #if UNITY_2021_2_OR_NEWER
                             string content = await File.ReadAllTextAsync(absoluteFilePath, encoding);
                             #else
                             string content = await Task.Run(() => File.ReadAllText(absoluteFilePath, encoding));
@@ -82,7 +82,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else if (readType == "line")
                         {
-                            #if NET_4_5_OR_NEWER
+                            #if UNITY_2021_2_OR_NEWER
                             string[] lines = await File.ReadAllLinesAsync(absoluteFilePath, encoding);
                             #else
                             string[] lines = await Task.Run(() => File.ReadAllLines(absoluteFilePath, encoding));
