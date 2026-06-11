@@ -96,6 +96,38 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "assetMoves" }
             }, MoveAssets);
+
+            toolRegister.AddSyncTool("CreateMaterial","创建材质",new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"path",new ToolProperty(ToolType.String,"材质的保存路径,要以.mat结尾，比如Assets/Material/NewMaterial.mat")},
+                    {"shader",new ToolProperty(ToolType.String,"材质要使用Shader的名字")}
+                },
+                required = new string[] {"path","shader"}
+            },CreateMaterial);
+            toolRegister.AddSyncTool("AlterMaterial","修改材质，支持修改游戏对象上挂载的材质或项目中现有的材质球资产",new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"target",new ToolProperty(ToolType.String,"材质资产的相对路径（如 'Assets/Mat.mat'）或场景中游戏对象的名称。")},
+                    {"shader",new ToolProperty(ToolType.String,"可选参数：需要更换的新 Shader 名称。例如 'Universal Render Pipeline/Lit' 或 'Unlit/Color'。如果不换Shader请勿传此参数。")},
+                    {"properties",new ToolProperty(ToolType.Array,"可选参数：要批量修改的材质属性列表",new ToolProperty(ToolType.Object,"属性修改的结构体",properties:new Dictionary<string, ToolProperty>
+                    {
+                        {"property",new ToolProperty(ToolType.String,"Shader中的属性变量名，例如 '_BaseColor', '_Metallic', '_MainTex'")},
+                        {"type",new ToolProperty(ToolType.String,"属性的数据类型",new string [] {"float","texture","color","vector"})},
+                        {"value",new ToolProperty(ToolType.String,"要修改的目标新值。必须是字符串格式！" +
+                                "\n• type为 float/int 时：直接传数字字符串，如 '1.5' 或 '1'" +
+                                "\n• type为 color 时：传十六进制颜色字符串，如 '#FF0000'" +
+                                "\n• type为 texture 时：传项目内的贴图相对路径，如 'Assets/Textures/Stone_Normal.png'" +
+                                "\n• type为 vector 时：用于支持所有 float2/float3/float4 变量，必须传入标准的 JSON 数组格式字符串！" +
+                                "\n  - 如果是 float2 (如 Tiling): 传入 '[2.0, 2.0]'" +
+                                "\n  - 如果是 float3 (如方向): 传入 '[0.0, 1.0, 0.0]'" +
+                                "\n  - 如果是 float4 (如向量): 传入 '[1.0, 2.0, 3.0, 1.0]'")}
+                    }))},
+                },
+                required = new string [] {"target"}
+            },AlterMaterial);
         }
     }
 }

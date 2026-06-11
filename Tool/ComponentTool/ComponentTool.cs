@@ -46,7 +46,7 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "name", "component", "property", "value" }
             }, SetComponentProperty);
-            toolRegister.AddSyncTool("SetComponentReference", "设置 public 或 [SerializeField] private 的引用，支持场景对象和 Project 面板中的资产（如Prefab、Material等）",
+            toolRegister.AddSyncTool("SetComponentReference", "设置 public 或 [SerializeField] private 的引用，支持场景对象和 Project 面板中的资产。设置材质的shader和属性不要用这个方法，用AlterMaterial！！！",
             new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
@@ -59,7 +59,7 @@ namespace UnityEditorAIAssistant.Tools
                     {"reference_is_asset",new ToolProperty(ToolType.Boolean,"引用是否为 Project 面板中的资产,true为是,false为场景中的物体")},
                     {"reference_type", new ToolProperty(ToolType.String, "引用的具体类型 (例如 GameObject, Transform, Material, AudioClip 等)")}
                 },
-                required = new string[] { "target_name_or_path", "target_is_asset","component", "property", "reference_name_of_path","reference_is_asset",  "reference_type" }
+                required = new string[] { "target_name_or_path", "target_is_asset","component", "property", "reference_name_or_path","reference_is_asset",  "reference_type" }
             }, SetComponentReference);
         }
 
