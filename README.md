@@ -361,7 +361,8 @@ toolRegister.AddSyncTool("SpawnObjectAt",
                     {"x", new ToolProperty(ToolType.Number, "X")},
                     {"y", new ToolProperty(ToolType.Number, "Y")},
                     {"z", new ToolProperty(ToolType.Number, "Z")}
-                })}
+                },
+                required: new[] { "x", "y", "z" })}
         },
         required = new[] { "name", "position" }
     },
