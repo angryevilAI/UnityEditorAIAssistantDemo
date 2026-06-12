@@ -106,7 +106,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (successCount > 0)
                 {
-                    LLMEditorAssistant.pendingAssetRefresh = true;
+                    AssetModificationTracker.MarkAssetModified();
                 }
 
                 return $"批量创建文件夹完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder.ToString()}";

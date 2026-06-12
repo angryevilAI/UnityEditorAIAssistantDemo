@@ -19,22 +19,19 @@ namespace UnityEditorAIAssistant
             _model.OnResponseCompleted += HandleModelResponseCompleted;
         }
 
-        public void Deinitialize()
+        public void Dispose()
         {
             _model.OnDataChanged -= HandleModelDataChanged;
             _model.OnErrorOccurred -= HandleModelError;
             _model.OnResponseCompleted -= HandleModelResponseCompleted;
+            _model.Dispose();
         }
 
-        // ==========================================
-        // 生命周期与行为转发
-        // ==========================================
-        public void LoadSettings() => _model.LoadSettings();
         public void SaveSettings() => _model.SaveSettings();
-        public void SendUserMessage(string text)
+        public void SendMessageToLLM(string role,string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
-            _model.SendMessageToLLM("user", text);
+            _model.SendMessageToLLM(role, text);
         }
         public void CancelRequest() => _model.CancelRequest();
         public void ClearContext() => _model.ClearContext();

@@ -42,7 +42,7 @@ namespace UnityEditorAIAssistant
                 messages = messages,
                 model = modelName,
                 thinking = new Thinking { type = enableThinking ? "enabled" : "disabled" },
-                reasoning_effort = reasoningEffort,
+                reasoning_effort = enableThinking ? reasoningEffort : null,
                 tools = tools != null && tools.Length > 0 ? tools : null,
                 stop = stopSequences != null && stopSequences.Length > 0 ? stopSequences : null,
                 stream = enableStream

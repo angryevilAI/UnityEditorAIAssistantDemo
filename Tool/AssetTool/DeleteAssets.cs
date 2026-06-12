@@ -50,61 +50,53 @@ namespace UnityEditorAIAssistant.Tools
                 if (!confirm)
                     return "用户取消了批量删除操作";
 
-                // 暂停 AssetDatabase 自动刷新，批量执行完后一次性刷新
-                AssetDatabase.StartAssetEditing();
-                try
+                foreach (var pathToken in pathsArray)
                 {
-                    foreach (var pathToken in pathsArray)
+                    try
                     {
-                        try
+                        string assetPath = pathToken.ToString().Replace("\\", "/");
+
+                        if (!assetPath.StartsWith("Assets/") && !assetPath.StartsWith("Assets"))
                         {
-                            string assetPath = pathToken.ToString().Replace("\\", "/");
-
-                            if (!assetPath.StartsWith("Assets/") && !assetPath.StartsWith("Assets"))
-                            {
-                                resultBuilder.AppendLine($"[跳过] {assetPath} - 不允许操作项目外部");
-                                failCount++;
-                                continue;
-                            }
-
-                            string absPath = Path.GetFullPath(Path.Combine(projectRoot, assetPath));
-                            if (!File.Exists(absPath) && !AssetDatabase.IsValidFolder(assetPath))
-                            {
-                                resultBuilder.AppendLine($"[跳过] {assetPath} - 资产不存在");
-                                failCount++;
-                                continue;
-                            }
-
-                            bool success = AssetDatabase.MoveAssetToTrash(assetPath);
-                            if (success)
-                            {
-                                resultBuilder.AppendLine($"[成功] {assetPath}");
-                                successCount++;
-                            }
-                            else
-                            {
-                                resultBuilder.AppendLine($"[失败] {assetPath}");
-                                failCount++;
-                            }
+                            resultBuilder.AppendLine($"[跳过] {assetPath} - 不允许操作项目外部");
+                            failCount++;
+                            continue;
                         }
-                        catch (Exception ex)
+
+                        string absPath = Path.GetFullPath(Path.Combine(projectRoot, assetPath));
+                        if (!File.Exists(absPath) && !AssetDatabase.IsValidFolder(assetPath))
                         {
-                            resultBuilder.AppendLine($"[失败] {ex.Message}");
+                            resultBuilder.AppendLine($"[跳过] {assetPath} - 资产不存在");
+                            failCount++;
+                            continue;
+                        }
+
+                        bool success = AssetDatabase.MoveAssetToTrash(assetPath);
+                        if (success)
+                        {
+                            resultBuilder.AppendLine($"[成功] {assetPath}");
+                            successCount++;
+                        }
+                        else
+                        {
+                            resultBuilder.AppendLine($"[失败] {assetPath}");
                             failCount++;
                         }
                     }
+                    catch (Exception ex)
+                    {
+                        resultBuilder.AppendLine($"[失败] {ex.Message}");
+                        failCount++;
+                    }
                 }
-                finally
-                {
-                    AssetDatabase.StopAssetEditing();
-                }
+
 
                 if (successCount > 0)
                 {
-                    LLMEditorAssistant.pendingAssetRefresh = true;
+                    AssetModificationTracker.MarkAssetModified();
                 }
 
-                return $"批量删除完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder.ToString()}";
+                return $"批量删除完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder}\n 如果删除了C#代码，或者删除的文件夹里包含C#代码，一定要停止这次对话让Unity刷新资产！！！！";
             }
             catch (Exception e)
             {

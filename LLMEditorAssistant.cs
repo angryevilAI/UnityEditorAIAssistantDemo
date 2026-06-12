@@ -13,8 +13,7 @@ namespace UnityEditorAIAssistant
     public class LLMEditorAssistant
     {
         public LLMConfig Config { get; private set; } = new LLMConfig();
-        // 全局静态标记，供外部工具跨脚本调用以触发刷新
-        public static bool pendingAssetRefresh = false;
+        private bool _pendingAssetRefresh = false;
         public bool IsRequesting { get; private set; } = false;
 
         // Token 统计
@@ -43,9 +42,10 @@ namespace UnityEditorAIAssistant
 
         public LLMEditorAssistant()
         {
+            LoadSettings();
             IsRequesting = false;
-            pendingAssetRefresh = false;
-
+            _pendingAssetRefresh = false;
+            Tools.AssetTool.AssetModificationTracker.OnAssetModified += OnAssetModified;
             _systemMessageList.Clear();
             _systemMessageList.Add(new Message
             {
@@ -59,8 +59,13 @@ namespace UnityEditorAIAssistant
             var toolRegister = new Tools.ToolRegister();
             toolRegister.RegisterEditorTools(this);
         }
-
-        public void LoadSettings()
+        public void Dispose()
+        {
+            Tools.AssetTool.AssetModificationTracker.OnAssetModified -= OnAssetModified;
+            _cancellationTokenSource?.Dispose();
+            SaveSettings();
+        }
+        private void LoadSettings()
         {
             Config = new LLMConfig
             {
@@ -272,14 +277,7 @@ namespace UnityEditorAIAssistant
 
                         if (choice.finish_reason == "stop")
                         {
-                            IsRequesting = false;
                             OnResponseCompleted?.Invoke(choice.message.content ?? "");
-
-                            if (pendingAssetRefresh)
-                            {
-                                pendingAssetRefresh = false;
-                                AssetDatabase.Refresh();
-                            }
                             OnDataChanged?.Invoke();
                             SaveSettings();
                         }
@@ -317,9 +315,26 @@ namespace UnityEditorAIAssistant
             }
             finally
             {
-                IsRequesting = false;
-                _cancellationTokenSource?.Dispose();
-                _cancellationTokenSource = null;
+                if (toolCallCount == 0)
+                {
+                    IsRequesting = false;
+                    _cancellationTokenSource?.Dispose();
+                    _cancellationTokenSource = null;
+                    if (_pendingAssetRefresh)
+                    {
+                        SessionState.SetBool("ASSET_REFRESH", true);
+                        _pendingAssetRefresh = false;
+                        AssetDatabase.Refresh();
+                        // EditorApplication.delayCall += () =>
+                        // {
+                        //     if (SessionState.GetBool("ASSET_REFRESH", false))
+                        //     {
+                        //         SessionState.EraseBool("ASSET_REFRESH");
+                        //         SendMessageToLLM("system", "资产刷新已完成（免编译），运行环境已更新，除非你有工作未完成，否则必须停止询问用户是否继续。");
+                        //     }
+                        // };
+                    }
+                }
             }
         }
 
@@ -330,14 +345,19 @@ namespace UnityEditorAIAssistant
             if (!_toolFunctionMap.ContainsKey(name))
                 return $"未找到工具 {name} 的实现";
 
-            try 
+            try
             {
-                return await _toolFunctionMap[name](arguments); 
+                return await _toolFunctionMap[name](arguments);
             }
-            catch (Exception e) 
+            catch (Exception e)
             {
-                return $"调用工具 {name} 时发生错误: {e.Message}"; 
+                return $"调用工具 {name} 时发生错误: {e.Message}";
             }
+        }
+
+        private void OnAssetModified()
+        {
+            _pendingAssetRefresh = true;
         }
     }
 }

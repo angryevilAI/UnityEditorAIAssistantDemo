@@ -1,11 +1,20 @@
 using UnityEngine;
 using UnityEditor;
 using System.Collections.Generic;
+using System;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class AssetTool:IToolProvider
+    public partial class AssetTool : IToolProvider
     {
+        public static class AssetModificationTracker
+        {
+            public static event Action OnAssetModified;
+            public static void MarkAssetModified()
+            {
+                OnAssetModified?.Invoke();
+            }
+        }
         public void RegisterTools(ToolRegister toolRegister)
         {
             // ===== 资产信息查询 =====
@@ -63,14 +72,24 @@ namespace UnityEditorAIAssistant.Tools
 
             // ===== 批量文件写入 =====
             toolRegister.AddAsyncTool("WriteFiles",
-            "批量写入文本内容到多个文件，所有文件写入完成后需要停止本轮对话让Unity刷新资产。可以用来批量生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录。",
+            "批量写入或修改多个文件，所有文件写入完成后需要停止本轮对话让Unity刷新资产。可以用来批量生成脚本、Shader代码或配置文件。如果目标文件夹不存在会自动创建。路径相对于Unity项目根目录。",
             new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
-                    {"files", new ToolProperty(ToolType.Array, "文件列表，每个元素包含 filePath(相对路径) 和 content(文本内容)", items: new ToolProperty(ToolType.String, "文件对象"))}
+                    {"files", new ToolProperty(ToolType.Array, "文件列表，每个元素包含 filePath(相对路径) 和 content(文本内容)", 
+                    items: new ToolProperty(ToolType.Object, "文件操作对象",
+                    properties:new Dictionary<string, ToolProperty>
+                    {
+                        {"file_path",new ToolProperty(ToolType.String,"【必填】文件相对路径，例如 'Assets/Scripts/Player.cs'")},
+                        {"content",new ToolProperty(ToolType.String,"【必填】【新代码内容】。在 overwrite 模式下代表全量新文件内容；在 replace 模式下代表替换进去的【新代码块】。")},
+                        {"write_type",new ToolProperty(ToolType.String,"【必填】写入模式。如果是修改现有文件，优先使用 'replace'；如果是创建全新文件，使用 'overwrite'。",new string[] {"replace","overwrite"})},
+                        {"replace_content",new ToolProperty(ToolType.String,"【仅在 replace 模式下必填】原文件中的【旧代码块】。必须一字不差地提取原文件中的文本，且包含足够的上下文缩进，以确保能被精确搜索到。"   )}
+                    },
+                    required: new string[] {"file_path","content","write_type"}
+                    ))}
                 },
-                required = new string[] { "files" }
+                required = new string[] {"files"}
             }, WriteFiles);
 
             // ===== 批量资产删除 =====
@@ -97,16 +116,16 @@ namespace UnityEditorAIAssistant.Tools
                 required = new string[] { "assetMoves" }
             }, MoveAssets);
 
-            toolRegister.AddSyncTool("CreateMaterial","创建材质",new ToolArguments
+            toolRegister.AddSyncTool("CreateMaterial", "创建材质", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
                     {"path",new ToolProperty(ToolType.String,"材质的保存路径,要以.mat结尾，比如Assets/Material/NewMaterial.mat")},
                     {"shader",new ToolProperty(ToolType.String,"材质要使用Shader的名字")}
                 },
-                required = new string[] {"path","shader"}
-            },CreateMaterial);
-            toolRegister.AddSyncTool("AlterMaterial","修改材质，支持修改游戏对象上挂载的材质或项目中现有的材质球资产",new ToolArguments
+                required = new string[] { "path", "shader" }
+            }, CreateMaterial);
+            toolRegister.AddSyncTool("AlterMaterial", "修改材质，支持修改游戏对象上挂载的材质或项目中现有的材质球资产", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
@@ -126,8 +145,8 @@ namespace UnityEditorAIAssistant.Tools
                                 "\n  - 如果是 float4 (如向量): 传入 '[1.0, 2.0, 3.0, 1.0]'")}
                     }))},
                 },
-                required = new string [] {"target"}
-            },AlterMaterial);
+                required = new string[] { "target" }
+            }, AlterMaterial);
         }
     }
 }

@@ -60,7 +60,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 Material material = new Material(shader);
                 AssetDatabase.CreateAsset(material, matPath);
-                LLMEditorAssistant.pendingAssetRefresh = true;
+                AssetModificationTracker.MarkAssetModified();
                 return $"材质球已创建并成功保存至: {matPath} (使用的Shader: {shader.name})";
             }
             catch (Exception e)
