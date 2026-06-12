@@ -106,13 +106,38 @@
 
 **`ToolProperty`** — 描述一个参数：
 
-| 构造参数 | 类型 | 说明 |
-|----------|------|------|
+| 字段 | 类型 | 说明 |
+|------|------|------|
 | `type` | `ToolType` | 参数类型 |
-| `description` | `string` | 参数含义描述 |
-| `enumValues` | `string[]` | （可选）限制 AI 只能从指定值中选择 |
-| `items` | `ToolProperty` | （Array 必填）数组元素类型 |
-| `properties` | `Dictionary<string, ToolProperty>` | （Object 必填）嵌套字段定义 |
+| `description` | `string` | 【核心提示词】参数含义描述，LLM 完全依赖此字段理解用途 |
+| `@enum` | `string[]` | （可选）限制 AI 只能从指定值中选择 |
+| `items` | `ToolProperty` | （Array 必填）数组元素类型定义 |
+| `properties` | `Dictionary<string, ToolProperty>` | （Object 必填）嵌套对象的子属性定义 |
+| `required` | `string[]` | （仅 Object 有效）指定子属性中哪些是必填的 |
+
+**构造函数重载：**
+
+```csharp
+// 基础类型（string, number, boolean 等）
+new ToolProperty(ToolType.String, "文件名")
+
+// 数组类型 — 必须传 items
+new ToolProperty(ToolType.Array, "名称列表",
+    items: new ToolProperty(ToolType.String, "名称"))
+
+// 全功能构造（支持 enum/Object/required）
+new ToolProperty(ToolType type,
+    string description,
+    string[] enumValues = null,
+    ToolProperty items = null,
+    Dictionary<string, ToolProperty> properties = null,
+    string[] required = null)
+```
+
+**架构级防呆校验（构造时触发）：**
+- `Array` 类型未传 `items` → 抛出异常
+- `Object` 类型未传 `properties` → 抛出异常
+- 非 `Object` 类型传入 `required` → 抛出异常
 
 **`ToolArguments`** — 描述工具有哪些参数：
 
@@ -522,13 +547,14 @@ new ToolProperty(ToolType.Array, "名称列表",
 // 整数数组
 new ToolProperty(ToolType.Array, "ID 列表",
     items: new ToolProperty(ToolType.Integer, "ID"))
-// 嵌套对象
+// 嵌套对象（含必填子字段）
 new ToolProperty(ToolType.Object, "颜色",
     properties: new Dictionary<string, ToolProperty> {
         {"r", new ToolProperty(ToolType.Number, "红 0-1")},
         {"g", new ToolProperty(ToolType.Number, "绿 0-1")},
         {"b", new ToolProperty(ToolType.Number, "蓝 0-1")},
-    })
+    },
+    required: new[] { "r", "g", "b" })
 // 无参数：null
 ```
 
