@@ -389,7 +389,7 @@ toolRegister.AddAsyncTool("DownloadTexture",
                 System.IO.Path.GetDirectoryName(fullPath));
             await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
 
-            LLMEditorAssistant.pendingAssetRefresh = true;
+            AssetTool.AssetModificationTracker.MarkAssetModified();
             return $"已下载 {bytes.Length} 字节到 {d["savePath"]}";
         }
         catch (System.Exception e) { return $"下载失败: {e.Message}"; }
@@ -477,7 +477,7 @@ public class UtilityTools : IToolProvider
 2. **文件位置随意** — `Assets/Editor/` 下任意位置都可以被 TypeCache 发现
 3. **参数定义与实际解析要一致** — `Number` 在 JSON 中可能变成 `long` 或 `double`，用 `Convert.ToSingle` / `Convert.ToInt32` 安全转换
 4. **同步工具不要做网络请求** — 阻塞主线程会导致 Unity Editor 卡住
-5. **修改资源要标记刷新** — 往 `Assets/` 写了文件后设置 `LLMEditorAssistant.pendingAssetRefresh = true`
+5. **修改资源要标记刷新** — 往 `Assets/` 写了文件后调用 `AssetTool.AssetModificationTracker.MarkAssetModified()`
 6. **description 决定 AI 会不会用它** — 写清楚什么场景调用、参数含义
 7. **返回值会被 LLM 消费** — 返回有用信息让 AI 做后续决策，失败返回原因而不是抛出异常
 8. **`required` 遗漏导致 AI 不传参** — 必填参数一定要加 `required`，否则 AI 可能选择性忽略
