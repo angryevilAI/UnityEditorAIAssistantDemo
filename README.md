@@ -5,7 +5,7 @@
 ![Unity: 2020.3+](https://img.shields.io/badge/Unity-2020.3%2B-000000)
 ![Stargazers](https://img.shields.io/badge/Stars-2-brightgreen)
 
-Unity Editor 中集成 LLM 的智能对话插件，支持 Function Calling，让 AI 直接操作编辑器。
+在 Unity Editor 中集成 LLM 的智能对话插件，支持 Function Calling，让 AI 直接操作编辑器。
 
 ---
 
@@ -14,41 +14,69 @@ Unity Editor 中集成 LLM 的智能对话插件，支持 Function Calling，让
 1. **安装依赖** — Package Manager 安装 `com.unity.nuget.newtonsoft-json`
 2. **导入脚本** — 全部 `.cs` 放入 `Assets/Editor/`
 3. **打开窗口** — 菜单 **Tools → AI 游戏开发助手**
-4. **配置 API** — 窗口中填写 API URL / API Key / 模型名
-5. **开始对话** — 输入需求，点发送
+4. **配置 API** — 在窗口中填写 API URL / Key / 模型名
+5. **开始对话** — 输入需求，点击发送
 
-> 换模型只需改 API URL 和模型名。可选网络搜索在**工具设置**中配置 SearXNG 实例。
-
-### 配置项
-
-| 配置 | 说明 | 默认值 |
-|------|------|--------|
-| API URL | API 端点 | `https://api.deepseek.com/v1/chat/completions` |
-| 模型名称 | 模型标识 | `deepseek-v4-flash` |
-| 上下文长度 | 最大上下文 token 数 | 128000 |
-| 流式传输 | 实时显示回复 | ✅ 启用 |
-| 深度思考 | 推理过程展示 | ✅ 启用 |
-| 思考强度 | Low/Medium/High/XHigh | High |
-| 最大工具调用次数 | 单轮工具调用链长度 | 10 |
+> 换模型只需修改 API URL 和模型名。
+> 可选的网络搜索在 **工具设置** 中配置 SearXNG 实例。
 
 ---
 
-## 🛠️ 工具清单（32 个）
+## 🛠️ 工具清单（29 个）
 
 ### 系统工具
-`WebSearch` — SearXNG 网络搜索 | `WebFetch` — 网页内容抓取 | `GetLocalTime` — 本地时间
+
+| 工具名 | 功能 |
+|--------|------|
+| `WebSearch` | 通过 SearXNG 搜索引擎获取信息 |
+| `WebFetch` | 访问网页并获取内容 |
+| `GetLocalTime` | 获取本地时间 |
 
 ### 场景工具
-`GetAllGameObjectsInfo` · `GetSelectedGameObjectsInfo` · `GetGameObjectInfo` · `GetSceneViewVisibleGameObjects` · `GetGameViewVisibleGameObjects` · `CreateGameObject` · `CreatePrimitive` · `AlterGameObject` · `DeleteGameObjects`
+
+| 工具名 | 功能 |
+|--------|------|
+| `GetAllGameObjectsInfo` | 获取所有游戏对象信息 |
+| `GetSelectedGameObjectsInfo` | 获取选中的游戏对象信息 |
+| `GetGameObjectInfo` | 按名称查询游戏对象 |
+| `GetSceneViewVisibleGameObjects` | Scene 视口可见对象 |
+| `GetGameViewVisibleGameObjects` | Game 视口可见对象 |
+| `CreateGameObject` | 创建空白对象 |
+| `CreatePrimitive` | 创建基础几何体（Cube/Sphere/Cylinder/...） |
+| `AlterGameObject` | 修改对象属性（位置/旋转/缩放/父级等） |
+| `DeleteGameObjects` | 批量删除（弹窗确认 + Undo） |
 
 ### 组件工具
-`AddComponent` · `RemoveComponent` · `GetComponentInfo` · `SetComponentProperty` · `SetComponentReference`
+
+| 工具名 | 功能 |
+|--------|------|
+| `AddComponent` | 添加组件 |
+| `RemoveComponent` | 删除组件 |
+| `GetComponentInfo` | 反射读取组件字段/属性/方法 |
+| `SetComponentProperty` | 修改组件属性（自动解析 int/float/bool/Enum/Vector/Color） |
+| `SetComponentReference` | 设置组件引用（场景对象或 Project 资产） |
 
 ### 编辑器工具
-`GetConsoleMessages` — 读取控制台日志 | `HighlightAsset` — Project 面板高亮
+
+| 工具名 | 功能 |
+|--------|------|
+| `GetConsoleMessages` | 读取控制台日志 |
+| `HighlightAsset` | 在 Project 面板高亮文件或文件夹 |
 
 ### 资产管理工具
-`GetSelectedAssetInfo` · `GetAllAssetsInDirectory` · `ReadFiles` · `WriteFiles` · `CreateDirectories` · `MoveAssets` · `MoveDirectories` · `DeleteAssets` · `CreateMaterial` · `AlterMaterial`
+
+| 工具名 | 功能 |
+|--------|------|
+| `GetSelectedAssetInfo` | 获取选中资产信息 |
+| `GetAllAssetsInDirectory` | 列出目录下所有资产 |
+| `ReadFiles` | 异步批量读取文件 |
+| `WriteFiles` | 异步批量写入文件 |
+| `CreateDirectories` | 批量创建文件夹 |
+| `MoveAssets` | 批量移动资产 |
+| `MoveDirectories` | 批量移动文件夹 |
+| `DeleteAssets` | 批量删除资产 |
+| `CreateMaterial` | 创建材质 |
+| `AlterMaterial` | 修改材质属性 |
 
 ---
 
@@ -66,46 +94,64 @@ Unity Editor 中集成 LLM 的智能对话插件，支持 Function Calling，让
 
 ## 🔌 扩展自定义工具
 
-工具系统通过 `IToolProvider` 接口 + `TypeCache` 自动发现机制运作。只需三步：
+工具系统通过 `IToolProvider` 接口 + `TypeCache` 自动发现机制运作。只需三步添加新工具：
 
-1. **新建 C# 类**（`Assets/Editor/` 下任意位置）
-2. **实现 `IToolProvider`** 的 `RegisterTools` 方法
-3. **调用 `AddSyncTool` / `AddAsyncTool`** 注册工具
+1. 新建一个 C# 类
+2. 实现 `IToolProvider` 接口的 `RegisterTools` 方法
+3. 在方法内调用 `toolRegister.AddSyncTool` 或 `AddAsyncTool`
+
+---
 
 ### 数据模型
 
 **`ToolProperty`** — 描述一个参数：
 
-| 构造参数 | 说明 |
-|----------|------|
-| `type` | `String` / `Number` / `Integer` / `Boolean` / `Array` / `Object` |
-| `description` | 参数含义（LLM 靠此理解用途） |
-| `enumValues` | （可选）限制 LLM 只能选指定值 |
-| `items` | （Array 必填）数组元素类型 |
-| `properties` | `Dictionary<string, ToolProperty>` —（Object 必填）嵌套字段定义 |
+| 构造参数 | 类型 | 说明 |
+|----------|------|------|
+| `type` | `ToolType` | 参数类型 |
+| `description` | `string` | 参数含义描述 |
+| `enumValues` | `string[]` | （可选）限制 AI 只能从指定值中选择 |
+| `items` | `ToolProperty` | （Array 必填）数组元素类型 |
+| `properties` | `Dictionary<string, ToolProperty>` | （Object 必填）嵌套字段定义 |
 
-**`ToolArguments`** — 描述工具的参数结构：
+**`ToolArguments`** — 描述工具有哪些参数：
 
-| 字段 | 说明 |
-|------|------|
-| `type` | 固定 `"object"` |
-| `properties` | 参数名到 `ToolProperty` 的映射 |
-| `required` | 必填参数名列表 |
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `type` | `string` | 固定 `"object"` |
+| `properties` | `Dictionary<string, ToolProperty>` | 参数名到定义的映射 |
+| `required` | `string[]` | 必填参数名列表 |
 
-### 注册方法签名
+**注册方法签名：**
 
 ```csharp
-// 同步工具
-AddSyncTool(string toolName, string description, ToolArguments parameters, Func<string, string> function)
-// 异步工具（网络/文件 I/O）
-AddAsyncTool(string toolName, string description, ToolArguments parameters, Func<string, Task<string>> function)
+AddSyncTool(string toolName, string description,
+    ToolArguments parameters, Func<string, string> function)
+
+AddAsyncTool(string toolName, string description,
+    ToolArguments parameters, Func<string, Task<string>> function)
 ```
 
-`args` 是 AI 传入的 JSON 字符串，结构由 `ToolArguments` 定义决定。
+`args` 是 AI 传入的 JSON 字符串，结构由你的 `ToolArguments` 定义决定。
 
-### 🌟 10 个扩展场景
+---
 
-#### 1. 无参数工具
+### ToolProperty 参数类型表
+
+| ToolType | C# 对应 | 额外要求 |
+|----------|---------|----------|
+| `String` | `string` | 可选 `enumValues` |
+| `Number` | `float` / `double` | — |
+| `Integer` | `int` | — |
+| `Boolean` | `bool` | — |
+| `Array` | `JArray` / `List<T>` | **必须传 `items`** |
+| `Object` | `JObject` / `Dictionary` | **必须传 `properties`** |
+
+---
+
+### 场景 1：无参数工具
+
+适合查询状态、获取信息的场景。`parameters` 传 `null`：
 
 ```csharp
 using UnityEditorAIAssistant.Tools;
@@ -124,7 +170,9 @@ public class MyTools : IToolProvider
 
 AI 传参：无
 
-#### 2. 单个基础参数
+---
+
+### 场景 2：单个基础参数
 
 ```csharp
 toolRegister.AddSyncTool("SetTimeScale",
@@ -149,7 +197,9 @@ toolRegister.AddSyncTool("SetTimeScale",
 
 AI 传参：`{"scale": 2.0}`
 
-#### 3. 字符串 + 枚举约束
+---
+
+### 场景 3：字符串 + 枚举约束
 
 用 `enumValues` 限制 AI 只能从指定选项中选择：
 
@@ -182,7 +232,9 @@ toolRegister.AddSyncTool("SetRenderPipeline",
 
 AI 传参：`{"pipeline": "URP"}`
 
-#### 4. 多参数 + 错误处理（推荐模板）
+---
+
+### 场景 4：多参数 + 错误处理
 
 包含异常捕获、参数验证、Undo 操作的完整写法：
 
@@ -226,7 +278,9 @@ toolRegister.AddSyncTool("SetLightIntensity",
 
 AI 传参：`{"objectName": "Directional Light", "intensity": 2.0}`
 
-#### 5. 数组参数
+---
+
+### 场景 5：数组参数
 
 Array 类型**必须指定 `items`**：
 
@@ -262,7 +316,9 @@ toolRegister.AddSyncTool("BatchRename",
 
 AI 传参：`{"objectNames": ["Cube", "Sphere"], "prefix": "Enemy"}`
 
-#### 6. 嵌套对象参数
+---
+
+### 场景 6：嵌套对象参数
 
 Object 类型**必须指定 `properties`**：
 
@@ -300,7 +356,9 @@ toolRegister.AddSyncTool("SpawnObjectAt",
 
 AI 传参：`{"name": "Player", "position": {"x": 0, "y": 1, "z": 0}}`
 
-#### 7. 异步工具（网络请求）
+---
+
+### 场景 7：异步工具（网络请求）
 
 网络和文件 I/O 必须用 async，避免阻塞主线程：
 
@@ -340,7 +398,9 @@ toolRegister.AddAsyncTool("DownloadTexture",
 
 AI 传参：`{"url": "https://...", "savePath": "Textures/tex.png"}`
 
-#### 8. 带确认对话框的工具
+---
+
+### 场景 8：带确认对话框的工具
 
 危险操作应该弹确认框，取消后 AI 会收到反馈：
 
@@ -360,7 +420,9 @@ toolRegister.AddSyncTool("ClearPlayerPrefs",
     });
 ```
 
-#### 9. 读取编辑器状态
+---
+
+### 场景 9：读取编辑器状态
 
 读取 Unity Editor 实时状态返回给 AI 辅助决策：
 
@@ -377,7 +439,9 @@ toolRegister.AddSyncTool("GetEditorState",
     });
 ```
 
-#### 10. 一个类注册多个工具
+---
+
+### 场景 10：一个类注册多个工具
 
 ```csharp
 using UnityEditorAIAssistant.Tools;
@@ -435,6 +499,8 @@ foreach (var item in items) { string name = item.ToString(); }
 var pos = (Newtonsoft.Json.Linq.JObject)d["position"];
 float x = (float)pos["x"];
 ```
+
+---
 
 ### 参数构造速查
 
