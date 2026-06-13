@@ -6,7 +6,7 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class SceneTool
     {
-        private string CreateGameObject(string args)
+        public string CreateGameObject(string args)
         {
             try
             {

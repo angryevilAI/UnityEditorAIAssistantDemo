@@ -14,15 +14,15 @@ namespace UnityEditorAIAssistant
             _model = model;
 
             // 监听 Model 层的核心事件
-            _model.OnDataChanged += HandleModelDataChanged;
-            _model.OnErrorOccurred += HandleModelError;
+            //_model.OnDataChanged += HandleModelDataChanged;
+            //_model.OnErrorOccurred += HandleModelError;
             _model.OnResponseCompleted += HandleModelResponseCompleted;
         }
 
         public void Dispose()
         {
-            _model.OnDataChanged -= HandleModelDataChanged;
-            _model.OnErrorOccurred -= HandleModelError;
+            //_model.OnDataChanged -= HandleModelDataChanged;
+            //_model.OnErrorOccurred -= HandleModelError;
             _model.OnResponseCompleted -= HandleModelResponseCompleted;
             _model.Dispose();
         }
@@ -36,9 +36,7 @@ namespace UnityEditorAIAssistant
         public void CancelRequest() => _model.CancelRequest();
         public void ClearContext() => _model.ClearContext();
 
-        // ==========================================
-        // 数据代理通道 (隔离 View 与 Model)
-        // ==========================================
+
         public bool IsRequesting => _model.IsRequesting;
         
         // Token 统计 (只读)
@@ -48,11 +46,10 @@ namespace UnityEditorAIAssistant
         public int LastCacheHitTokens => _model.lastCacheHitTokens;
         public int LastCacheMissTokens => _model.lastCacheMissTokens;
         
-        // 聊天记录拉取
         public IEnumerable<Message> GetMessages() => _model.MessageList;
 
-        private void HandleModelDataChanged() => _view.RefreshUI();
-        private void HandleModelError(string errorMsg) => _view.RefreshUI();
-        private void HandleModelResponseCompleted(string response) => _view.RefreshUI();
+        //private void HandleModelDataChanged() => _view.RefreshUI();
+        //private void HandleModelError(string errorMsg) => _view.RefreshUI();
+        private void HandleModelResponseCompleted(string response) => _view.Repaint();
     }
 }

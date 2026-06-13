@@ -10,41 +10,69 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant
 {
+    /// <summary>
+    /// 编辑器 AI 助手的核心模型类，负责与 LLM 通信、管理对话上下文、注册工具函数以及处理响应。
+    /// </summary>
     public class LLMEditorAssistant
     {
+        /// <summary>
+        /// LLM 配置对象（API URL、模型名称等）。
+        /// </summary>
         public LLMConfig Config { get; private set; } = new LLMConfig();
+        
+        // 标记在请求处理过程中是否有资产被修改，需要在请求完成后刷新资产数据库
         private bool _pendingAssetRefresh = false;
+        
+        /// <summary>
+        /// 是否正在等待 LLM 响应（包括工具调用阶段）。
+        /// </summary>
         public bool IsRequesting { get; private set; } = false;
 
-        // Token 统计
+        // Token 统计信息，来自最后一次成功响应的 usage 数据
         public int lastCompletionTokens = 0;
         public int lastPromptTokens = 0;
         public int lastCacheHitTokens = 0;
         public int lastCacheMissTokens = 0;
         public int lastTotalTokens = 0;
 
+        /// <summary>
+        /// 对话消息列表（不包含系统消息）。
+        /// </summary>
         public List<Message> MessageList { get; set; } = new List<Message>();
+        
+        // 系统消息列表（在发送请求时始终前置）
         private List<Message> _systemMessageList = new List<Message>();
 
+        // 当对话数据发生变化时触发（用于刷新 UI）
         public event Action OnDataChanged;
+        // 发生错误时触发，传递错误信息
         public event Action<string> OnErrorOccurred;
+        // 一次完整的 LLM 请求（所有工具调用完成）结束时触发，传递最终回复内容
         public event Action<string> OnResponseCompleted;
 
+        // 工具名称到工具执行委托的映射
         private Dictionary<string, Func<string, Task<string>>> _toolFunctionMap = new Dictionary<string, Func<string, Task<string>>>();
+        // 已注册的工具列表（发送给 LLM 的函数定义）
         private List<Tool> toolList = new List<Tool>();
+        // 取消令牌源，用于中止当前请求
         private CancellationTokenSource _cancellationTokenSource;
 
-        // 使用 StringBuilder 优化流式字符串拼接，减少 GC 压力
+        // 用于流式接收时拼接内容块，减少字符串分配
         private StringBuilder _streamingContentBuilder = new StringBuilder();
         private StringBuilder _streamingReasoningBuilder = new StringBuilder();
 
+        // 对话历史持久化文件路径
         private string _contextFilePath => Path.Combine(Application.dataPath, "../Library/LLM_Context.json");
 
+        /// <summary>
+        /// 构造函数：加载保存的配置，初始化系统消息，订阅资产修改事件并注册内置工具。
+        /// </summary>
         public LLMEditorAssistant()
         {
             LoadSettings();
             IsRequesting = false;
             _pendingAssetRefresh = false;
+            // 监听资产修改，以便在 LLM 操作后自动刷新
             Tools.AssetTool.AssetModificationTracker.OnAssetModified += OnAssetModified;
             _systemMessageList.Clear();
             _systemMessageList.Add(new Message
@@ -59,12 +87,20 @@ namespace UnityEditorAIAssistant
             var toolRegister = new Tools.ToolRegister();
             toolRegister.RegisterEditorTools(this);
         }
+
+        /// <summary>
+        /// 释放资源：取消资产修改订阅，释放取消令牌，保存配置与对话历史。
+        /// </summary>
         public void Dispose()
         {
             Tools.AssetTool.AssetModificationTracker.OnAssetModified -= OnAssetModified;
             _cancellationTokenSource?.Dispose();
             SaveSettings();
         }
+
+        /// <summary>
+        /// 从 EditorPrefs 和文件加载配置及对话历史。
+        /// </summary>
         private void LoadSettings()
         {
             Config = new LLMConfig
@@ -85,6 +121,7 @@ namespace UnityEditorAIAssistant
             lastCacheMissTokens = EditorPrefs.GetInt("LLM_TOKENS_CACHE_MISS", 0);
             lastTotalTokens = EditorPrefs.GetInt("LLM_TOKENS_TOTAL", 0);
 
+            // 从 JSON 文件恢复对话历史，若失败则初始化为空列表
             try
             {
                 MessageList = File.Exists(_contextFilePath)
@@ -99,6 +136,9 @@ namespace UnityEditorAIAssistant
             OnDataChanged?.Invoke();
         }
 
+        /// <summary>
+        /// 将当前配置、Token 统计和对话历史持久化到 EditorPrefs 和文件。
+        /// </summary>
         public void SaveSettings()
         {
             EditorPrefs.SetString("LLM_API_URL", Config.ApiUrl);
@@ -124,6 +164,10 @@ namespace UnityEditorAIAssistant
                 Debug.LogWarning($"保存对话历史失败: {e.Message}");
             }
         }
+
+        /// <summary>
+        /// 清空对话上下文（包括消息列表和 Token 统计），并持久化空列表。
+        /// </summary>
         public void ClearContext()
         {
             MessageList.Clear();
@@ -141,6 +185,9 @@ namespace UnityEditorAIAssistant
             OnDataChanged?.Invoke();
         }
 
+        /// <summary>
+        /// 取消当前正在进行的 LLM 请求，触发错误通知并刷新 UI。
+        /// </summary>
         public void CancelRequest()
         {
             if (IsRequesting && _cancellationTokenSource != null)
@@ -152,6 +199,11 @@ namespace UnityEditorAIAssistant
             }
         }
 
+        /// <summary>
+        /// 向 LLM 发送一条消息，启动异步请求流程。
+        /// </summary>
+        /// <param name="role">消息角色（user/assistant/system）</param>
+        /// <param name="content">消息文本内容</param>
         public void SendMessageToLLM(string role, string content)
         {
             Message message = new Message { role = role, content = content };
@@ -161,9 +213,18 @@ namespace UnityEditorAIAssistant
             IsRequesting = true;
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
+            // 启动异步请求，不等待
             _ = GetLLMResponseAsync(MessageList.ToArray());
         }
 
+        /// <summary>
+        /// 注册一个基于 Task 的异步工具函数。
+        /// </summary>
+        /// <param name="toolName">工具名称</param>
+        /// <param name="description">工具功能描述</param>
+        /// <param name="parameters">工具参数 JSON Schema</param>
+        /// <param name="function">工具执行委托</param>
+        /// <returns>注册成功返回 true，重复名称返回 false</returns>
         public bool RegisterTool(string toolName, string description, object parameters, Func<string, Task<string>> function)
         {
             if (!_toolFunctionMap.ContainsKey(toolName))
@@ -180,16 +241,31 @@ namespace UnityEditorAIAssistant
             return false;
         }
 
+        /// <summary>
+        /// 注册一个同步工具函数（可选择在线程池中运行以避免阻塞主线程）。
+        /// </summary>
+        /// <param name="toolName">工具名称</param>
+        /// <param name="description">工具功能描述</param>
+        /// <param name="parameters">工具参数 JSON Schema</param>
+        /// <param name="function">同步执行委托</param>
+        /// <param name="useThreadPool">是否在线程池中异步执行</param>
+        /// <returns>注册成功返回 true，重复名称返回 false</returns>
         public bool RegisterTool(string toolName, string description, object parameters, Func<string, string> function, bool useThreadPool = false)
         {
             if (useThreadPool) return RegisterTool(toolName, description, parameters, (input) => Task.Run(() => function(input)));
             else return RegisterTool(toolName, description, parameters, (input) => Task.FromResult(function(input)));
         }
 
+        /// <summary>
+        /// 核心异步方法：发送消息数组到 LLM，处理流式输出与工具调用循环。
+        /// </summary>
+        /// <param name="messages">当前对话消息数组（不含系统消息）</param>
+        /// <param name="toolCallCount">当前工具调用深度，用于限制递归</param>
         private async Task GetLLMResponseAsync(Message[] messages, int toolCallCount = 0)
         {
             try
             {
+                // 构建请求消息：系统消息 + 对话消息
                 List<Message> messageList = new List<Message>();
                 messageList.AddRange(_systemMessageList);
                 messageList.AddRange(messages);
@@ -198,6 +274,7 @@ namespace UnityEditorAIAssistant
                 _streamingContentBuilder.Clear();
                 _streamingReasoningBuilder.Clear();
 
+                // 启用流式输出时，先在消息列表中加入占位对象，随后逐块更新
                 if (Config.EnableStream)
                 {
                     streamingPlaceholder = new Message { role = "assistant", content = "", reasoning_content = "" };
@@ -205,6 +282,7 @@ namespace UnityEditorAIAssistant
                     OnDataChanged?.Invoke();
                 }
 
+                // 发送网络请求，并传入流式回调
                 LLMResponse response = await LLMNetworkClient.SendChatRequestAsync(
                   Config.ApiUrl, Config.ApiKey, messageList.ToArray(), Config.ModelName,
                   Config.EnableThinking, Config.EnableStream, Config.ReasoningEffort.ToString().ToLower(),
@@ -227,6 +305,7 @@ namespace UnityEditorAIAssistant
 
                 if (response != null)
                 {
+                    // 更新 Token 统计信息
                     if (response.usage != null)
                     {
                         lastCompletionTokens = response.usage.completion_tokens;
@@ -239,6 +318,7 @@ namespace UnityEditorAIAssistant
                     if (response.choices != null && response.choices.Length > 0)
                     {
                         Choice choice = response.choices[0];
+                        // 非流式模式下直接添加完整消息
                         if (!Config.EnableStream)
                         {
                             MessageList.Add(choice.message);
@@ -246,18 +326,22 @@ namespace UnityEditorAIAssistant
                         }
                         else if (streamingPlaceholder != null)
                         {
+                            // 流式模式下更新占位消息的工具调用字段
                             streamingPlaceholder.tool_calls = choice.message.tool_calls;
                         }
 
+                        // 若 tool_calls 为空数组则视为 null
                         if (choice.message.tool_calls != null && choice.message.tool_calls.Length == 0)
                         {
                             choice.message.tool_calls = null;
                         }
 
+                        // 处理工具调用
                         if (choice.message.tool_calls != null && choice.message.tool_calls.Length > 0)
                         {
                             foreach (var toolCall in choice.message.tool_calls)
                             {
+                                // 检查是否已取消
                                 if (_cancellationTokenSource == null || _cancellationTokenSource.IsCancellationRequested)
                                     throw new OperationCanceledException(_cancellationTokenSource?.Token ?? default);
 
@@ -271,18 +355,22 @@ namespace UnityEditorAIAssistant
                                 };
                                 MessageList.Add(toolResponseMessage);
                                 OnDataChanged?.Invoke();
+                                // 短暂等待以保证 UI 刷新并可能响应取消
                                 await Task.Delay(10);
                             }
                         }
 
+                        // 根据完成原因决定下一步动作
                         if (choice.finish_reason == "stop")
                         {
+                            // 正常结束
                             OnResponseCompleted?.Invoke(choice.message.content ?? "");
                             OnDataChanged?.Invoke();
                             SaveSettings();
                         }
                         else if (choice.finish_reason == "tool_calls")
                         {
+                            // 还有工具调用，若未超过最大调用次数则递归
                             if (toolCallCount >= Config.MaxToolCallTimes)
                             {
                                 IsRequesting = false;
@@ -294,6 +382,7 @@ namespace UnityEditorAIAssistant
                         }
                         else
                         {
+                            // 其他停止原因（如长度截断等）
                             IsRequesting = false;
                             OnErrorOccurred?.Invoke($"停止原因为: {choice.finish_reason}");
                             OnDataChanged?.Invoke();
@@ -315,16 +404,19 @@ namespace UnityEditorAIAssistant
             }
             finally
             {
+                // 仅在顶层请求结束时处理资源清理与资产刷新
                 if (toolCallCount == 0)
                 {
                     IsRequesting = false;
                     _cancellationTokenSource?.Dispose();
                     _cancellationTokenSource = null;
+                    // 如果请求过程中有资产被修改，刷新资产数据库并通知 UI 重新编译后继续
                     if (_pendingAssetRefresh)
                     {
                         SessionState.SetBool("ASSET_REFRESH", true);
                         _pendingAssetRefresh = false;
                         AssetDatabase.Refresh();
+                        // 注释掉的代码用于在刷新完成后自动发送系统消息，目前未启用
                         // EditorApplication.delayCall += () =>
                         // {
                         //     if (SessionState.GetBool("ASSET_REFRESH", false))
@@ -338,6 +430,11 @@ namespace UnityEditorAIAssistant
             }
         }
 
+        /// <summary>
+        /// 根据 LLM 返回的工具调用信息执行具体的工具函数。
+        /// </summary>
+        /// <param name="toolCall">工具调用对象（包含函数名和参数）</param>
+        /// <returns>工具执行结果的字符串</returns>
         private async Task<string> ExecuteToolCallAsync(Tool_Call toolCall)
         {
             string name = toolCall.function.name;
@@ -355,6 +452,9 @@ namespace UnityEditorAIAssistant
             }
         }
 
+        /// <summary>
+        /// 资产修改回调：标记需要在请求结束后刷新资产。
+        /// </summary>
         private void OnAssetModified()
         {
             _pendingAssetRefresh = true;
