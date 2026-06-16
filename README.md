@@ -416,9 +416,6 @@ AI 传参：`{"url": "https://...", "savePath": "Textures/tex.png"}`
 5. **`required` 遗漏导致 AI 不传参** — 必填参数必须加 `required`，否则 AI 可能选择性忽略
 
 ---
-
-*Made with ❤️ by evilAI · MIT License*
----
 <a name="english"></a>
 ---
 
