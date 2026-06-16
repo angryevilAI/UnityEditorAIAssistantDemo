@@ -4,6 +4,9 @@
 ![Language](https://img.shields.io/badge/Language-C%23-178600)
 ![Unity: 2020.3+](https://img.shields.io/badge/Unity-2020.3%2B-000000)
 
+[🇬🇧 **English**](#english)
+
+
 在 Unity Editor 中集成 LLM 的智能对话插件。基于 Function Calling 机制，让 AI 直接操控编辑器——创建场景、修改组件、管理资产、搜索网络，一切通过自然语言完成。
 
 **支持模型：** OpenAI API 兼容的模型
@@ -415,6 +418,8 @@ AI 传参：`{"url": "https://...", "savePath": "Textures/tex.png"}`
 ---
 
 *Made with ❤️ by evilAI · MIT License*
+---
+<a name="english"></a>
 ---
 
 # UnityEditorAIAssistant 🧠🎮
