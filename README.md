@@ -39,6 +39,28 @@
 | **资产自动刷新** | 写入文件后自动触发 AssetDatabase 刷新 |
 
 ---
+## 🧩 项目文件结构
+
+```
+Assets/Editor/
+├── UnityEditorAIAssistantWindow.cs      # 主窗口 UI
+├── LLMEditorAssistantPresenter.cs       # Presenter 层
+├── LLMEditorAssistant.cs                # 核心模型
+├── LLMNetworkClient.cs                  # 网络客户端
+├── LLMDataTypes.cs                      # 数据模型
+├── MarkdownRenderer.cs                  # Markdown 渲染
+├── ToolsSettingsWindow.cs               # 工具设置窗口
+└── Tool/
+    ├── ToolRegister.cs                  # 注册系统 + IToolProvider 接口
+    ├── Utility.cs                       # 通用工具
+    ├── SystemTool/                      # 系统工具
+    ├── SceneTool/                       # 场景工具
+    ├── ComponentTool/                   # 组件工具
+    ├── EditorTool/                      # 编辑器工具
+    └── AssetTool/                       # 资产管理工具
+```
+
+---
 
 ## 🛠️ 工具清单（29 个）
 
@@ -175,6 +197,13 @@ public class MyTools : IToolProvider
 ```
 
 ### 数据模型
+**`ToolArguments`** — 描述工具有哪些参数：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `type` | `string` | 固定 `"object"` |
+| `properties` | `Dictionary<string, ToolProperty>` | 参数名到定义的映射 |
+| `required` | `string[]` | 必填参数名列表 |
 
 **`ToolProperty`** — 描述一个参数：
 
@@ -182,10 +211,21 @@ public class MyTools : IToolProvider
 |------|------|------|
 | `type` | `ToolType` | 参数类型 |
 | `description` | `string` | 【核心提示词】参数含义描述，LLM 完全依赖此字段理解用途 |
-| `@enum` | `string[]` | （可选）限制 AI 只能从指定值中选择 |
+| `enum` | `string[]` | （可选）限制 AI 只能从指定值中选择 |
 | `items` | `ToolProperty` | （Array 必填）数组元素类型定义 |
 | `properties` | `Dictionary<string, ToolProperty>` | （Object 必填）嵌套对象的子属性定义 |
 | `required` | `string[]` | （仅 Object 有效）指定子属性中哪些是必填的 |
+
+#### ToolType 类型表
+
+| ToolType | C# 对应 | 额外要求 |
+|----------|---------|----------|
+| `String` | `string` | 可选 `enumValues` |
+| `Number` | `float` / `double` | — |
+| `Integer` | `int` | — |
+| `Boolean` | `bool` | — |
+| `Array` | `JArray` / `List<T>` | **必须传 `items`** |
+| `Object` | `JObject` / `Dictionary` | **必须传 `properties`** |
 
 **构造函数重载：**
 
@@ -205,43 +245,6 @@ new ToolProperty(ToolType type,
     Dictionary<string, ToolProperty> properties = null,
     string[] required = null)
 ```
-
-**架构级防呆校验（构造时触发）：**
-
-- `Array` 类型未传 `items` → 抛出异常
-- `Object` 类型未传 `properties` → 抛出异常
-- 非 `Object` 类型传入 `required` → 抛出异常
-
-**`ToolArguments`** — 描述工具有哪些参数：
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `type` | `string` | 固定 `"object"` |
-| `properties` | `Dictionary<string, ToolProperty>` | 参数名到定义的映射 |
-| `required` | `string[]` | 必填参数名列表 |
-
-**注册方法签名：**
-
-```csharp
-AddSyncTool(string toolName, string description,
-    ToolArguments parameters, Func<string, string> function)
-
-AddAsyncTool(string toolName, string description,
-    ToolArguments parameters, Func<string, Task<string>> function)
-```
-
-`args` 是 AI 传入的 JSON 字符串，结构由你的 `ToolArguments` 定义决定。
-
-### ToolProperty 参数类型表
-
-| ToolType | C# 对应 | 额外要求 |
-|----------|---------|----------|
-| `String` | `string` | 可选 `enumValues` |
-| `Number` | `float` / `double` | — |
-| `Integer` | `int` | — |
-| `Boolean` | `bool` | — |
-| `Array` | `JArray` / `List<T>` | **必须传 `items`** |
-| `Object` | `JObject` / `Dictionary` | **必须传 `properties`** |
 
 ---
 
@@ -403,88 +406,11 @@ AI 传参：`{"url": "https://...", "savePath": "Textures/tex.png"}`
 
 ## ⚠️ 注意事项
 
-1. **namespace 随意** — 工具类不需要特定 namespace，`IToolProvider` 的引用路径是 `UnityEditorAIAssistant.Tools`
-2. **文件位置随意** — `Assets/Editor/` 下任意位置都可以被 `TypeCache` 自动发现
-3. **参数定义与实际解析要一致** — `Number` 在 JSON 中可能变成 `long` 或 `double`，用 `Convert.ToSingle` / `Convert.ToInt32` 安全转换
-4. **同步工具不要做网络请求** — 阻塞主线程会导致 Unity Editor 卡住
-5. **修改资源要标记刷新** — 文件写入后调用 `AssetTool.AssetModificationTracker.MarkAssetModified()`
-6. **`description` 决定 AI 会不会用它** — 写清楚什么场景调用、参数含义
-7. **返回值会被 LLM 消费** — 返回有用信息让 AI 做后续决策，失败返回原因而不是抛出异常
-8. **`required` 遗漏导致 AI 不传参** — 必填参数必须加 `required`，否则 AI 可能选择性忽略
-9. **系统提示词限制** — AI 被告知不要在 Markdown 表格内使用多行代码块，代码需要放在表格外展示
-
-### JSON 参数解析参考
-
-```csharp
-// 通用解析（值可能是 long/double/string/JArray/JObject）
-var d = JsonConvert.DeserializeObject<Dictionary<string, object>>(args);
-float f = System.Convert.ToSingle(d["key"]);
-int i = System.Convert.ToInt32(d["key"]);
-string s = d["key"].ToString();
-bool b = (bool)d["key"];
-
-// 数组（JArray）
-var items = (Newtonsoft.Json.Linq.JArray)d["names"];
-foreach (var item in items) { string name = item.ToString(); }
-
-// 嵌套对象（JObject）
-var pos = (Newtonsoft.Json.Linq.JObject)d["position"];
-float x = (float)pos["x"];
-```
-
-### 参数构造速查
-
-```csharp
-// 字符串
-new ToolProperty(ToolType.String, "文件名")
-// 字符串 + 枚举限制
-new ToolProperty(ToolType.String, "渲染管线",
-    enumValues: new[] { "Standard", "URP", "HDRP" })
-// 浮点数
-new ToolProperty(ToolType.Number, "缩放值")
-// 整数
-new ToolProperty(ToolType.Integer, "最大数量")
-// 布尔值
-new ToolProperty(ToolType.Boolean, "是否开启")
-// 字符串数组
-new ToolProperty(ToolType.Array, "名称列表",
-    items: new ToolProperty(ToolType.String, "名称"))
-// 整数数组
-new ToolProperty(ToolType.Array, "ID 列表",
-    items: new ToolProperty(ToolType.Integer, "ID"))
-// 嵌套对象（含必填子字段）
-new ToolProperty(ToolType.Object, "颜色",
-    properties: new Dictionary<string, ToolProperty> {
-        {"r", new ToolProperty(ToolType.Number, "红 0-1")},
-        {"g", new ToolProperty(ToolType.Number, "绿 0-1")},
-        {"b", new ToolProperty(ToolType.Number, "蓝 0-1")},
-    },
-    required: new[] { "r", "g", "b" })
-// 无参数：null
-```
-
----
-
-## 🧩 项目文件结构
-
-```
-Assets/Editor/
-├── UnityEditorAIAssistantWindow.cs      # 主窗口 UI
-├── LLMEditorAssistantPresenter.cs       # Presenter 层
-├── LLMEditorAssistant.cs                # 核心模型
-├── LLMNetworkClient.cs                  # 网络客户端
-├── LLMDataTypes.cs                      # 数据模型
-├── MarkdownRenderer.cs                  # Markdown 渲染
-├── ToolsSettingsWindow.cs               # 工具设置窗口
-└── Tool/
-    ├── ToolRegister.cs                  # 注册系统 + IToolProvider 接口
-    ├── Utility.cs                       # 通用工具
-    ├── SystemTool/                      # 系统工具
-    ├── SceneTool/                       # 场景工具
-    ├── ComponentTool/                   # 组件工具
-    ├── EditorTool/                      # 编辑器工具
-    └── AssetTool/                       # 资产管理工具
-```
+1. **同步工具不要做网络请求** — 阻塞主线程会导致 Unity Editor 卡住
+2. **修改资源要标记刷新** — 文件写入后调用 `AssetTool.AssetModificationTracker.MarkAssetModified()`
+3. **`description` 决定 AI 会不会用它** — 写清楚什么场景调用、参数含义
+4. **返回值会被 LLM 消费** — 返回有用信息让 AI 做后续决策，失败返回原因而不是抛出异常
+5. **`required` 遗漏导致 AI 不传参** — 必填参数必须加 `required`，否则 AI 可能选择性忽略
 
 ---
 
