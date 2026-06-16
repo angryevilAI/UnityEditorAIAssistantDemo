@@ -415,3 +415,424 @@ AI 传参：`{"url": "https://...", "savePath": "Textures/tex.png"}`
 ---
 
 *Made with ❤️ by evilAI · MIT License*
+---
+
+# UnityEditorAIAssistant 🧠🎮
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Language](https://img.shields.io/badge/Language-C%23-178600)
+![Unity: 2020.3+](https://img.shields.io/badge/Unity-2020.3%2B-000000)
+
+An LLM-powered chat assistant integrated directly into the Unity Editor. Built on Function Calling, it lets AI agents manipulate your scene, modify components, manage assets, and search the web — all through natural language commands.
+
+**Compatible with:** Any OpenAI API-compatible LLM (DeepSeek, GPT, Claude, Gemini, etc.)
+
+---
+
+## 🚀 Quick Start
+
+1. **Install dependency** — Package Manager → install `com.unity.nuget.newtonsoft-json`
+2. **Import scripts** — Drop all `.cs` files into `Assets/Editor/`
+3. **Open window** — Menu **Tools → AI 游戏开发助手**
+4. **Configure API** — Fill in API URL, Key, and Model name in the window
+5. **Start chatting** — Describe what you need and hit send
+
+> Switch models anytime by changing the API URL and model name.
+> Default API endpoint: DeepSeek `https://api.deepseek.com/v1/chat/completions`
+
+---
+
+## ✨ Core Features
+
+| Feature | Description |
+|---------|-------------|
+| **Function Calling** | 29 built-in tools covering scene, component, asset, and editor operations |
+| **Streaming** | Real-time display of AI responses and reasoning, no waiting |
+| **Deep Thinking** | Supports model reasoning/thinking capabilities with collapsible UI |
+| **Web Search** | Integrates SearXNG and Tavily for real-time information retrieval |
+| **Tool Extensibility** | `IToolProvider` + `TypeCache` auto-discovery — register tools in one step |
+| **Conversation Persistence** | Auto-saves chat history to `Library/LLM_Context.json` across sessions |
+| **Markdown Rendering** | Code blocks with copy button, formatted tables, inline rich text |
+| **Token Statistics** | Live display of Prompt/Completion/Cache token usage |
+| **Undo Support** | Critical operations (delete, property changes) support Unity Undo |
+| **Auto Asset Refresh** | Triggers AssetDatabase refresh automatically after file writes |
+
+---
+
+## 🧩 Project Structure
+
+```
+Assets/Editor/
+├── UnityEditorAIAssistantWindow.cs      # Main editor window UI
+├── LLMEditorAssistantPresenter.cs       # Presenter layer
+├── LLMEditorAssistant.cs                # Core model
+├── LLMNetworkClient.cs                  # Network client
+├── LLMDataTypes.cs                      # Data models
+├── MarkdownRenderer.cs                  # Markdown rendering
+├── ToolsSettingsWindow.cs               # Settings window
+└── Tool/
+    ├── ToolRegister.cs                  # Registration system + IToolProvider interface
+    ├── Utility.cs                       # Utility functions
+    ├── SystemTool/                      # System tools
+    ├── SceneTool/                       # Scene tools
+    ├── ComponentTool/                   # Component tools
+    ├── EditorTool/                      # Editor tools
+    └── AssetTool/                       # Asset management tools
+```
+
+---
+
+## 🛠️ Tool Reference (29 Tools)
+
+### System Tools
+
+| Tool | Description |
+|------|-------------|
+| `WebSearch` | Query SearXNG or Tavily for real-time info |
+| `WebFetch` | Fetch and extract content from a URL |
+| `GetLocalTime` | Get local system time |
+
+### Scene Tools
+
+| Tool | Description |
+|------|-------------|
+| `GetAllGameObjectsInfo` | List all GameObjects in the scene |
+| `GetSelectedGameObjectsInfo` | Get selected GameObjects info |
+| `GetGameObjectDetailInfo` | Get detailed info of a specific GameObject |
+| `GetSceneViewVisibleGameObjects` | Get objects visible in Scene view |
+| `GetGameViewVisibleGameObjects` | Get objects visible in Game view |
+| `CreateGameObject` | Create an empty GameObject |
+| `CreatePrimitive` | Create primitives (Cube/Sphere/Cylinder/Plane, etc.) |
+| `AlterGameObject` | Modify transform properties (position/rotation/scale/parent) |
+| `DeleteGameObjects` | Batch delete with confirmation dialog + Undo support |
+
+### Component Tools
+
+| Tool | Description |
+|------|-------------|
+| `AddComponent` | Add a component to a GameObject |
+| `RemoveComponent` | Remove a component |
+| `GetComponentInfo` | Reflect component fields, properties, and methods |
+| `SetComponentProperty` | Set component properties (auto-detect int/float/bool/Enum/Vector/Color) |
+| `SetComponentReference` | Set component references (scene objects or Project assets) |
+
+### Editor Tools
+
+| Tool | Description |
+|------|-------------|
+| `GetConsoleMessages` | Read console log messages |
+| `HighlightAsset` | Highlight a file or folder in the Project panel |
+
+### Asset Management Tools
+
+| Tool | Description |
+|------|-------------|
+| `GetSelectedAssetInfo` | Get info of the selected asset |
+| `GetAllAssetsInDirectory` | Recursively list all assets in a directory |
+| `ReadFiles` | Batch read files (async) |
+| `WriteFiles` | Batch write files (async) |
+| `CreateDirectories` | Batch create folders |
+| `MoveAssets` | Batch move assets |
+| `MoveDirectories` | Batch move folders |
+| `DeleteAssets` | Batch delete assets |
+| `CreateMaterial` | Create a new material |
+| `AlterMaterial` | Modify material properties (color, textures, etc.) |
+
+---
+
+## ⚙️ Configuration
+
+### API Settings
+
+Configured in the **API Settings** foldout panel:
+
+| Field | Description |
+|-------|-------------|
+| **API URL** | LLM API endpoint (default: DeepSeek) |
+| **API Key** | Your API key (password input) |
+| **Model Name** | Model to use (e.g., `deepseek-v4-flash`) |
+| **Context Length** | Max context window (default: 128000) |
+
+### Feature Settings
+
+| Field | Description |
+|-------|-------------|
+| **Enable Streaming** | Real-time streaming response |
+| **Enable Deep Thinking** | Show model reasoning (reasoning_content) |
+| **Reasoning Effort** | Low / Medium / High / XHigh |
+| **Max Tool Calls** | Limit AI tool calls per round (default: 10) |
+
+### Web Search Settings
+
+Click the **Tool Settings** button in the settings panel:
+
+- **Engine:** SearXNG (self-hosted) or Tavily (cloud)
+- **SearXNG:** Instance URL (default `http://127.0.0.1:8080`)
+- **Tavily:** API Key, max results, search depth
+
+---
+
+## 💡 Usage Examples
+
+```
+🎯 "Create a scene with a Plane as ground and 3 spheres of different colors on top"
+🎯 "Add a Rigidbody to the player and set its mass to 10"
+🎯 "Generate a movement script and save it under Assets/Scripts/"
+🎯 "Read the Console errors and analyze them for me"
+🎯 "Search for Unity 6 new features"
+```
+
+---
+
+## 🔌 Extending with Custom Tools
+
+The tool system uses `IToolProvider` + `UnityEngine.TypeCache` auto-discovery. Add a new tool in 3 steps:
+
+1. Create a new C# file (anywhere under `Assets/Editor/`)
+2. Implement the `IToolProvider` interface with `RegisterTools` method
+3. Call `toolRegister.AddSyncTool` or `AddAsyncTool`
+
+> `TypeCache` is Unity's compile-time cached reflection — it automatically scans for all `IToolProvider` implementations at startup. No manual registration needed.
+
+```csharp
+using UnityEditorAIAssistant.Tools;
+
+public class MyTools : IToolProvider
+{
+    public void RegisterTools(ToolRegister toolRegister)
+    {
+        // Register a sync tool
+        toolRegister.AddSyncTool("GetUnityVersion",
+            "Get the current Unity Editor version",
+            null,
+            (args) => $"Unity {UnityEngine.Application.unityVersion}");
+
+        // Register an async tool (network/file I/O must use async)
+        toolRegister.AddAsyncTool("DownloadTexture",
+            "Download a texture from a URL and save to Assets/",
+            new ToolArguments { ... },
+            async (args) => { ... });
+    }
+}
+```
+
+### Data Model
+
+**`ToolArguments`** — Describes the parameters a tool accepts:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `string` | Always `"object"` |
+| `properties` | `Dictionary<string, ToolProperty>` | Parameter name → definition mapping |
+| `required` | `string[]` | List of required parameter names |
+
+**`ToolProperty`** — Describes a single parameter:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `type` | `ToolType` | Parameter type |
+| `description` | `string` | [Core prompt] Parameter meaning — LLM relies entirely on this field |
+| `enum` | `string[]` | (Optional) Restrict AI to specific values |
+| `items` | `ToolProperty` | (Required for Array) Element type definition |
+| `properties` | `Dictionary<string, ToolProperty>` | (Required for Object) Nested property definitions |
+| `required` | `string[]` | (Object only) Required sub-property names |
+
+#### ToolType Reference
+
+| ToolType | C# Type | Constraints |
+|----------|---------|-------------|
+| `String` | `string` | Optional `enumValues` |
+| `Number` | `float` / `double` | — |
+| `Integer` | `int` | — |
+| `Boolean` | `bool` | — |
+| `Array` | `JArray` / `List<T>` | **Must provide `items`** |
+| `Object` | `JObject` / `Dictionary` | **Must provide `properties`** |
+
+**Constructor overloads:**
+
+```csharp
+// Basic type (string, number, boolean, etc.)
+new ToolProperty(ToolType.String, "file name")
+
+// Array type — must pass items
+new ToolProperty(ToolType.Array, "name list",
+    items: new ToolProperty(ToolType.String, "name"))
+
+// Full constructor (supports enum/Object/required)
+new ToolProperty(ToolType type,
+    string description,
+    string[] enumValues = null,
+    ToolProperty items = null,
+    Dictionary<string, ToolProperty> properties = null,
+    string[] required = null)
+```
+
+---
+
+## 📝 Example Scenarios
+
+### Scenario 1: Parameterless Tool
+
+Good for status queries and info retrieval. `parameters` = `null`:
+
+```csharp
+public class MyTools : IToolProvider
+{
+    public void RegisterTools(ToolRegister toolRegister)
+    {
+        toolRegister.AddSyncTool("GetUnityVersion",
+            "Get the current Unity Editor version",
+            null,
+            (args) => $"Unity {UnityEngine.Application.unityVersion}");
+    }
+}
+```
+
+AI input: none
+
+### Scenario 2: Single Basic Parameter
+
+```csharp
+toolRegister.AddSyncTool("SetTimeScale",
+    "Set the game time scale. 0=paused, 1=normal, 2=double speed",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"scale", new ToolProperty(ToolType.Number, "time scale value")}
+        },
+        required = new[] { "scale" }
+    },
+    (args) =>
+    {
+        var d = Newtonsoft.Json.JsonConvert
+            .DeserializeObject<Dictionary<string, object>>(args);
+        float scale = System.Convert.ToSingle(d["scale"]);
+        UnityEngine.Time.timeScale = scale;
+        return $"Time scale set to: {scale}";
+    });
+```
+
+AI input: `{"scale": 2.0}`
+
+### Scenario 3: String with Enum Constraint
+
+Use `enumValues` to restrict the AI to specific options:
+
+```csharp
+toolRegister.AddSyncTool("SetRenderPipeline",
+    "Switch the project's render pipeline",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"pipeline", new ToolProperty(ToolType.String, "Target render pipeline",
+                enumValues: new[] { "Standard", "URP", "HDRP" })}
+        },
+        required = new[] { "pipeline" }
+    },
+    (args) =>
+    {
+        var d = Newtonsoft.Json.JsonConvert
+            .DeserializeObject<Dictionary<string, string>>(args);
+        return $"Switching to: {d["pipeline"]}";
+    });
+```
+
+AI input: `{"pipeline": "URP"}`
+
+### Scenario 4: Multiple Parameters + Error Handling + Undo
+
+```csharp
+toolRegister.AddSyncTool("SetLightIntensity",
+    "Modify the Intensity property of a Light component in the scene",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"objectName", new ToolProperty(ToolType.String, "GameObject name")},
+            {"intensity", new ToolProperty(ToolType.Number, "Light intensity, 0-8")}
+        },
+        required = new[] { "objectName", "intensity" }
+    },
+    (args) =>
+    {
+        try
+        {
+            var d = Newtonsoft.Json.JsonConvert
+                .DeserializeObject<Dictionary<string, object>>(args);
+            string objName = d["objectName"].ToString();
+            float intensity = System.Convert.ToSingle(d["intensity"]);
+
+            GameObject go = GameObject.Find(objName);
+            if (go == null) return $"GameObject not found: {objName}";
+
+            Light light = go.GetComponent<Light>();
+            if (light == null) return $"{objName} has no Light component";
+
+            Undo.RecordObject(light, "Change Light Intensity");
+            light.intensity = intensity;
+            return $"Set {objName} light intensity to {intensity}";
+        }
+        catch (System.Exception e)
+        {
+            return $"Error: {e.Message}";
+        }
+    });
+```
+
+AI input: `{"objectName": "Directional Light", "intensity": 2.0}`
+
+### Scenario 5: Async Tool (Network Request)
+
+Network and file I/O must use async to avoid blocking the Unity main thread:
+
+```csharp
+toolRegister.AddAsyncTool("DownloadTexture",
+    "Download a texture from a URL and save to Assets/",
+    new ToolArguments
+    {
+        properties = new Dictionary<string, ToolProperty>
+        {
+            {"url", new ToolProperty(ToolType.String, "Download URL")},
+            {"savePath", new ToolProperty(ToolType.String, "Save path, relative to Assets/")}
+        },
+        required = new[] { "url", "savePath" }
+    },
+    async (args) =>
+    {
+        try
+        {
+            var d = Newtonsoft.Json.JsonConvert
+                .DeserializeObject<Dictionary<string, string>>(args);
+            using var client = new System.Net.Http.HttpClient();
+            var bytes = await client.GetByteArrayAsync(d["url"]);
+
+            var fullPath = System.IO.Path.Combine(
+                UnityEngine.Application.dataPath, d["savePath"]);
+            System.IO.Directory.CreateDirectory(
+                System.IO.Path.GetDirectoryName(fullPath));
+            await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
+
+            AssetTool.AssetModificationTracker.MarkAssetModified();
+            return $"Downloaded {bytes.Length} bytes to {d["savePath"]}";
+        }
+        catch (System.Exception e) { return $"Download failed: {e.Message}"; }
+    });
+```
+
+AI input: `{"url": "https://...", "savePath": "Textures/tex.png"}`
+
+---
+
+## ⚠️ Notes
+
+1. **Sync tools must not do network requests** — blocking the main thread will freeze the Unity Editor
+2. **Mark asset refresh after writes** — call `AssetTool.AssetModificationTracker.MarkAssetModified()` after writing files under `Assets/`
+3. **`description` decides if AI uses it** — write clear context and parameter meanings
+4. **Return values are consumed by LLM** — return useful info for AI decision-making; return error reasons instead of throwing exceptions
+5. **Missing `required` causes AI to skip parameters** — always add `required` for mandatory parameters
+
+---
+
+*Made with ❤️ by evilAI · MIT License*
