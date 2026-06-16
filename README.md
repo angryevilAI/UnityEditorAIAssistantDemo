@@ -142,48 +142,6 @@
 
 ---
 
-## 🏗️ 项目架构
-
-项目采用 **MVP（Model-View-Presenter）** 架构：
-
-```
-┌─────────────────────────────────────────┐
-│  UnityEditorAIAssistantWindow (View)    │  ← 编辑器窗口，绘制 UI
-├─────────────────────────────────────────┤
-│  LLMEditorAssistantPresenter            │  ← 中间层，协调 View 和 Model
-├─────────────────────────────────────────┤
-│  LLMEditorAssistant (Model)             │  ← 核心逻辑
-├─────────────────────────────────────────┤
-│  LLMNetworkClient                       │  ← HTTP 网络层
-└─────────────────────────────────────────┘
-```
-
-### 核心文件一览
-
-| 文件 | 类/职责 | 说明 |
-|------|---------|------|
-| `UnityEditorAIAssistantWindow.cs` | EditorWindow | 主窗口 UI，含设置面板、聊天历史、输入区 |
-| `LLMEditorAssistantPresenter.cs` | Presenter | View-Model 桥接层 |
-| `LLMEditorAssistant.cs` | 核心模型 | 对话管理、工具注册、流式响应处理、上下文持久化 |
-| `LLMNetworkClient.cs` | 网络客户端 | 封装 HTTP 请求，支持 SSE 流式解析 |
-| `LLMDataTypes.cs` | 数据模型 | LLMConfig、Message、ToolProperty、ToolArguments 等 |
-| `MarkdownRenderer.cs` | 渲染器 | Unity GUI Markdown 解析渲染（代码块/表格/内联样式） |
-| `ToolsSettingsWindow.cs` | 设置窗口 | 网络搜索（SearXNG/Tavily）配置面板 |
-
-### Tool 目录
-
-| 文件/目录 | 说明 |
-|-----------|------|
-| `Tool/ToolRegister.cs` | 工具注册系统：`IToolProvider` 接口、`TypeCache` 自动发现 |
-| `Tool/Utility.cs` | 通用工具函数 |
-| `Tool/SystemTool/` | 系统工具（WebSearch、WebFetch、GetLocalTime） |
-| `Tool/SceneTool/` | 场景工具（GameObject 增删改查、Primitive 创建） |
-| `Tool/ComponentTool/` | 组件工具（组件增删、反射读写属性） |
-| `Tool/EditorTool/` | 编辑器工具（控制台日志、资产高亮） |
-| `Tool/AssetTool/` | 资产管理工具（文件/材质读写、资产树遍历） |
-
----
-
 ## 🔌 扩展自定义工具
 
 工具系统通过 `IToolProvider` 接口 + `UnityEngine.TypeCache` 自动发现机制运作。只需三步添加新工具：
