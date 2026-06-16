@@ -56,7 +56,7 @@
 |--------|------|
 | `GetAllGameObjectsInfo` | 获取场景中所有游戏对象信息 |
 | `GetSelectedGameObjectsInfo` | 获取选中的游戏对象信息 |
-| `GetGameObjectInfo` | 按名称查询游戏对象 |
+| `GetGameObjectDetailInfo` | 获取游戏对象详细信息 |
 | `GetSceneViewVisibleGameObjects` | 获取 Scene 视口中可见的对象 |
 | `GetGameViewVisibleGameObjects` | 获取 Game 视口中可见的对象 |
 | `CreateGameObject` | 创建空白游戏对象 |
