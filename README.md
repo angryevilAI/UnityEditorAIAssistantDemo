@@ -6,7 +6,7 @@
 
 在 Unity Editor 中集成 LLM 的智能对话插件。基于 Function Calling 机制，让 AI 直接操控编辑器——创建场景、修改组件、管理资产、搜索网络，一切通过自然语言完成。
 
-**支持模型：** OpenAI API 兼容的任意 LLM（DeepSeek、GPT、Claude、Gemini 等）
+**支持模型：** OpenAI API 兼容的模型
 
 ---
 
@@ -29,7 +29,7 @@
 |------|------|
 | **Function Calling** | 29 个内置工具，覆盖场景/组件/资产/编辑器全方位操作 |
 | **流式传输** | 实时显示 AI 回复和思考过程，无需等待完整响应 |
-| **深度思考** | 支持模型的 reasoning/thinking 能力（如 DeepSeek R1），可折叠查看 |
+| **深度思考** | 支持模型的 reasoning/thinking 能力 |
 | **网络搜索** | 支持 SearXNG 和 Tavily 两种搜索引擎，让 AI 获取实时信息 |
 | **工具扩展** | 基于 `IToolProvider` 接口 + `TypeCache` 自动发现，一行注册 |
 | **对话持久化** | 自动保存会话历史到 `Library/LLM_Context.json`，重启不丢 |
