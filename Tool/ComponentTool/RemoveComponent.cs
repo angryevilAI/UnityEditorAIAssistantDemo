@@ -10,19 +10,18 @@ namespace UnityEditorAIAssistant.Tools
         public string RemoveComponent(string args)
         {
             var argsJson = JObject.Parse(args);
-            if (!argsJson.ContainsKey("name") || !argsJson.ContainsKey("component"))
+            if (!argsJson.ContainsKey("id") || !argsJson.ContainsKey("component"))
             {
-                return "参数错误，必须包含 name (游戏对象名) 和 component (组件名)";
+                return "参数错误，必须包含 id (游戏对象ID) 和 component (组件名)";
             }
-            var name = argsJson["name"].ToString();
+            int id = int.Parse(argsJson["id"].ToString());
             var type = argsJson["component"].ToString();
-            if (String.IsNullOrEmpty(name)) return "游戏对象名称参数错误";
+            UnityEngine.Object obj = Utility.IdToObject(id);
+            if(obj == null) return $"id为{id}的对象不存在";
+            if(!(obj is GameObject gameObject)) return $"id为{id}的对象不是GameObject";
             if (String.IsNullOrEmpty(type)) return "组件类型参数错误";
 
-            GameObject gameObject = SceneTool.FindGameObject(name);
-            if (gameObject == null) return "游戏对象不存在";
-
-            Type targetType = FindType(type);
+            Type targetType = Utility.FindType(type);
             if (targetType == null) return "组件类型不存在";
 
             Component component = gameObject.GetComponent(type);
@@ -34,7 +33,7 @@ namespace UnityEditorAIAssistant.Tools
 
             bool confirm = EditorUtility.DisplayDialog(
                 "AI 操作确认",
-                $"AI 助手请求删除'{name}'中的组件: '{type}' \n\n你确定要删除它吗？",
+                $"AI 助手请求删除'{gameObject.name}'中的组件: '{type}' \n\n你确定要删除它吗？",
                 "确定删除",
                 "取消"
             );

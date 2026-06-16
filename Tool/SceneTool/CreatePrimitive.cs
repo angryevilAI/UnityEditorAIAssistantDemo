@@ -72,7 +72,7 @@ namespace UnityEditorAIAssistant.Tools
                     return "游戏对象层级参数错误,游戏对象层级不存在或不是整数";
                 }
             }
-            if (argsJson.TryGetValue("parent", out JToken targetParent))
+            if (argsJson.TryGetValue("parent_id", out JToken targetParent))
             {
                 if (targetParent != null)
                 {
@@ -82,11 +82,18 @@ namespace UnityEditorAIAssistant.Tools
                     }
                     else
                     {
-                        parent = FindGameObject(targetParent.ToString());
-                        if (parent == null)
+                        int parentId = int.Parse(targetParent.ToString());
+                        Object parentObject = Utility.IdToObject(parentId);
+                        if (parentObject == null)
                         {
-                            return "该父对象不存在";
+                            return $"id为{parentId}的父对象不存在";
                         }
+                        if(!(parentObject is GameObject))
+                        {
+                            return $"id为{parentId}的物体不是GameObject";
+                        }
+                        parent = parentObject as GameObject;
+                        
                     }
                 }
             }

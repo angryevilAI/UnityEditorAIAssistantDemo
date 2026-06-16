@@ -58,7 +58,7 @@ namespace UnityEditorAIAssistant.Tools
                         {
                             string path = pathToken.ToString().Replace("\\", "/");
 
-                            if (!path.StartsWith("Assets/") && !path.StartsWith("Assets"))
+                            if (!Utility.IsPathInProject(path))
                             {
                                 resultBuilder.AppendLine($"[跳过] {path} - 只能在 Assets 目录下创建");
                                 failCount++;

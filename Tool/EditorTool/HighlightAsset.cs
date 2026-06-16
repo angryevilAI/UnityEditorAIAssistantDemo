@@ -18,9 +18,7 @@ namespace UnityEditorAIAssistant.Tools
                     return "错误：请输入正确的路径参数";
                 }
                 string path = argsJson["path"].ToString();
-                string projectPath = Directory.GetParent(Application.dataPath).FullName;
-                string absPath = Path.GetFullPath(Path.Combine(projectPath, path));
-                if (!absPath.StartsWith(projectPath))
+                if (!Utility.IsPathInProject(path))
                 {
                     return "不允许操作Unity目录之外的文件";
                 }

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UnityEditor;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -15,24 +16,25 @@ namespace UnityEditorAIAssistant.Tools
             try
             {
                 var argsJson = JObject.Parse(args);
-                if (!argsJson.ContainsKey("name") || !argsJson.ContainsKey("component"))
+                if (!argsJson.ContainsKey("id") || !argsJson.ContainsKey("component"))
                 {
-                    return "参数错误，必须包含 name (游戏对象名) 和 component (组件名)";
+                    return "参数错误，必须包含 id (游戏对象ID) 和 component (组件名)";
                 }
-                var name = argsJson["name"].ToString();
+                int id = int.Parse(argsJson["id"].ToString());
                 var componentName = argsJson["component"].ToString();
-                GameObject obj = SceneTool.FindGameObject(name);
-                if (obj == null) return "该游戏对象不存在";
+                UnityEngine.Object obj = Utility.IdToObject(id);
+                if (obj == null) return $"id为{id}的该对象不存在";
+                if(!(obj is GameObject gameObject)) return $"id为{id}的对象不是GameObject";
 
-                Type compType = FindType(componentName);
+                Type compType = Utility.FindType(componentName);
                 if (compType == null) return "组件类型不存在";
 
-                Component comp = obj.GetComponent(compType);
+                Component comp = gameObject.GetComponent(compType);
                 if (comp == null) return "该游戏对象不存在此组件";
 
                 var result = new
                 {
-                    gameObjectName = name,
+                    gameObjectName = gameObject.name,
                     component = componentName,
                     fields = new List<object>(),
                     properties = new List<object>(),

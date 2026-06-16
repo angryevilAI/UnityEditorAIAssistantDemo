@@ -17,9 +17,8 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     return "path参数错误，必须要填入path参数";
                 }
-                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-                string absMatPath = Path.Combine(projectRoot, matPath);
-                if (!absMatPath.StartsWith(projectRoot))
+                string absMatPath = Utility.GetSafeAbsolutePath(matPath);
+                if (absMatPath == null)
                 {
                     return "不允许写入外部路径！";
                 }

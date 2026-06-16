@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using System;
@@ -17,41 +16,47 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 bool isAlter = false;
 
-                if (!argsJson.ContainsKey("name"))
+                if (!argsJson.ContainsKey("id"))
                 {
-                    return "游戏对象名称参数错误";
+                    return "参数错误:必须要传入id";
                 }
-
-                var obj = FindGameObject(argsJson["name"].ToString());
+                int id = int.Parse(argsJson["id"].ToString());
+                var obj = Utility.IdToObject(id);
                 if (obj == null)
                 {
-                    return "游戏对象不存在";
+                    return $"id为{id}的对象不存在";
                 }
+                if (!(obj is GameObject gameObject))
+                {
+                    return $"id为{id}的物体不是GameObject!";
+                }
+                Undo.RecordObject(gameObject, "AI Alter GameObject");
+                Undo.RecordObject(gameObject.transform, "AI Alter Transform");
 
-                Undo.RecordObject(obj, "AI Alter GameObject");
-                Undo.RecordObject(obj.transform, "AI Alter Transform");
-
-                if (argsJson.TryGetValue("parent", out JToken parent))
+                if (argsJson.TryGetValue("parent_id", out JToken parent))
                 {
                     if (parent != null)
                     {
                         if (parent.ToString() == "null" || string.IsNullOrEmpty(parent.ToString()))
                         {
-                            obj.transform.SetParent(null, false);
+                            gameObject.transform.SetParent(null, false);
                             isAlter = true;
                         }
                         else
                         {
-                            var parentObj = FindGameObject(parent.ToString());
-                            if (parentObj != null)
+                            int parent_id = int.Parse(parent.ToString());
+                            var parentObj = Utility.IdToObject(parent_id);
+                            if (parentObj == null)
                             {
-                                obj.transform.SetParent(parentObj.transform, false);
-                                isAlter = true;
+                                return $"id为{parent_id}的父对象不存在";
                             }
-                            else
+                            if (parentObj != null && !(parentObj is GameObject))
                             {
-                                return "该父对象不存在";
+                                return $"id为{parent_id}的物体不是GameObject";
                             }
+                            GameObject parentGameObject = parentObj as GameObject;
+                            gameObject.transform.SetParent(parentGameObject.transform, false);
+                            isAlter = true;
                         }
                     }
                 }
@@ -63,7 +68,7 @@ namespace UnityEditorAIAssistant.Tools
                         JArray posArray = localPosition.Type == JTokenType.String ? JArray.Parse(localPosition.ToString()) : localPosition as JArray;
                         if (posArray != null && posArray.Count == 3)
                         {
-                            obj.transform.localPosition = new Vector3((float)posArray[0], (float)posArray[1], (float)posArray[2]);
+                            gameObject.transform.localPosition = new Vector3((float)posArray[0], (float)posArray[1], (float)posArray[2]);
                             isAlter = true;
                         }
                         else
@@ -80,7 +85,7 @@ namespace UnityEditorAIAssistant.Tools
                         JArray rotArray = localRotation.Type == JTokenType.String ? JArray.Parse(localRotation.ToString()) : localRotation as JArray;
                         if (rotArray != null && rotArray.Count == 3)
                         {
-                            obj.transform.localRotation = Quaternion.Euler((float)rotArray[0], (float)rotArray[1], (float)rotArray[2]);
+                            gameObject.transform.localRotation = Quaternion.Euler((float)rotArray[0], (float)rotArray[1], (float)rotArray[2]);
                             isAlter = true;
                         }
                         else
@@ -97,7 +102,7 @@ namespace UnityEditorAIAssistant.Tools
                         JArray scaleArray = localScale.Type == JTokenType.String ? JArray.Parse(localScale.ToString()) : localScale as JArray;
                         if (scaleArray != null && scaleArray.Count == 3)
                         {
-                            obj.transform.localScale = new Vector3((float)scaleArray[0], (float)scaleArray[1], (float)scaleArray[2]);
+                            gameObject.transform.localScale = new Vector3((float)scaleArray[0], (float)scaleArray[1], (float)scaleArray[2]);
                             isAlter = true;
                         }
                         else
@@ -107,17 +112,17 @@ namespace UnityEditorAIAssistant.Tools
                     }
                 }
 
-                if(argsJson.TryGetValue("active",out JToken active))
+                if (argsJson.TryGetValue("active", out JToken active))
                 {
-                    if(active != null)
+                    if (active != null)
                     {
                         try
                         {
-                            bool isAcitvate=bool.Parse(active.ToString());
-                            obj.SetActive(isAcitvate);
-                            isAlter=true;
+                            bool isAcitvate = bool.Parse(active.ToString());
+                            gameObject.SetActive(isAcitvate);
+                            isAlter = true;
                         }
-                        catch(Exception e)
+                        catch (Exception e)
                         {
                             return $"active解析发生错误:{e.Message}";
                         }
@@ -134,7 +139,7 @@ namespace UnityEditorAIAssistant.Tools
                     {
                         try
                         {
-                            obj.tag = tag.ToString();
+                            gameObject.tag = tag.ToString();
                             isAlter = true;
                         }
                         catch
@@ -150,7 +155,7 @@ namespace UnityEditorAIAssistant.Tools
                     {
                         try
                         {
-                            obj.layer = int.Parse(layer.ToString());
+                            gameObject.layer = int.Parse(layer.ToString());
                             isAlter = true;
                         }
                         catch

@@ -1,0 +1,65 @@
+using UnityEngine;
+using UnityEditor;
+using System;
+using System.IO;
+
+namespace UnityEditorAIAssistant.Tools
+{
+    public static class Utility
+    {
+        public static UnityEngine.Object IdToObject(int id)
+        {
+#if UNITY_6000_0_OR_NEWER
+            return EditorUtility.EntityIdToObject(id);
+#else
+            return EditorUtility.InstanceIDToObject(id);
+#endif
+        }
+
+        public static int GetGameObjectId(GameObject gameObject)
+        {
+#if UNITY_6000_0_OR_NEWER
+            return gameObject.GetEntityId();
+#else
+            return gameObject.GetInstanceID();
+#endif
+        }
+
+        public static Type FindType(string typeName)
+        {
+            Type type = Type.GetType(typeName);
+            if (type != null) return type;
+
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                type = assembly.GetType(typeName);
+                if (type != null) return type;
+
+                if (!typeName.Contains("."))
+                {
+                    type = assembly.GetType("UnityEngine." + typeName);
+                    if (type != null) return type;
+
+                    type = assembly.GetType("UnityEngine.UI." + typeName);
+                    if (type != null) return type;
+                }
+            }
+            return null;
+        }
+
+        public static bool IsPathInProject(string relativePath)
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string absPath = Path.GetFullPath(Path.Combine(projectRoot, relativePath));
+            return absPath.StartsWith(projectRoot);
+        }
+
+        public static string GetSafeAbsolutePath(string relativePath)
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string absPath = Path.GetFullPath(Path.Combine(projectRoot, relativePath));
+            if (!absPath.StartsWith(projectRoot)) return null;
+            return absPath;
+        }
+    }
+}

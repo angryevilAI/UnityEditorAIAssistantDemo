@@ -1,6 +1,9 @@
 using UnityEngine;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using System.Collections.Generic;
+using System.Text;
+using System.Linq;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -8,44 +11,57 @@ namespace UnityEditorAIAssistant.Tools
     {
         private string DeleteGameObjects(string args)
         {
-            var argsJson = JObject.Parse(args);
-            if (!argsJson.ContainsKey("names"))
-            {
-                return "游戏对象名称参数错误";
-            }
-            var names = JArray.Parse(argsJson["names"].ToString());
-            string success = "";
-            string fail = "";
-            bool confirm = EditorUtility.DisplayDialog(
-                "AI 操作确认",
-                $"AI 助手请求删除游戏对象: '{names}'\n\n你确定要删除它吗？",
-                "确定删除",
-                "取消"
-            );
-            if (!confirm)
-            {
-                return "用户在弹窗中取消了删除操作";
-            }
             try
             {
-                foreach (var name in names)
+                var argsJson = JObject.Parse(args);
+                if (!argsJson.ContainsKey("ids"))
                 {
-                    GameObject obj = FindGameObject(name.ToString());
+                    return "游戏对象名称参数错误";
+                }
+                var ids = JArray.Parse(argsJson["ids"].ToString());
+                StringBuilder success = new StringBuilder();
+                StringBuilder fail = new StringBuilder();
+                List<GameObject> gameObjectList = new List<GameObject>();
+                foreach (var id in ids)
+                {
+                    Object obj = Utility.IdToObject((int)id);
                     if (obj == null)
                     {
-                        fail += name.ToString() + " ";
+                        fail.AppendLine($"id为{(int)id}的物体不存在");
+                        continue;
                     }
-                    else
+                    if (!(obj is GameObject))
                     {
-                        Undo.DestroyObjectImmediate(obj);
-                        success += name.ToString() + " ";
+                        fail.AppendLine($"id为{(int)id}的物体不是GameObject");
+                        continue;
                     }
+                    GameObject gameObject = obj as GameObject;
+                    gameObjectList.Add(gameObject);
                 }
-                return "成功删除游戏对象：" + success + "\n失败游戏对象：" + fail;
+                string namesString = string.Join(", ", gameObjectList.Select(t => t.name));
+                bool confirm = EditorUtility.DisplayDialog(
+                    "AI 操作确认",
+                    $"AI 助手请求删除游戏对象: '{namesString}'\n\n你确定要删除它吗？",
+                    "确定删除",
+                    "取消"
+                );
+                if (!confirm)
+                {
+                    return "用户在弹窗中取消了删除操作";
+                }
+                else
+                {
+                    foreach (var gameObject in gameObjectList)
+                    {
+                        success.AppendLine(gameObject.name );
+                        Undo.DestroyObjectImmediate(gameObject);
+                    }
+                    return $"执行删除操作成功。成功：{success}\n失败：{fail}";
+                }
             }
             catch (System.Exception e)
             {
-                return "删除游戏对象失败：" + e.Message;
+                return $"发生错误：{e.Message}";
             }
         }
     }

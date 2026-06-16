@@ -34,11 +34,10 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 else
                 {
-                    GameObject gameObject = SceneTool.FindGameObject(target);
-                    if (gameObject == null)
-                    {
-                        return $"场景中不存在{target}";
-                    }
+                    int id = int.Parse(target);
+                    UnityEngine.Object obj = Utility.IdToObject(id);
+                    if(obj == null) return $"id为{id}的对象不存在";
+                    if(!(obj is GameObject gameObject)) return $"id为{id}的对象不是GameObject";
                     Renderer renderer = gameObject.GetComponent<Renderer>();
                     if (renderer == null)
                     {

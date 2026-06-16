@@ -14,19 +14,19 @@ namespace UnityEditorAIAssistant.Tools
             {
                 var argsJson = JObject.Parse(args);
 
-                string targetPath = argsJson["target_name_or_path"].ToString();
+                string targetPath = argsJson["target_id_or_path"].ToString();
                 bool targetIsAsset = argsJson["target_is_asset"].Value<bool>();
                 string componentName = argsJson["component"].ToString();
                 string propertyName = argsJson["property"].ToString();
 
-                string refPath = argsJson["reference_name_or_path"].ToString();
+                string refPath = argsJson["reference_id_or_path"].ToString();
                 bool refIsAsset = argsJson["reference_is_asset"].Value<bool>();
                 string refTypeStr = argsJson["reference_type"].ToString();
 
                 UnityEngine.Object targetObj = GetObject(targetPath, targetIsAsset);
                 if (targetObj == null) return $"找不到目标对象: {targetPath}";
 
-                Type compType = FindType(componentName);
+                Type compType = Utility.FindType(componentName);
                 if (compType == null) return $"找不到组件类型: {componentName}";
 
                 UnityEngine.Object targetComp = null;
@@ -49,7 +49,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (refObj == null) return $"找不到引用对象: {refPath}";
 
                 UnityEngine.Object refValue = null;
-                Type refType = FindType(refTypeStr);
+                Type refType = Utility.FindType(refTypeStr);
 
                 if (refTypeStr == "GameObject" || refObj.GetType() == refType || refObj.GetType().IsSubclassOf(refType))
                 {
@@ -95,25 +95,24 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private UnityEngine.Object GetObject(string nameOrPath, bool isAsset)
+        private UnityEngine.Object GetObject(string idOrPath, bool isAsset)
         {
             if (isAsset)
             {
-                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-                string absPath = Path.GetFullPath(Path.Combine(projectRoot, nameOrPath));
-                if (!absPath.StartsWith(projectRoot))
+                if (!Utility.IsPathInProject(idOrPath)) return null;
+                if (!idOrPath.StartsWith("Assets/") && !idOrPath.StartsWith("Packages/"))
                 {
-                    return null;
+                    idOrPath = "Assets/" + idOrPath;
                 }
-                if (!nameOrPath.StartsWith("Assets/") && !nameOrPath.StartsWith("Packages/"))
-                {
-                    nameOrPath = "Assets/" + nameOrPath;
-                }
-                return AssetDatabase.LoadMainAssetAtPath(nameOrPath);
+                return AssetDatabase.LoadMainAssetAtPath(idOrPath);
             }
             else
             {
-                return SceneTool.FindGameObject(nameOrPath);
+                int id = int.Parse(idOrPath);
+                var obj = Utility.IdToObject(id);
+                if(obj == null) return null;
+                if(!(obj is GameObject gameObject)) return null;
+                return gameObject;
             }
         }
     }

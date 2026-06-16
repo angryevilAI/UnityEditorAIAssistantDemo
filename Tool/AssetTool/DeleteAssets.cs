@@ -24,7 +24,6 @@ namespace UnityEditorAIAssistant.Tools
                 if (pathsArray == null || pathsArray.Count == 0)
                     return "资产路径列表不能为空";
 
-                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
@@ -56,14 +55,14 @@ namespace UnityEditorAIAssistant.Tools
                     {
                         string assetPath = pathToken.ToString().Replace("\\", "/");
 
-                        if (!assetPath.StartsWith("Assets/") && !assetPath.StartsWith("Assets"))
+                        if (!Utility.IsPathInProject(assetPath))
                         {
                             resultBuilder.AppendLine($"[跳过] {assetPath} - 不允许操作项目外部");
                             failCount++;
                             continue;
                         }
 
-                        string absPath = Path.GetFullPath(Path.Combine(projectRoot, assetPath));
+                        string absPath = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, assetPath));
                         if (!File.Exists(absPath) && !AssetDatabase.IsValidFolder(assetPath))
                         {
                             resultBuilder.AppendLine($"[跳过] {assetPath} - 资产不存在");
@@ -89,7 +88,6 @@ namespace UnityEditorAIAssistant.Tools
                         failCount++;
                     }
                 }
-
 
                 if (successCount > 0)
                 {

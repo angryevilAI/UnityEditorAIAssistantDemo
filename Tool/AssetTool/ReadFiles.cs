@@ -26,7 +26,6 @@ namespace UnityEditorAIAssistant.Tools
                 if (filesArray == null || filesArray.Count == 0)
                     return "文件列表不能为空";
 
-                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
                 List<object> results = new List<object>();
 
                 foreach (var fileToken in filesArray)
@@ -59,8 +58,8 @@ namespace UnityEditorAIAssistant.Tools
                             encoding = fileObj.ContainsKey("encoding") ? ParseEncoding(fileObj["encoding"].ToString()) : Encoding.UTF8;
                         }
 
-                        string absoluteFilePath = Path.GetFullPath(Path.Combine(projectRoot, filePath));
-                        if (!absoluteFilePath.StartsWith(projectRoot))
+                        string absoluteFilePath = Utility.GetSafeAbsolutePath(filePath);
+                        if (absoluteFilePath == null)
                         {
                             results.Add(new { filePath, success = false, error = "安全限制：不允许读取项目外部的文件" });
                             continue;

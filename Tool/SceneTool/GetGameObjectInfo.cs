@@ -3,41 +3,47 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json;
 using System.Linq;
+using UnityEditor;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class SceneTool
     {
-        private string GetGameObjectInfo(string args)
+        private string GetGameObjectDetailInfo(string args)
         {
             try
             {
                 var argsJson = JObject.Parse(args);
-                if (!argsJson.ContainsKey("name"))
+                if (!argsJson.ContainsKey("id"))
                 {
                     return "游戏对象名称参数错误";
                 }
-                var name = argsJson["name"].ToString();
-                var obj = FindGameObject(name);
+                var id = int.Parse(argsJson["id"].ToString());
+                var obj = Utility.IdToObject(id);
                 if (obj == null)
                 {
-                    return "游戏对象不存在";
+                    return $"id为{id}的物体不存在";
                 }
+                if (!(obj is GameObject))
+                {
+                    return $"id为{id}的物体存在,但不是GameOBject";
+                }
+                GameObject gameObject = obj as GameObject;
                 var objectInfo = new
                 {
-                    name = obj.name,
+                    name = gameObject.name,
                     transform = new
                     {
-                        position = obj.transform.position.ToString(),
-                        rotation = obj.transform.rotation.eulerAngles.ToString(),
-                        scale = obj.transform.localScale.ToString()
+                        position = gameObject.transform.position.ToString(),
+                        rotation = gameObject.transform.rotation.eulerAngles.ToString(),
+                        scale = gameObject.transform.localScale.ToString()
                     },
-                    layer = obj.layer.ToString(),
-                    tag = obj.tag.ToString(),
-                    active = obj.activeSelf.ToString(),
-                    is_static = obj.isStatic.ToString(),
-                    components = new List<string>(obj.GetComponents<Component>().Select(c => c != null ? c.GetType().Name : "Missing Script")),
-                    parent = obj.transform.parent != null ? obj.transform.parent.name : null
+                    layer = gameObject.layer.ToString(),
+                    tag = gameObject.tag.ToString(),
+                    active = gameObject.activeSelf.ToString(),
+                    is_static = gameObject.isStatic.ToString(),
+                    components = new List<string>(gameObject.GetComponents<Component>().Select(c => c != null ? c.GetType().Name : "Missing Script")),
+                    parent = gameObject.transform.parent != null ? gameObject.transform.parent.name : null
                 };
                 return JsonConvert.SerializeObject(objectInfo);
             }

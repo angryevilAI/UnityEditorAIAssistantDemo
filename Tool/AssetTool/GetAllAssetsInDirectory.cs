@@ -23,8 +23,8 @@ namespace UnityEditorAIAssistant.Tools
                 if (argsJson.ContainsKey("directory"))
                 {
                     directoryPath = argsJson["directory"].ToString().Replace("\\", "/");
-                    if (!directoryPath.StartsWith("Assets/") && directoryPath != "Assets")
-                        return "路径必须以 Assets 开头（相对路径）";
+                    if (!Utility.IsPathInProject(directoryPath) && directoryPath != "Assets")
+                        return "路径必须在项目内";
 
                     if (!AssetDatabase.IsValidFolder(directoryPath))
                         return "目录不存在";

@@ -129,7 +129,7 @@ namespace UnityEditorAIAssistant.Tools
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
-                    {"target",new ToolProperty(ToolType.String,"材质资产的相对路径（如 'Assets/Mat.mat'）或场景中游戏对象的名称。")},
+                    {"target",new ToolProperty(ToolType.String,"材质资产的相对路径（如 'Assets/Mat.mat'）或场景中游戏对象的ID,ID是数组")},
                     {"shader",new ToolProperty(ToolType.String,"可选参数：需要更换的新 Shader 名称。例如 'Universal Render Pipeline/Lit' 或 'Unlit/Color'。如果不换Shader请勿传此参数。")},
                     {"properties",new ToolProperty(ToolType.Array,"可选参数：要批量修改的材质属性列表",new ToolProperty(ToolType.Object,"属性修改的结构体",properties:new Dictionary<string, ToolProperty>
                     {
@@ -147,6 +147,15 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "target" }
             }, AlterMaterial);
+            toolRegister.AddSyncTool("CreatePrefabs","创建预制体",new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"id",new ToolProperty(ToolType.Integer,"要保存为预制体的游戏对象的id")},
+                    {"save_path",new ToolProperty(ToolType.String,"保存路径")}
+                },
+                required = new string[] {"id","save_path"}
+            },CreatePrefab);
         }
     }
 }

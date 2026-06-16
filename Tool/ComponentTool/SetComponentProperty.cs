@@ -14,22 +14,23 @@ namespace UnityEditorAIAssistant.Tools
             try
             {
                 var argsJson = JObject.Parse(args);
-                if (!argsJson.ContainsKey("name") || !argsJson.ContainsKey("component") || !argsJson.ContainsKey("property") || !argsJson.ContainsKey("value"))
+                if (!argsJson.ContainsKey("id") || !argsJson.ContainsKey("component") || !argsJson.ContainsKey("property") || !argsJson.ContainsKey("value"))
                 {
-                    return "参数错误，必须包含 name (游戏对象名)、component (组件名)、property (属性名) 和 value (属性值)";
+                    return "参数错误，必须包含 id (游戏对象ID)、component (组件名)、property (属性名) 和 value (属性值)";
                 }
-                string name = argsJson["name"].ToString();
+                int id = int.Parse(argsJson["id"].ToString());
                 string componentName = argsJson["component"].ToString();
                 string propertyName = argsJson["property"].ToString();
                 string valueStr = argsJson["value"].ToString();
 
-                GameObject obj = SceneTool.FindGameObject(name);
-                if (obj == null) return "游戏对象不存在";
+                UnityEngine.Object obj = Utility.IdToObject(id);
+                if (obj == null) return $"id为{id}的对象不存在";
+                if(!(obj is GameObject gameObject)) return $"id为{id}的对象不是GameObject";
 
-                Type compType = FindType(componentName);
+                Type compType = Utility.FindType(componentName);
                 if (compType == null) return "组件类型不存在";
 
-                Component comp = obj.GetComponent(compType);
+                Component comp = gameObject.GetComponent(compType);
                 if (comp == null) return "该游戏对象不存在此组件";
 
                 BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
@@ -55,7 +56,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 EditorUtility.SetDirty(comp); // 标记为脏数据，确保场景可以被保存
-                return $"成功将 '{name}' 的 {componentName}.{propertyName} 修改为了 {valueStr}";
+                return $"成功将 '{gameObject.name}' 的 {componentName}.{propertyName} 修改为了 {valueStr}";
             }
             catch (Exception e)
             {

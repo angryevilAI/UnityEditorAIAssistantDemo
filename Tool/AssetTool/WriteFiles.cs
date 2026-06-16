@@ -26,7 +26,6 @@ namespace UnityEditorAIAssistant.Tools
                 if (filesArray == null || filesArray.Count == 0)
                     return "文件列表不能为空";
 
-                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
@@ -78,9 +77,8 @@ namespace UnityEditorAIAssistant.Tools
                             continue;
                         }
 
-                        string absFilePath = Path.GetFullPath(Path.Combine(projectRoot, filePath));
-
-                        if (!absFilePath.StartsWith(projectRoot))
+                        string absFilePath = Utility.GetSafeAbsolutePath(filePath);
+                        if (absFilePath == null)
                         {
                             failCount++;
                             resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。 {filePath} - 不允许写入项目外部");

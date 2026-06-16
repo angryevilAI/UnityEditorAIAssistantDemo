@@ -17,6 +17,7 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     objectList.Add(new
                     {
+                        id = Utility.GetGameObjectId(obj),
                         name = obj.name,
                         transform = new
                         {

@@ -23,19 +23,22 @@ namespace UnityEditorAIAssistant.Tools
                 Undo.RegisterCreatedObjectUndo(obj, "AI Create GameObject");
 
                 // 先处理父对象，避免坐标偏移
-                if (argsJson.TryGetValue("parent", out JToken parent))
+                if (argsJson.TryGetValue("parent_id", out JToken parent))
                 {
                     if (!string.IsNullOrEmpty(parent.ToString()))
                     {
-                        var parentObj = FindGameObject(parent.ToString());
-                        if (parentObj != null)
+                        int parent_id = int.Parse(parent.ToString());
+                        var parentObj = Utility.IdToObject(parent_id);
+                        if(parentObj == null)
                         {
-                            obj.transform.SetParent(parentObj.transform, false);
+                            return $"id为{parent_id}的父对象不存在";
                         }
-                        else
+                        if(!(parentObj is GameObject))
                         {
-                            return $"父对象 '{parent}' 不存在";
+                            return $"id为{parent_id}的物体不是GameObject";
                         }
+                        GameObject parentGameObject = parentObj as GameObject;
+                        obj.transform.SetParent(parentGameObject.transform, false);
                     }
                     else
                     {

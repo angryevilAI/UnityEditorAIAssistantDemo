@@ -31,6 +31,7 @@ namespace UnityEditorAIAssistant.Tools
                         {
                             visibleObjectsList.Add(new
                             {
+                                id = Utility.GetGameObjectId(obj),
                                 name = obj.name,
                                 layer = obj.layer.ToString(),
                                 tag = obj.tag.ToString(),

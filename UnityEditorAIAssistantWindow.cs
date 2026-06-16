@@ -13,31 +13,31 @@ namespace UnityEditorAIAssistant
     {
         // 与 LLM 通信和业务逻辑的中间层
         private LLMEditorAssistantPresenter _presenter;
-        
+
         // 用户输入的文本
         private string userInput = "";
-        
+
         // 对话历史区域的滚动位置
         [SerializeField] private Vector2 scrollPosition;
-        
+
         // 是否展开 API 设置折叠面板
         [SerializeField] private bool _showApiSettings = true;
-        
+
         // 是否展开功能设置折叠面板
         [SerializeField] private bool _showFunctionSettings = true;
 
         // 每个代码块独立滚动状态，键为代码块唯一标识
         private Dictionary<string, Vector2> _codeBlockScrollStates = new Dictionary<string, Vector2>();
-        
+
         // 工具调用结果折叠状态，键为工具名称+内容哈希
         private Dictionary<string, bool> _toolResultFoldoutStates = new Dictionary<string, bool>();
-        
+
         // 推理内容折叠状态，键为消息索引
-        private Dictionary<int, bool> _reasoningFoldoutStates = new Dictionary<int, bool>(); 
-        
+        private Dictionary<int, bool> _reasoningFoldoutStates = new Dictionary<int, bool>();
+
         // 已经自动折叠过的推理消息索引集合（用于“阅后即焚”逻辑）
-        private HashSet<int> _autoCollapsedMessages = new HashSet<int>(); 
-        
+        private HashSet<int> _autoCollapsedMessages = new HashSet<int>();
+
         // 对话文本的通用样式
         private GUIStyle _chatStyle;
 
@@ -49,6 +49,8 @@ namespace UnityEditorAIAssistant
         private int _cachedLastCompletionTokens;
         private int _cachedLastCacheHitTokens;
         private int _cachedLastCacheMissTokens;
+        private string _cachedCursorString = "";
+        private string _cachedWaitingDotsString = "";
 
         /// <summary>
         /// 添加菜单项以打开窗口。
@@ -139,6 +141,8 @@ namespace UnityEditorAIAssistant
                 _cachedLastCompletionTokens = _presenter.LastCompletionTokens;
                 _cachedLastCacheHitTokens = _presenter.LastCacheHitTokens;
                 _cachedLastCacheMissTokens = _presenter.LastCacheMissTokens;
+                _cachedCursorString = (EditorApplication.timeSinceStartup % 1.0 < 0.5) ? " █" : "";
+                _cachedWaitingDotsString = (EditorApplication.timeSinceStartup % 1.0 < 0.5) ? "..." : " ..";
             }
 
             DrawSettingsPanels();
@@ -232,7 +236,7 @@ namespace UnityEditorAIAssistant
 
                     bool isLastMessage = (msg == messages[messages.Count - 1]);
                     bool hasReasoning = !string.IsNullOrEmpty(msg.reasoning_content);
-                    
+
                     // 判断是否正在流式输出推理内容
                     bool isReasoningNow = _cachedIsRequesting && string.IsNullOrEmpty(msg.content) && isLastMessage && _presenter.Config.EnableThinking;
 
@@ -245,7 +249,7 @@ namespace UnityEditorAIAssistant
                         // 初始化折叠状态，默认折叠
                         if (!_reasoningFoldoutStates.ContainsKey(msgIndex))
                         {
-                            _reasoningFoldoutStates[msgIndex] = false; 
+                            _reasoningFoldoutStates[msgIndex] = false;
                         }
 
                         // 阅后即焚逻辑：当推理完成/被中断时，自动折叠一次
@@ -269,7 +273,7 @@ namespace UnityEditorAIAssistant
 
                         bool expanded = _reasoningFoldoutStates[msgIndex];
                         string foldoutTitle = isReasoningNow ? " ⚡ AI 思考中..." : " 💡 已深度思考";
-                        
+
                         GUIStyle foldoutStyle = new GUIStyle(EditorStyles.foldout);
                         foldoutStyle.normal.textColor = reasoningColor;
                         foldoutStyle.onNormal.textColor = reasoningColor;
@@ -282,7 +286,7 @@ namespace UnityEditorAIAssistant
                             EditorGUI.indentLevel++;
                             string displayReasoning = msg.reasoning_content ?? "";
                             // 思考中时添加光标闪烁效果
-                            if (isReasoningNow) displayReasoning += (EditorApplication.timeSinceStartup % 1.0 < 0.5) ? " █" : "";
+                            if (isReasoningNow) displayReasoning += _cachedCursorString;
                             MarkdownRenderer.DrawSelectableText(displayReasoning, _chatStyle, chatWidth - 15f);
                             EditorGUI.indentLevel--;
                         }
@@ -301,8 +305,8 @@ namespace UnityEditorAIAssistant
                         if (isWaitingForContent)
                         {
                             // 等待正文流式输出时，追加光标或省略号效果
-                            if (hasContent) displayContent += (EditorApplication.timeSinceStartup % 1.0 < 0.5) ? " █" : "";
-                            else displayContent = (EditorApplication.timeSinceStartup % 1.0 < 0.5) ? "..." : " ..";
+                            if (hasContent) displayContent += _cachedCursorString;
+                            else displayContent = _cachedWaitingDotsString;
                         }
 
                         // 使用 Markdown 渲染器显示内容，包括代码块独立滚动
@@ -407,6 +411,7 @@ namespace UnityEditorAIAssistant
                 if (GUILayout.Button("停止 (Stop)", GUILayout.Height(30)))
                 {
                     _presenter.CancelRequest();
+                    GUIUtility.ExitGUI();
                 }
                 GUI.backgroundColor = originalColor;
             }
@@ -422,6 +427,7 @@ namespace UnityEditorAIAssistant
                         // 移除焦点，使界面更新
                         GUI.FocusControl(null);
                         _presenter.SendMessageToLLM("user", textToSend);
+                        GUIUtility.ExitGUI();
                     }
                 }
             }
@@ -434,7 +440,8 @@ namespace UnityEditorAIAssistant
                 _codeBlockScrollStates.Clear();
                 _toolResultFoldoutStates.Clear();
                 _reasoningFoldoutStates.Clear();
-                _autoCollapsedMessages.Clear(); 
+                _autoCollapsedMessages.Clear();
+                GUIUtility.ExitGUI();
             }
             GUI.enabled = true;
             EditorGUILayout.EndHorizontal();

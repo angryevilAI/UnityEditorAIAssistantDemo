@@ -24,7 +24,6 @@ namespace UnityEditorAIAssistant.Tools
                 if (movesArray == null || movesArray.Count == 0)
                     return "移动操作列表不能为空";
 
-                string projectRoot = Directory.GetParent(Application.dataPath).FullName;
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
@@ -79,14 +78,14 @@ namespace UnityEditorAIAssistant.Tools
                                 continue;
                             }
 
-                            if (!originPath.StartsWith("Assets/") && !originPath.StartsWith("Assets"))
+                            if (!Utility.IsPathInProject(originPath))
                             {
                                 resultBuilder.AppendLine($"[跳过] {originPath} - 不允许操作项目外部");
                                 failCount++;
                                 continue;
                             }
 
-                            string absOriginPath = Path.GetFullPath(Path.Combine(projectRoot, originPath));
+                            string absOriginPath = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, originPath));
                             if (!File.Exists(absOriginPath) && !AssetDatabase.IsValidFolder(originPath))
                             {
                                 resultBuilder.AppendLine($"[跳过] {originPath} - 资产不存在");
@@ -94,7 +93,7 @@ namespace UnityEditorAIAssistant.Tools
                                 continue;
                             }
 
-                            string absTargetPath = Path.GetFullPath(Path.Combine(projectRoot, targetPath));
+                            string absTargetPath = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, targetPath));
                             if (File.Exists(absTargetPath) || AssetDatabase.IsValidFolder(targetPath))
                             {
                                 resultBuilder.AppendLine($"[跳过] {targetPath} - 目标已存在");
@@ -105,7 +104,7 @@ namespace UnityEditorAIAssistant.Tools
                             string targetParent = Path.GetDirectoryName(targetPath).Replace("\\", "/");
                             if (!string.IsNullOrEmpty(targetParent) && !AssetDatabase.IsValidFolder(targetParent))
                             {
-                                string absTargetParent = Path.GetFullPath(Path.Combine(projectRoot, targetParent));
+                                string absTargetParent = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, targetParent));
                                 Directory.CreateDirectory(absTargetParent);
                             }
 
