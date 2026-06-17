@@ -16,17 +16,17 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("id"))
                 {
-                    return "游戏对象名称参数错误";
+                    return Utility.Fail("游戏对象名称参数错误");
                 }
                 var id = int.Parse(argsJson["id"].ToString());
                 var obj = Utility.IdToObject(id);
                 if (obj == null)
                 {
-                    return $"id为{id}的物体不存在";
+                    return Utility.Fail($"id为{id}的物体不存在");
                 }
                 if (!(obj is GameObject))
                 {
-                    return $"id为{id}的物体存在,但不是GameOBject";
+                    return Utility.Fail($"id为{id}的物体存在,但不是GameOBject");
                 }
                 GameObject gameObject = obj as GameObject;
                 var objectInfo = new
@@ -45,11 +45,11 @@ namespace UnityEditorAIAssistant.Tools
                     components = new List<string>(gameObject.GetComponents<Component>().Select(c => c != null ? c.GetType().Name : "Missing Script")),
                     parent = gameObject.transform.parent != null ? gameObject.transform.parent.name : null
                 };
-                return JsonConvert.SerializeObject(objectInfo);
+                return Utility.Success(JsonConvert.SerializeObject(objectInfo));
             }
             catch (System.Exception e)
             {
-                return "获取对象信息失败：" + e.Message;
+                return Utility.Fail("获取对象信息失败：" + e.Message);
             }
         }
     }

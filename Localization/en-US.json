@@ -1,0 +1,63 @@
+{
+  "lang_name": "English",
+  "window_title": "AI Assistant",
+  "menu_item": "Tools/AI Assistant",
+
+  "api_settings": "API Settings",
+  "api_url": "API URL",
+  "api_key": "API Key",
+  "model_name": "Model Name",
+  "context_length": "Context Length",
+
+  "fn_settings": "Feature Settings",
+  "enable_stream": "Enable Streaming",
+  "enable_thinking": "Enable Deep Thinking",
+  "reasoning_effort": "Reasoning Effort",
+  "max_tool_calls": "Max Tool Calls",
+  "btn_tool_settings": "Tool Settings",
+  "language_setting": "Language Setting",
+
+  "tool_settings_title": "Tool Settings",
+  "web_search_settings": "Web Search Settings",
+  "enable_web_search": " Enable Web Search",
+  "search_engine": "Search Engine",
+  "searxng_config": "SearXNG Configuration",
+  "searxng_url": "Instance URL",
+  "searxng_url_error": "A valid SearXNG instance URL is required!",
+  "tavily_config": "Tavily Configuration",
+  "tavily_api_key": "Tavily API Key",
+  "tavily_max_results": "Max Results",
+  "search_depth": "Search Depth",
+  "search_depth_basic": "Basic",
+  "search_depth_advanced": "Advanced",
+  "tavily_key_warning": "Tavily API Key required. Sign up at https://tavily.com",
+  "btn_close": "Close",
+
+  "chat_history": "Chat History",
+  "label_you": "[You]",
+  "label_ai": "[AI]",
+  "thinking": " ⚡ AI Thinking...",
+  "thought": " 💡 Deep Thought",
+
+  "btn_send": "Send",
+  "btn_stop": "Stop",
+  "btn_clear": "Clear",
+  "clear_confirm_title": "Clear Confirmation",
+  "clear_confirm_msg": "Are you sure you want to clear all chat history? This cannot be undone.",
+  "clear_confirm_ok": "OK",
+  "clear_confirm_cancel": "Cancel",
+
+  "ctx_label": "Context",
+  "ctx_no_info": "No context info yet, send a message!",
+  "ctx_output": "Output",
+  "ctx_cache_hit": "Cache Hit",
+  "ctx_cache_miss": "Cache Miss",
+  "ctx_hit_rate": "Hit Rate",
+
+  "hint_requesting": "AI is thinking and executing...",
+
+  "tool_success_prefix": "[Success]",
+  "tool_fail_prefix": "[Failed]",
+
+  "system_prompt": "You are a professional AI assistant for the Unity Engine. Your core task is to help developers operate the editor. Whenever the user's request involves operating the Unity engine, you MUST call the corresponding Tools to complete it, never just describe the steps in text! [Format Requirements]: Due to editor UI renderer limitations, never use multi-line code blocks (```) inside Markdown tables. If you need to display code, please put it outside the table. Markdown can only use up to level 3 headings (###). After writing files, you need to stop the conversation to let Unity refresh assets."
+}

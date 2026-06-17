@@ -15,16 +15,16 @@ namespace UnityEditorAIAssistant.Tools
                 string matPath = argsJson["path"].ToString();
                 if (String.IsNullOrEmpty(matPath))
                 {
-                    return "path参数错误，必须要填入path参数";
+                    return Utility.Fail("path参数错误，必须要填入path参数");
                 }
                 string absMatPath = Utility.GetSafeAbsolutePath(matPath);
                 if (absMatPath == null)
                 {
-                    return "不允许写入外部路径！";
+                    return Utility.Fail("不允许写入外部路径！");
                 }
                 if (File.Exists(absMatPath))
                 {
-                    return $"已存在材质{matPath}";
+                    return Utility.Fail($"已存在材质{matPath}");
                 }
                 string shaderName = argsJson["shader"].ToString();
                 Shader shader = Shader.Find(shaderName);
@@ -42,7 +42,6 @@ namespace UnityEditorAIAssistant.Tools
                         shader = Shader.Find("HDRP/Lit");
                     }
                 }
-             ;
                 if (shader == null)
                 {
                     shader = Shader.Find("Standard");
@@ -60,11 +59,11 @@ namespace UnityEditorAIAssistant.Tools
                 Material material = new Material(shader);
                 AssetDatabase.CreateAsset(material, matPath);
                 AssetModificationTracker.MarkAssetModified();
-                return $"材质球已创建并成功保存至: {matPath} (使用的Shader: {shader.name})";
+                return Utility.Success($"材质球已创建并成功保存至: {matPath} (使用的Shader: {shader.name})");
             }
             catch (Exception e)
             {
-                return $"发生错误:{e.Message}";
+                return Utility.Fail($"发生错误:{e.Message}");
             }
         }
     }

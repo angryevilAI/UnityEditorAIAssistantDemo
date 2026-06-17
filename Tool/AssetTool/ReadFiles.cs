@@ -20,11 +20,11 @@ namespace UnityEditorAIAssistant.Tools
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("files"))
-                    return "请提供 files 参数（文件列表）";
+                    return Utility.Fail("请提供 files 参数（文件列表）");
 
                 var filesArray = argsJson["files"] as JArray;
                 if (filesArray == null || filesArray.Count == 0)
-                    return "文件列表不能为空";
+                    return Utility.Fail("文件列表不能为空");
 
                 List<object> results = new List<object>();
 
@@ -35,7 +35,6 @@ namespace UnityEditorAIAssistant.Tools
                         string filePath, readType;
                         Encoding encoding = Encoding.UTF8;
 
-                        // 支持两种格式：字符串路径 或 对象{filePath, readType, encoding}
                         if (fileToken.Type == JTokenType.String)
                         {
                             filePath = fileToken.ToString();
@@ -75,7 +74,7 @@ namespace UnityEditorAIAssistant.Tools
                             #if UNITY_2021_2_OR_NEWER
                             string content = await File.ReadAllTextAsync(absoluteFilePath, encoding);
                             #else
-                            string content = await Task.Run(() => File.ReadAllText(absoluteFilePath, encoding));
+                            string content = File.ReadAllText(absoluteFilePath, encoding);
                             #endif
                             results.Add(new { filePath, success = true, content });
                         }
@@ -84,7 +83,7 @@ namespace UnityEditorAIAssistant.Tools
                             #if UNITY_2021_2_OR_NEWER
                             string[] lines = await File.ReadAllLinesAsync(absoluteFilePath, encoding);
                             #else
-                            string[] lines = await Task.Run(() => File.ReadAllLines(absoluteFilePath, encoding));
+                            string[] lines = File.ReadAllLines(absoluteFilePath, encoding);
                             #endif
                             results.Add(new { filePath, success = true, content = lines });
                         }
@@ -103,11 +102,11 @@ namespace UnityEditorAIAssistant.Tools
                     }
                 }
 
-                return JsonConvert.SerializeObject(results, Formatting.Indented);
+                return Utility.Success(JsonConvert.SerializeObject(results, Formatting.Indented));
             }
             catch (Exception e)
             {
-                return $"发生错误:{e.Message}";
+                return Utility.Fail($"发生错误:{e.Message}");
             }
         }
 

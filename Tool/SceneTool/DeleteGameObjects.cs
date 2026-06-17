@@ -16,7 +16,7 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("ids"))
                 {
-                    return "游戏对象名称参数错误";
+                    return Utility.Fail("游戏对象名称参数错误");
                 }
                 var ids = JArray.Parse(argsJson["ids"].ToString());
                 StringBuilder success = new StringBuilder();
@@ -47,21 +47,21 @@ namespace UnityEditorAIAssistant.Tools
                 );
                 if (!confirm)
                 {
-                    return "用户在弹窗中取消了删除操作";
+                    return Utility.Fail("用户在弹窗中取消了删除操作");
                 }
                 else
                 {
                     foreach (var gameObject in gameObjectList)
                     {
-                        success.AppendLine(gameObject.name );
+                        success.AppendLine(gameObject.name);
                         Undo.DestroyObjectImmediate(gameObject);
                     }
-                    return $"执行删除操作成功。成功：{success}\n失败：{fail}";
+                    return Utility.Success($"执行删除操作成功。成功：{success}\n失败：{fail}");
                 }
             }
             catch (System.Exception e)
             {
-                return $"发生错误：{e.Message}";
+                return Utility.Fail($"发生错误：{e.Message}");
             }
         }
     }

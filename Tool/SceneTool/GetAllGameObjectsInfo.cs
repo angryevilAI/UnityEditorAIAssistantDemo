@@ -19,11 +19,9 @@ namespace UnityEditorAIAssistant.Tools
             List<object> objectList = new List<object>();
             try
             {
-                // 检查是否在预制体模式（Prefab Stage）中
                 PrefabStage prefabStage = PrefabStageUtility.GetCurrentPrefabStage();
                 if (prefabStage != null)
                 {
-                    // 获取预制体根对象下的所有 Transform（包括未激活的）
                     var allTransforms = prefabStage.prefabContentsRoot.GetComponentsInChildren<Transform>(true);
                     foreach (var t in allTransforms)
                     {
@@ -39,14 +37,10 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 else
                 {
-                    // 正常场景模式
 #if UNITY_2022_1_OR_NEWER
                     var allObjects = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 #else
-                    // Unity 2020/2021 兼容：遍历所有场景来获取包括未激活在内的所有对象
                     var allObjects = new List<GameObject>();
-                    
-                    // 1. 获取常规场景中的物体
                     for (int i = 0; i < SceneManager.sceneCount; i++)
                     {
                         var scene = SceneManager.GetSceneAt(i);
@@ -63,10 +57,8 @@ namespace UnityEditorAIAssistant.Tools
                         }
                     }
 
-                    // 2. 获取 DontDestroyOnLoad 场景中的物体 (仅在运行模式下存在)
                     if (Application.isPlaying)
                     {
-                        // 黑科技：造一个假物体塞进去，用来拿到场景的引用，然后再干掉它
                         GameObject tempGO = new GameObject("Temp_For_DontDestroyOnLoad");
                         UnityEngine.Object.DontDestroyOnLoad(tempGO);
                         Scene dontDestroyScene = tempGO.scene;
@@ -97,11 +89,11 @@ namespace UnityEditorAIAssistant.Tools
                         });
                     }
                 }
-                return JsonConvert.SerializeObject(objectList);
+                return Utility.Success(JsonConvert.SerializeObject(objectList));
             }
             catch (System.Exception e)
             {
-                return "获取对象信息失败：" + e.Message;
+                return Utility.Fail("获取对象信息失败：" + e.Message);
             }
         }
     }

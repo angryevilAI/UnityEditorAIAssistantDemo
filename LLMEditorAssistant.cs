@@ -7,6 +7,7 @@ using System.Threading;
 using System.IO;
 using System.Text;
 using Newtonsoft.Json;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant
 {
@@ -78,11 +79,12 @@ namespace UnityEditorAIAssistant
             _systemMessageList.Add(new Message
             {
                 role = "system",
-                content = "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。" +
-                "只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！" +
-                "【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。" +
-                "如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。" +
-                "当你写入文件后，需要停止对话让Unity编辑器刷新资产。"
+                content = LocalizationManager.Tr("system_prompt", 
+                    "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。" +
+                    "只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！" +
+                    "【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。" +
+                    "如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。" +
+                    "当你写入文件后，需要停止对话让Unity编辑器刷新资产。")
             });
             var toolRegister = new Tools.ToolRegister();
             toolRegister.RegisterEditorTools(this);
@@ -197,6 +199,24 @@ namespace UnityEditorAIAssistant
                 OnErrorOccurred?.Invoke("AI 请求已被用户手动停止。");
                 OnDataChanged?.Invoke();
             }
+        }
+
+        /// <summary>
+        /// 获取所有已注册的工具名称列表。
+        /// </summary>
+        public IEnumerable<string> GetRegisteredToolNames()
+        {
+            return _toolFunctionMap.Keys;
+        }
+
+        /// <summary>
+        /// 根据工具名称获取对应的执行函数。
+        /// </summary>
+        public Func<string, Task<string>> GetToolFunction(string toolName)
+        {
+            if (_toolFunctionMap.TryGetValue(toolName, out var func))
+                return func;
+            return null;
         }
 
         /// <summary>
@@ -416,15 +436,6 @@ namespace UnityEditorAIAssistant
                         SessionState.SetBool("ASSET_REFRESH", true);
                         _pendingAssetRefresh = false;
                         AssetDatabase.Refresh();
-                        // 注释掉的代码用于在刷新完成后自动发送系统消息，目前未启用
-                        // EditorApplication.delayCall += () =>
-                        // {
-                        //     if (SessionState.GetBool("ASSET_REFRESH", false))
-                        //     {
-                        //         SessionState.EraseBool("ASSET_REFRESH");
-                        //         SendMessageToLLM("system", "资产刷新已完成（免编译），运行环境已更新，除非你有工作未完成，否则必须停止询问用户是否继续。");
-                        //     }
-                        // };
                     }
                 }
             }

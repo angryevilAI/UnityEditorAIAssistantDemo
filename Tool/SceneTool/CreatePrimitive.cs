@@ -11,11 +11,11 @@ namespace UnityEditorAIAssistant.Tools
             var argsJson = JObject.Parse(args);
             if (!argsJson.ContainsKey("name"))
             {
-                return "游戏对象名称参数错误";
+                return Utility.Fail("游戏对象名称参数错误");
             }
             if (!argsJson.ContainsKey("type"))
             {
-                return "游戏对象类型参数错误";
+                return Utility.Fail("游戏对象类型参数错误");
             }
             string name = argsJson["name"].ToString();
             string type = argsJson["type"].ToString();
@@ -30,7 +30,7 @@ namespace UnityEditorAIAssistant.Tools
                 posArray = localPosition.Type == JTokenType.String ? JArray.Parse(localPosition.ToString()) : localPosition as JArray;
                 if (posArray == null || posArray.Count != 3)
                 {
-                    return "游戏对象位置参数错误,格式应为 [x, y, z]";
+                    return Utility.Fail("游戏对象位置参数错误,格式应为 [x, y, z]");
                 }
             }
             if (argsJson.TryGetValue("local_rotation", out JToken localRotation))
@@ -38,7 +38,7 @@ namespace UnityEditorAIAssistant.Tools
                 rotArray = localRotation.Type == JTokenType.String ? JArray.Parse(localRotation.ToString()) : localRotation as JArray;
                 if (rotArray == null || rotArray.Count != 3)
                 {
-                    return "游戏对象旋转参数错误,格式应为 [x, y, z]";
+                    return Utility.Fail("游戏对象旋转参数错误,格式应为 [x, y, z]");
                 }
             }
             if (argsJson.TryGetValue("local_scale", out JToken localScale))
@@ -46,7 +46,7 @@ namespace UnityEditorAIAssistant.Tools
                 scaleArray = localScale.Type == JTokenType.String ? JArray.Parse(localScale.ToString()) : localScale as JArray;
                 if (scaleArray == null || scaleArray.Count != 3)
                 {
-                    return "游戏对象缩放参数错误,格式应为 [x, y, z]";
+                    return Utility.Fail("游戏对象缩放参数错误,格式应为 [x, y, z]");
                 }
             }
             if (argsJson.TryGetValue("tag", out JToken tagToken))
@@ -57,8 +57,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 catch
                 {
-                    return "游戏对象标签参数错误";
-
+                    return Utility.Fail("游戏对象标签参数错误");
                 }
             }
             if (argsJson.TryGetValue("layer", out JToken layerToken))
@@ -69,7 +68,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 catch
                 {
-                    return "游戏对象层级参数错误,游戏对象层级不存在或不是整数";
+                    return Utility.Fail("游戏对象层级参数错误,游戏对象层级不存在或不是整数");
                 }
             }
             if (argsJson.TryGetValue("parent_id", out JToken targetParent))
@@ -86,14 +85,13 @@ namespace UnityEditorAIAssistant.Tools
                         Object parentObject = Utility.IdToObject(parentId);
                         if (parentObject == null)
                         {
-                            return $"id为{parentId}的父对象不存在";
+                            return Utility.Fail($"id为{parentId}的父对象不存在");
                         }
                         if(!(parentObject is GameObject))
                         {
-                            return $"id为{parentId}的物体不是GameObject";
+                            return Utility.Fail($"id为{parentId}的物体不是GameObject");
                         }
                         parent = parentObject as GameObject;
-                        
                     }
                 }
             }
@@ -121,7 +119,7 @@ namespace UnityEditorAIAssistant.Tools
                         obj = GameObject.CreatePrimitive(PrimitiveType.Quad);
                         break;
                     default:
-                        return "不支持的基元类型";
+                        return Utility.Fail("不支持的基元类型");
                 }
                 Undo.RegisterCreatedObjectUndo(obj, "AI Create Primitive");
                 obj.name = name;
@@ -143,13 +141,12 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     obj.transform.localScale = new Vector3(float.Parse(scaleArray[0].ToString()), float.Parse(scaleArray[1].ToString()), float.Parse(scaleArray[2].ToString()));
                 }
-                return $"成功创建了游戏对象: {name}";
+                return Utility.Success($"成功创建了游戏对象: {name}");
             }
             catch (System.Exception e)
             {
-                return $"创建游戏对象失败: {e.Message}";
+                return Utility.Fail($"创建游戏对象失败: {e.Message}");
             }
-
         }
     }
 }

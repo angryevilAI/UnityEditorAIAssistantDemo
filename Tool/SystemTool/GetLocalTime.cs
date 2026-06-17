@@ -1,4 +1,5 @@
 using System;
+using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -8,7 +9,6 @@ namespace UnityEditorAIAssistant.Tools
         {
             try
             {
-                // 获取本地时间
                 DateTime now = DateTime.Now;
                 string format = "yyyy-MM-dd HH:mm:ss";          
                 string timeStr = now.ToString(format);
@@ -17,11 +17,11 @@ namespace UnityEditorAIAssistant.Tools
                 result += $"时间: {now:HH:mm:ss}\n";
                 result += $"星期: {now:dddd}\n";
                 
-                return result;
+                return Utility.Success(result);
             }
             catch (Exception e)
             {
-                return $"获取本地时间出错: {e.Message}";
+                return Utility.Fail($"获取本地时间出错: {e.Message}");
             }
         }
     }

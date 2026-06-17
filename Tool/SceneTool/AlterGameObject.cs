@@ -3,14 +3,12 @@ using Newtonsoft.Json.Linq;
 using UnityEditor;
 using System;
 
-
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class SceneTool
     {
         private string AlterGameObject(string args)
         {
-
             try
             {
                 var argsJson = JObject.Parse(args);
@@ -18,17 +16,17 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (!argsJson.ContainsKey("id"))
                 {
-                    return "参数错误:必须要传入id";
+                    return Utility.Fail("参数错误:必须要传入id");
                 }
                 int id = int.Parse(argsJson["id"].ToString());
                 var obj = Utility.IdToObject(id);
                 if (obj == null)
                 {
-                    return $"id为{id}的对象不存在";
+                    return Utility.Fail($"id为{id}的对象不存在");
                 }
                 if (!(obj is GameObject gameObject))
                 {
-                    return $"id为{id}的物体不是GameObject!";
+                    return Utility.Fail($"id为{id}的物体不是GameObject!");
                 }
                 Undo.RecordObject(gameObject, "AI Alter GameObject");
                 Undo.RecordObject(gameObject.transform, "AI Alter Transform");
@@ -48,11 +46,11 @@ namespace UnityEditorAIAssistant.Tools
                             var parentObj = Utility.IdToObject(parent_id);
                             if (parentObj == null)
                             {
-                                return $"id为{parent_id}的父对象不存在";
+                                return Utility.Fail($"id为{parent_id}的父对象不存在");
                             }
                             if (parentObj != null && !(parentObj is GameObject))
                             {
-                                return $"id为{parent_id}的物体不是GameObject";
+                                return Utility.Fail($"id为{parent_id}的物体不是GameObject");
                             }
                             GameObject parentGameObject = parentObj as GameObject;
                             gameObject.transform.SetParent(parentGameObject.transform, false);
@@ -73,7 +71,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else
                         {
-                            return "游戏对象位置参数错误,格式应为 [x, y, z]";
+                            return Utility.Fail("游戏对象位置参数错误,格式应为 [x, y, z]");
                         }
                     }
                 }
@@ -90,7 +88,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else
                         {
-                            return "游戏对象旋转参数错误,格式应为 [x, y, z]";
+                            return Utility.Fail("游戏对象旋转参数错误,格式应为 [x, y, z]");
                         }
                     }
                 }
@@ -107,7 +105,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else
                         {
-                            return "游戏对象缩放参数错误,格式应为 [x, y, z]";
+                            return Utility.Fail("游戏对象缩放参数错误,格式应为 [x, y, z]");
                         }
                     }
                 }
@@ -124,12 +122,12 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         catch (Exception e)
                         {
-                            return $"active解析发生错误:{e.Message}";
+                            return Utility.Fail($"active解析发生错误:{e.Message}");
                         }
                     }
                     else
                     {
-                        return "游戏对象激活参数错误";
+                        return Utility.Fail("游戏对象激活参数错误");
                     }
                 }
 
@@ -144,7 +142,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         catch
                         {
-                            return "游戏对象标签参数错误";
+                            return Utility.Fail("游戏对象标签参数错误");
                         }
                     }
                 }
@@ -160,7 +158,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         catch
                         {
-                            return "游戏对象层级参数错误，不是整数或没有该层级";
+                            return Utility.Fail("游戏对象层级参数错误，不是整数或没有该层级");
                         }
                     }
                 }
@@ -177,16 +175,16 @@ namespace UnityEditorAIAssistant.Tools
                 if (isAlter)
                 {
                     EditorUtility.SetDirty(obj);
-                    return "成功修改游戏对象：" + obj.name;
+                    return Utility.Success("成功修改游戏对象：" + obj.name);
                 }
                 else
                 {
-                    return "游戏对象没有被修改";
+                    return Utility.Success("游戏对象没有被修改");
                 }
             }
             catch (System.Exception e)
             {
-                return "修改游戏对象失败：" + e.Message;
+                return Utility.Fail("修改游戏对象失败：" + e.Message);
             }
         }
     }

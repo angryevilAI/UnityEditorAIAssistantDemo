@@ -15,7 +15,7 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("name"))
                 {
-                    return "参数错误：必须要包含name";
+                    return Utility.Fail("参数错误：必须要包含name");
                 }
                 string name = argsJson["name"].ToString();
                 List<GameObject> gameObjectList = FindGameObjects(name);
@@ -23,13 +23,12 @@ namespace UnityEditorAIAssistant.Tools
                 foreach (var obj in gameObjectList)
                 {
                     gameObjectIds.Add(Utility.GetGameObjectId(obj));
-                    
                 }
-                return JsonConvert.SerializeObject(gameObjectIds);
+                return Utility.Success(JsonConvert.SerializeObject(gameObjectIds));
             }
             catch (Exception e)
             {
-                return $"发生错误：{e.Message}";
+                return Utility.Fail($"发生错误：{e.Message}");
             }
         }
     }

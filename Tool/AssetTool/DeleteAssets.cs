@@ -18,11 +18,11 @@ namespace UnityEditorAIAssistant.Tools
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("assetPaths"))
-                    return "请提供 assetPaths 参数（资产路径列表）";
+                    return Utility.Fail("请提供 assetPaths 参数（资产路径列表）");
 
                 var pathsArray = argsJson["assetPaths"] as JArray;
                 if (pathsArray == null || pathsArray.Count == 0)
-                    return "资产路径列表不能为空";
+                    return Utility.Fail("资产路径列表不能为空");
 
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
@@ -47,7 +47,7 @@ namespace UnityEditorAIAssistant.Tools
                 );
 
                 if (!confirm)
-                    return "用户取消了批量删除操作";
+                    return Utility.Fail("用户取消了批量删除操作");
 
                 foreach (var pathToken in pathsArray)
                 {
@@ -94,11 +94,11 @@ namespace UnityEditorAIAssistant.Tools
                     AssetModificationTracker.MarkAssetModified();
                 }
 
-                return $"批量删除完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder}\n 如果删除了C#代码，或者删除的文件夹里包含C#代码，一定要停止这次对话让Unity刷新资产！！！！";
+                return Utility.Success($"批量删除完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder}\n 如果删除了C#代码，或者删除的文件夹里包含C#代码，一定要停止这次对话让Unity刷新资产！！！！");
             }
             catch (Exception e)
             {
-                return $"发生错误:{e.Message}";
+                return Utility.Fail($"发生错误:{e.Message}");
             }
         }
     }

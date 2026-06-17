@@ -20,17 +20,16 @@ namespace UnityEditorAIAssistant.Tools
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("files"))
-                    return "请提供 files 参数（文件列表）";
+                    return Utility.Fail("请提供 files 参数（文件列表）");
 
                 var filesArray = argsJson["files"] as JArray;
                 if (filesArray == null || filesArray.Count == 0)
-                    return "文件列表不能为空";
+                    return Utility.Fail("文件列表不能为空");
 
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
 
-                // 先构建确认信息
                 StringBuilder confirmMsg = new StringBuilder();
                 confirmMsg.AppendLine($"AI 助手请求批量写入 {filesArray.Count} 个文件:");
                 confirmMsg.AppendLine();
@@ -52,9 +51,8 @@ namespace UnityEditorAIAssistant.Tools
                 );
 
                 if (!confirm)
-                    return "用户拒绝了批量写文件操作";
+                    return Utility.Fail("用户拒绝了批量写文件操作");
 
-                // 执行批量写入
                 foreach (var fileToken in filesArray)
                 {
                     try
@@ -108,7 +106,7 @@ namespace UnityEditorAIAssistant.Tools
 #if UNITY_2021_2_OR_NEWER
                             string originalText = await File.ReadAllTextAsync(absFilePath);
 #else
-                            string originalText = await Task.Run(() => File.ReadAllText(absFilePath));
+                            string originalText = File.ReadAllText(absFilePath);
 #endif
                             string originalNormText = originalText.Replace("\r\n", "\n");
                             string replaceNormText = replaceContent.Replace("\r\n", "\n");
@@ -122,7 +120,7 @@ namespace UnityEditorAIAssistant.Tools
 #if UNITY_2021_2_OR_NEWER
                             await File.WriteAllTextAsync(absFilePath, newText);
 #else
-                            await Task.Run(() => File.WriteAllText(absFilePath, newText));
+                            File.WriteAllText(absFilePath, newText);
 #endif
                         }
                         else
@@ -130,7 +128,7 @@ namespace UnityEditorAIAssistant.Tools
 #if UNITY_2021_2_OR_NEWER
                             await File.WriteAllTextAsync(absFilePath, content);
 #else
-                            await Task.Run(() => File.WriteAllText(absFilePath, content));
+                            File.WriteAllText(absFilePath, content);
 #endif
                         }
                         successCount++;
@@ -148,11 +146,11 @@ namespace UnityEditorAIAssistant.Tools
                     AssetModificationTracker.MarkAssetModified();
                 }
 
-                return $"批量写入完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder}\n如果写入了C#代码一定要停止这次对话让Unity刷新资产！！！！";
+                return Utility.Success($"批量写入完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder}\n如果写入了C#代码一定要停止这次对话让Unity刷新资产！！！！");
             }
             catch (Exception e)
             {
-                return $"发生错误:{e.Message}";
+                return Utility.Fail($"发生错误:{e.Message}");
             }
         }
     }

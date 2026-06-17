@@ -89,7 +89,7 @@ namespace UnityEditorAIAssistant.Tools
                     required: new string[] {"file_path","content","write_type"}
                     ))}
                 },
-                required = new string[] {"files"}
+                required = new string[] { "files" }
             }, WriteFiles);
 
             // ===== 批量资产删除 =====
@@ -156,6 +156,43 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] {"id","save_path"}
             },CreatePrefab);
+
+            // ===== 资产名搜索 =====
+            toolRegister.AddSyncTool("SearchAssetsByName",
+            "通过资产名称在项目中搜索匹配的资产路径。支持同名资产，会返回所有匹配结果。",
+            new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"name", new ToolProperty(ToolType.String, "要搜索的资产名称（不包含扩展名），例如 'Player' 会匹配所有名为 Player 的资产（如 Player.prefab、Player.png 等）")}
+                },
+                required = new string[] { "name" }
+            }, SearchAssetsByName);
+
+            // ===== 材质信息查询 =====
+            toolRegister.AddSyncTool("GetMaterialInfo",
+            "获取材质信息，支持获取场景中的物体上的材质或者在项目中的材质资产的信息。",
+            new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"target", new ToolProperty(ToolType.String, "目标材质：可以是材质资产路径（如 'Assets/MyMat.mat'）或场景游戏对象的ID")}
+                },
+                required = new string[] { "target" }
+            }, GetMaterialInfo);
+
+            // ===== 资产重命名 =====
+            toolRegister.AddSyncTool("RenameAsset",
+            "重命名指定资产（文件或文件夹）。",
+            new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"path", new ToolProperty(ToolType.String, "要重命名的资产路径，例如 'Assets/Scripts/OldName.cs'")},
+                    {"new_name", new ToolProperty(ToolType.String, "新的资产名称（不含路径和扩展名），例如 'NewName'")}
+                },
+                required = new string[] { "path", "new_name" }
+            }, RenameAsset);
         }
     }
 }

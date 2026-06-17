@@ -1,5 +1,6 @@
 using UnityEditor;
 using UnityEngine;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant
 {
@@ -25,7 +26,7 @@ namespace UnityEditorAIAssistant
 
         public static void ShowWindow()
         {
-            var window = GetWindow<ToolsSettingsWindow>(true, "工具设置", true);
+            var window = GetWindow<ToolsSettingsWindow>(true, LocalizationManager.Tr("tool_settings_title", "工具设置"), true);
             window.minSize = new Vector2(420, 300);
             window.maxSize = new Vector2(500, 400);
             window.ShowUtility();
@@ -44,14 +45,14 @@ namespace UnityEditorAIAssistant
         private void OnGUI()
         {
             EditorGUILayout.Space(10);
-            EditorGUILayout.LabelField("网络搜索设置", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(LocalizationManager.Tr("web_search_settings"), EditorStyles.boldLabel);
 
             EditorGUILayout.BeginVertical("helpbox");
 
             EditorGUI.BeginChangeCheck();
 
             // 1. 总开关
-            _isWebSearchEnabled = EditorGUILayout.ToggleLeft(" 开启网络搜索", _isWebSearchEnabled, EditorStyles.boldLabel);
+            _isWebSearchEnabled = EditorGUILayout.ToggleLeft(LocalizationManager.Tr("enable_web_search"), _isWebSearchEnabled, EditorStyles.boldLabel);
 
             if (_isWebSearchEnabled)
             {
@@ -61,7 +62,7 @@ namespace UnityEditorAIAssistant
                 // 2. 搜索引擎选择
                 int selectedIdx = System.Array.IndexOf(_engineValues, _engine);
                 if (selectedIdx < 0) selectedIdx = 0;
-                selectedIdx = EditorGUILayout.Popup("搜索引擎", selectedIdx, _engineOptions);
+                selectedIdx = EditorGUILayout.Popup(LocalizationManager.Tr("search_engine"), selectedIdx, _engineOptions);
                 _engine = _engineValues[selectedIdx];
 
                 EditorGUILayout.Space(5);
@@ -69,27 +70,28 @@ namespace UnityEditorAIAssistant
                 // 3. 根据引擎显示不同配置
                 if (_engine == "searxng")
                 {
-                    EditorGUILayout.LabelField("SearXNG 配置", EditorStyles.miniBoldLabel);
-                    _searxngUrl = EditorGUILayout.TextField("实例 URL", _searxngUrl);
+                    EditorGUILayout.LabelField(LocalizationManager.Tr("searxng_config"), EditorStyles.miniBoldLabel);
+                    _searxngUrl = EditorGUILayout.TextField(LocalizationManager.Tr("searxng_url"), _searxngUrl);
                     if (string.IsNullOrWhiteSpace(_searxngUrl))
                     {
-                        EditorGUILayout.HelpBox("必须填写有效的 SearXNG 实例地址！", MessageType.Error);
+                        EditorGUILayout.HelpBox(LocalizationManager.Tr("searxng_url_error"), MessageType.Error);
                     }
                 }
                 else if (_engine == "tavily")
                 {
-                    EditorGUILayout.LabelField("Tavily 配置", EditorStyles.miniBoldLabel);
-                    _tavilyApiKey = EditorGUILayout.TextField("API Key", _tavilyApiKey);
-                    _tavilyMaxResults = EditorGUILayout.IntSlider("最大结果数", _tavilyMaxResults, 1, 10);
+                    EditorGUILayout.LabelField(LocalizationManager.Tr("tavily_config"), EditorStyles.miniBoldLabel);
+                    _tavilyApiKey = EditorGUILayout.PasswordField(LocalizationManager.Tr("tavily_api_key"), _tavilyApiKey);
+                    _tavilyMaxResults = EditorGUILayout.IntSlider(LocalizationManager.Tr("tavily_max_results"), _tavilyMaxResults, 1, 10);
 
                     int depthIdx = System.Array.IndexOf(_depthOptions, _tavilyDepth);
                     if (depthIdx < 0) depthIdx = 0;
-                    depthIdx = EditorGUILayout.Popup("搜索深度", depthIdx, _depthOptions);
+                    string[] depthLabels = { LocalizationManager.Tr("search_depth_basic"), LocalizationManager.Tr("search_depth_advanced") };
+                    depthIdx = EditorGUILayout.Popup(LocalizationManager.Tr("search_depth"), depthIdx, depthLabels);
                     _tavilyDepth = _depthOptions[depthIdx];
 
                     if (string.IsNullOrWhiteSpace(_tavilyApiKey))
                     {
-                        EditorGUILayout.HelpBox("需要 Tavily API Key，请在 https://tavily.com 注册获取", MessageType.Warning);
+                        EditorGUILayout.HelpBox(LocalizationManager.Tr("tavily_key_warning"), MessageType.Warning);
                     }
                 }
 
@@ -111,7 +113,7 @@ namespace UnityEditorAIAssistant
             GUILayout.FlexibleSpace();
             EditorGUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("关闭", GUILayout.Width(100), GUILayout.Height(30)))
+            if (GUILayout.Button(LocalizationManager.Tr("btn_close"), GUILayout.Width(100), GUILayout.Height(30)))
             {
                 this.Close();
             }

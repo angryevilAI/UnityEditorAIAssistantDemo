@@ -17,7 +17,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (String.IsNullOrEmpty(target))
                 {
-                    return "target参数错误，请输入正确的target参数";
+                    return Utility.Fail("target参数错误，请输入正确的target参数");
                 }
 
                 string shaderName = null;
@@ -36,19 +36,19 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     int id = int.Parse(target);
                     UnityEngine.Object obj = Utility.IdToObject(id);
-                    if(obj == null) return $"id为{id}的对象不存在";
-                    if(!(obj is GameObject gameObject)) return $"id为{id}的对象不是GameObject";
+                    if(obj == null) return Utility.Fail($"id为{id}的对象不存在");
+                    if(!(obj is GameObject gameObject)) return Utility.Fail($"id为{id}的对象不是GameObject");
                     Renderer renderer = gameObject.GetComponent<Renderer>();
                     if (renderer == null)
                     {
-                        return $"{target}不存在Renderer组件";
+                        return Utility.Fail($"{target}不存在Renderer组件");
                     }
                     mat = renderer.material;
                 }
 
                 if (mat == null)
                 {
-                    return $"无法加载或找到目标材质: {target}";
+                    return Utility.Fail($"无法加载或找到目标材质: {target}");
                 }
 
                 Undo.RecordObject(mat, "AI Alter Material");
@@ -64,7 +64,7 @@ namespace UnityEditorAIAssistant.Tools
                     }
                     else
                     {
-                        return $"找不到名为 '{shaderName}' 的 Shader，请检查拼写或项目是否包含该 Shader。";
+                        return Utility.Fail($"找不到名为 '{shaderName}' 的 Shader，请检查拼写或项目是否包含该 Shader。");
                     }
                 }
 
@@ -149,7 +149,7 @@ namespace UnityEditorAIAssistant.Tools
                                     }
                                     else
                                     {
-                                        stringBuilder.Append($"· 向量内部解析失败：属性 '{propName}' 的向量数组 '{valueStr}' 中包含无法被解析为合法浮点数的元素。\n");
+                                        stringBuilder.Append($"· 向量内部解析失败：属性 '{propName}' 的向量数组 '{valueStr}' 中包含无法被正确解析为合法浮点数的元素。\n");
                                     }
                                 }
                                 catch
@@ -194,16 +194,16 @@ namespace UnityEditorAIAssistant.Tools
                     {
                         AssetDatabase.SaveAssets();
                     }
-                    return "材质修改成功！以下属性修改失败：\n" + stringBuilder;
+                    return Utility.Success("材质修改成功！以下属性修改失败：\n" + stringBuilder);
                 }
                 else
                 {
-                    return "材质未被修改，以下属性修改失败：\n" + stringBuilder;
+                    return Utility.Fail("材质未被修改，以下属性修改失败：\n" + stringBuilder);
                 }
             }
             catch (Exception e)
             {
-                return $"修改材质时发生错误：{e.Message}\n{e.StackTrace}";
+                return Utility.Fail($"修改材质时发生错误：{e.Message}\n{e.StackTrace}");
             }
         }
     }

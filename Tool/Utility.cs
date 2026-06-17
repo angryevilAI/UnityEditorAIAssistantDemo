@@ -2,11 +2,22 @@ using UnityEngine;
 using UnityEditor;
 using System;
 using System.IO;
+using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public static class Utility
     {
+        /// <summary>
+        /// 返回成功状态的 JSON 结果
+        /// </summary>
+        public static string Success(string content) => JsonConvert.SerializeObject(new { state = "success", content });
+
+        /// <summary>
+        /// 返回失败状态的 JSON 结果
+        /// </summary>
+        public static string Fail(string content) => JsonConvert.SerializeObject(new { state = "fail", content });
+
         public static UnityEngine.Object IdToObject(int id)
         {
 #if UNITY_6000_0_OR_NEWER

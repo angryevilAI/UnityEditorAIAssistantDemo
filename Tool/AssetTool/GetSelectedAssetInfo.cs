@@ -30,16 +30,16 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 if(assetList.Count == 0)
                 {
-                    return "当前没有在 Project 面板中选中任何资产。";
+                    return Utility.Success("当前没有在 Project 面板中选中任何资产。");
                 }
                 else
                 {
-                    return JsonConvert.SerializeObject(assetList);
+                    return Utility.Success(JsonConvert.SerializeObject(assetList));
                 }
             }
             catch(Exception e)
             {
-                return "获取选中资产信息时发生错误：" + e.Message;
+                return Utility.Fail("获取选中资产信息时发生错误：" + e.Message);
             }
         }
     }

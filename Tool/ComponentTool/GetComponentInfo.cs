@@ -18,19 +18,19 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("id") || !argsJson.ContainsKey("component"))
                 {
-                    return "参数错误，必须包含 id (游戏对象ID) 和 component (组件名)";
+                    return Utility.Fail("参数错误，必须包含 id (游戏对象ID) 和 component (组件名)");
                 }
                 int id = int.Parse(argsJson["id"].ToString());
                 var componentName = argsJson["component"].ToString();
                 UnityEngine.Object obj = Utility.IdToObject(id);
-                if (obj == null) return $"id为{id}的该对象不存在";
-                if(!(obj is GameObject gameObject)) return $"id为{id}的对象不是GameObject";
+                if (obj == null) return Utility.Fail($"id为{id}的该对象不存在");
+                if(!(obj is GameObject gameObject)) return Utility.Fail($"id为{id}的对象不是GameObject");
 
                 Type compType = Utility.FindType(componentName);
-                if (compType == null) return "组件类型不存在";
+                if (compType == null) return Utility.Fail("组件类型不存在");
 
                 Component comp = gameObject.GetComponent(compType);
-                if (comp == null) return "该游戏对象不存在此组件";
+                if (comp == null) return Utility.Fail("该游戏对象不存在此组件");
 
                 var result = new
                 {
@@ -70,7 +70,6 @@ namespace UnityEditorAIAssistant.Tools
                 MethodInfo[] methods = compType.GetMethods(flags | BindingFlags.DeclaredOnly);
                 foreach (var method in methods)
                 {
-                    // 过滤掉属性自动生成的 get_ 和 set_ 方法
                     if (method.IsSpecialName) continue;
 
                     var parameters = method.GetParameters().Select(p => new
@@ -86,15 +85,14 @@ namespace UnityEditorAIAssistant.Tools
                         parameters = parameters
                     });
                 }
-                return JsonConvert.SerializeObject(result);
+                return Utility.Success(JsonConvert.SerializeObject(result));
             }
             catch (Exception e)
             {
-                return "获取组件详细信息失败：" + e.Message;
+                return Utility.Fail("获取组件详细信息失败：" + e.Message);
             }
         }
 
-        // 安全获取值的辅助方法（防止某些属性在 Editor 模式下读取抛出异常）
         private string GetSafeValue(MemberInfo member, object obj)
         {
             try

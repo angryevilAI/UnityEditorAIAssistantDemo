@@ -12,23 +12,23 @@ namespace UnityEditorAIAssistant.Tools
             var argsJson = JObject.Parse(args);
             if (!argsJson.ContainsKey("id") || !argsJson.ContainsKey("component"))
             {
-                return "参数错误，必须包含 id (游戏对象ID) 和 component (组件名)";
+                return Utility.Fail("参数错误，必须包含 id (游戏对象ID) 和 component (组件名)");
             }
             int id = int.Parse(argsJson["id"].ToString());
             var type = argsJson["component"].ToString();
             UnityEngine.Object obj = Utility.IdToObject(id);
-            if(obj == null) return $"id为{id}的对象不存在";
-            if(!(obj is GameObject gameObject)) return $"id为{id}的对象不是GameObject";
-            if (String.IsNullOrEmpty(type)) return "组件类型参数错误";
+            if(obj == null) return Utility.Fail($"id为{id}的对象不存在");
+            if(!(obj is GameObject gameObject)) return Utility.Fail($"id为{id}的对象不是GameObject");
+            if (String.IsNullOrEmpty(type)) return Utility.Fail("组件类型参数错误");
 
             Type targetType = Utility.FindType(type);
-            if (targetType == null) return "组件类型不存在";
+            if (targetType == null) return Utility.Fail("组件类型不存在");
 
             Component component = gameObject.GetComponent(type);
-            if (component == null) return "游戏对象不存在该组件";
+            if (component == null) return Utility.Fail("游戏对象不存在该组件");
             if (component is Transform)
             {
-                return "安全限制：不能删除游戏对象的 Transform 核心组件";
+                return Utility.Fail("安全限制：不能删除游戏对象的 Transform 核心组件");
             }
 
             bool confirm = EditorUtility.DisplayDialog(
@@ -39,16 +39,16 @@ namespace UnityEditorAIAssistant.Tools
             );
             if (!confirm)
             {
-                return "用户在弹窗中取消了删除操作";
+                return Utility.Fail("用户在弹窗中取消了删除操作");
             }
             try
             {
                 Undo.DestroyObjectImmediate(component);
-                return "成功删除组件";
+                return Utility.Success("成功删除组件");
             }
             catch (System.Exception e)
             {
-                return "删除组件失败：" + e.Message;
+                return Utility.Fail("删除组件失败：" + e.Message);
             }
         }
     }

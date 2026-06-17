@@ -24,10 +24,10 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     directoryPath = argsJson["directory"].ToString().Replace("\\", "/");
                     if (!Utility.IsPathInProject(directoryPath) && directoryPath != "Assets")
-                        return "路径必须在项目内";
+                        return Utility.Fail("路径必须在项目内");
 
                     if (!AssetDatabase.IsValidFolder(directoryPath))
-                        return "目录不存在";
+                        return Utility.Fail("目录不存在");
                 }
                 else
                 {
@@ -36,7 +36,6 @@ namespace UnityEditorAIAssistant.Tools
 
                 List<string> resultList = new List<string>();
 
-                // 使用 AssetDatabase.GetSubFolders 获取子文件夹
                 string[] subFolders = AssetDatabase.GetSubFolders(directoryPath);
                 foreach (var folderPath in subFolders)
                 {
@@ -44,7 +43,6 @@ namespace UnityEditorAIAssistant.Tools
                     resultList.Add($"文件名:{folderName},文件类型:文件夹");
                 }
 
-                // 使用 AssetDatabase.FindAssets 获取资产文件
                 string[] guids = AssetDatabase.FindAssets("", new[] { directoryPath });
                 HashSet<string> processedAssets = new HashSet<string>();
 
@@ -68,11 +66,11 @@ namespace UnityEditorAIAssistant.Tools
                     resultList.Add($"文件名:{fileName},文件类型:{extension}");
                 }
 
-                return JsonConvert.SerializeObject(resultList);
+                return Utility.Success(JsonConvert.SerializeObject(resultList));
             }
             catch (Exception e)
             {
-                return $"发生错误:{e.Message}";
+                return Utility.Fail($"发生错误:{e.Message}");
             }
         }
     }

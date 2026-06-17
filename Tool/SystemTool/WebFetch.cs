@@ -14,7 +14,7 @@ namespace UnityEditorAIAssistant.Tools
             bool canUseWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE", false);
             if(!canUseWebSearch)
             {
-                return "不允许联网搜索。";
+                return Utility.Fail("不允许联网搜索。");
             }
             try
             {
@@ -23,7 +23,7 @@ namespace UnityEditorAIAssistant.Tools
                 
                 if(string.IsNullOrEmpty(url))
                 {
-                    return "错误: 请提供要访问的 URL";
+                    return Utility.Fail("错误: 请提供要访问的 URL");
                 }
 
                 int timeout = argsJson["timeout"]?.ToObject<int>() ?? 15;
@@ -41,7 +41,6 @@ namespace UnityEditorAIAssistant.Tools
                     {
                         string content = await response.Content.ReadAsStringAsync();
                         
-                        // 限制返回长度，避免内容过大
                         int maxLength = argsJson["max_length"]?.ToObject<int>() ?? 5000;
                         if (content.Length > maxLength)
                         {
@@ -53,21 +52,21 @@ namespace UnityEditorAIAssistant.Tools
                         result += $"内容长度: {content.Length} 字符\n\n";
                         result += content;
                         
-                        return result;
+                        return Utility.Success(result);
                     }
                     else
                     {
-                        return $"访问失败: HTTP {(int)response.StatusCode} - {response.ReasonPhrase}";
+                        return Utility.Fail($"访问失败: HTTP {(int)response.StatusCode} - {response.ReasonPhrase}");
                     }
                 }
             }
             catch (TaskCanceledException)
             {
-                return "请求超时，目标网站响应太慢或不响应";
+                return Utility.Fail("请求超时，目标网站响应太慢或不响应");
             }
             catch (Exception e)
             {
-                return $"访问网页出错: {e.Message}";
+                return Utility.Fail($"访问网页出错: {e.Message}");
             }
         }
     }

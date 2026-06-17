@@ -18,11 +18,11 @@ namespace UnityEditorAIAssistant.Tools
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("paths"))
-                    return "请提供 paths 参数（文件夹路径列表）";
+                    return Utility.Fail("请提供 paths 参数（文件夹路径列表）");
 
                 var pathsArray = argsJson["paths"] as JArray;
                 if (pathsArray == null || pathsArray.Count == 0)
-                    return "文件夹路径列表不能为空";
+                    return Utility.Fail("文件夹路径列表不能为空");
 
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
@@ -46,9 +46,8 @@ namespace UnityEditorAIAssistant.Tools
                 );
 
                 if (!confirm)
-                    return "用户拒绝了批量创建文件夹操作";
+                    return Utility.Fail("用户拒绝了批量创建文件夹操作");
 
-                // 暂停 AssetDatabase 自动刷新，批量执行完后一次性刷新
                 AssetDatabase.StartAssetEditing();
                 try
                 {
@@ -109,11 +108,11 @@ namespace UnityEditorAIAssistant.Tools
                     AssetModificationTracker.MarkAssetModified();
                 }
 
-                return $"批量创建文件夹完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder.ToString()}";
+                return Utility.Success($"批量创建文件夹完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder.ToString()}");
             }
             catch (Exception e)
             {
-                return $"发生错误:{e.Message}";
+                return Utility.Fail($"发生错误:{e.Message}");
             }
         }
 

@@ -17,7 +17,7 @@ namespace UnityEditorAIAssistant.Tools
             bool canUseWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE", false);
             if (!canUseWebSearch)
             {
-                return "不允许联网搜索。";
+                return Utility.Fail("不允许联网搜索。");
             }
             try
             {
@@ -25,7 +25,7 @@ namespace UnityEditorAIAssistant.Tools
                 string query = argsJson["query"]?.ToString();
                 if (string.IsNullOrEmpty(query))
                 {
-                    return "搜索查询参数错误";
+                    return Utility.Fail("搜索查询参数错误");
                 }
 
                 string engine = EditorPrefs.GetString("LLM_WEBSEARCH_ENGINE", "searxng");
@@ -40,7 +40,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (Exception e)
             {
-                return $"WebSearch工具执行出错: {e.Message}";
+                return Utility.Fail($"WebSearch工具执行出错: {e.Message}");
             }
         }
 
@@ -51,7 +51,7 @@ namespace UnityEditorAIAssistant.Tools
             string apiKey = EditorPrefs.GetString("LLM_WEBSEARCH_TAVILY_KEY", "");
             if (string.IsNullOrEmpty(apiKey))
             {
-                return "错误: 未配置Tavily API Key，请在工具设置中填写。";
+                return Utility.Fail("错误: 未配置Tavily API Key，请在工具设置中填写。");
             }
 
             int maxResults = EditorPrefs.GetInt("LLM_WEBSEARCH_TAVILY_MAX", 5);
@@ -79,7 +79,7 @@ namespace UnityEditorAIAssistant.Tools
 
                     if (!response.IsSuccessStatusCode)
                     {
-                        return $"Tavily 请求失败: HTTP {(int)response.StatusCode}";
+                        return Utility.Fail($"Tavily 请求失败: HTTP {(int)response.StatusCode}");
                     }
 
                     string content = await response.Content.ReadAsStringAsync();
@@ -98,12 +98,12 @@ namespace UnityEditorAIAssistant.Tools
                         });
                     }
 
-                    return JArray.FromObject(resultList).ToString();
+                    return Utility.Success(JArray.FromObject(resultList).ToString());
                 }
             }
             catch (Exception e)
             {
-                return $"Tavily 搜索出错: {e.Message}";
+                return Utility.Fail($"Tavily 搜索出错: {e.Message}");
             }
         }
 
@@ -121,7 +121,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (string.IsNullOrEmpty(localUrl))
                 {
-                    return "错误: 未配置SearXNG实例地址，请设置EditorPrefs中的LLM_WEBSEARCH_SEARXNG_URL";
+                    return Utility.Fail("错误: 未配置SearXNG实例地址，请设置EditorPrefs中的LLM_WEBSEARCH_SEARXNG_URL");
                 }
 
                 using (HttpClient httpClient = new HttpClient())
@@ -133,7 +133,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (Exception e)
             {
-                return $"SearXNG搜索出错: {e.Message}";
+                return Utility.Fail($"SearXNG搜索出错: {e.Message}");
             }
         }
 
@@ -141,7 +141,7 @@ namespace UnityEditorAIAssistant.Tools
         {
             if (string.IsNullOrEmpty(instance))
             {
-                return "错误: 未配置SearXNG实例地址";
+                return Utility.Fail("错误: 未配置SearXNG实例地址");
             }
 
             try
@@ -176,16 +176,16 @@ namespace UnityEditorAIAssistant.Tools
                         resultList.Add(item);
                     }
                     Debug.Log($"搜索成功 ({instance})");
-                    return JArray.FromObject(resultList).ToString();
+                    return Utility.Success(JArray.FromObject(resultList).ToString());
                 }
                 else
                 {
-                    return $"错误: SearXNG返回HTTP {(int)response.StatusCode}";
+                    return Utility.Fail($"错误: SearXNG返回HTTP {(int)response.StatusCode}");
                 }
             }
             catch (Exception e)
             {
-                return $"错误: {e.Message}";
+                return Utility.Fail($"错误: {e.Message}");
             }
         }
     }

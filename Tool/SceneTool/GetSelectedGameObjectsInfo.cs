@@ -33,11 +33,11 @@ namespace UnityEditorAIAssistant.Tools
                         parent = obj.transform.parent != null ? obj.transform.parent.name : null
                     });
                 }
-                return JsonConvert.SerializeObject(objectList);
+                return Utility.Success(JsonConvert.SerializeObject(objectList));
             }
             catch (System.Exception e)
             {
-                return "获取对象信息失败：" + e.Message;
+                return Utility.Fail("获取对象信息失败：" + e.Message);
             }
         }
     }

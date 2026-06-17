@@ -1,0 +1,63 @@
+{
+  "lang_name": "中文",
+  "window_title": "AI 助手",
+  "menu_item": "Tools/AI 游戏开发助手",
+
+  "api_settings": "API 设置",
+  "api_url": "API URL",
+  "api_key": "API Key",
+  "model_name": "模型名称",
+  "context_length": "上下文长度",
+
+  "fn_settings": "功能设置",
+  "enable_stream": "启动流式传输",
+  "enable_thinking": "启用深度思考",
+  "reasoning_effort": "思考强度",
+  "max_tool_calls": "最大工具调用次数",
+  "btn_tool_settings": "工具设置",
+  "language_setting": "语言设置(Language Setting)",
+
+  "tool_settings_title": "工具设置",
+  "web_search_settings": "网络搜索设置",
+  "enable_web_search": " 开启网络搜索",
+  "search_engine": "搜索引擎",
+  "searxng_config": "SearXNG 配置",
+  "searxng_url": "实例 URL",
+  "searxng_url_error": "必须填写有效的 SearXNG 实例地址！",
+  "tavily_config": "Tavily 配置",
+  "tavily_api_key": "Tavily API Key",
+  "tavily_max_results": "最大结果数",
+  "search_depth": "搜索深度",
+  "search_depth_basic": "基础",
+  "search_depth_advanced": "高级",
+  "tavily_key_warning": "需要 Tavily API Key，请在 https://tavily.com 注册获取",
+  "btn_close": "关闭",
+
+  "chat_history": "对话历史",
+  "label_you": "[You]",
+  "label_ai": "[AI]",
+  "thinking": " ⚡ AI 思考中...",
+  "thought": " 💡 已深度思考",
+
+  "btn_send": "发送 (Send)",
+  "btn_stop": "停止 (Stop)",
+  "btn_clear": "清空对话",
+  "clear_confirm_title": "清空对话确认",
+  "clear_confirm_msg": "确定要清空所有对话历史吗？此操作不可撤销。",
+  "clear_confirm_ok": "确定",
+  "clear_confirm_cancel": "取消",
+
+  "ctx_label": "上下文",
+  "ctx_no_info": "暂无上下文信息，快发送一条消息吧！",
+  "ctx_output": "输出",
+  "ctx_cache_hit": "缓存命中",
+  "ctx_cache_miss": "未命中",
+  "ctx_hit_rate": "命中率",
+
+  "hint_requesting": "AI 正在思考并执行操作中...",
+
+  "tool_success_prefix": "[成功]",
+  "tool_fail_prefix": "[失败]",
+
+  "system_prompt": "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。当你写入文件后，需要停止对话让Unity编辑器刷新资产。"
+}
