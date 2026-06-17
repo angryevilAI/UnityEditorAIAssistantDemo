@@ -55,7 +55,7 @@ namespace UnityEditorAIAssistant
             if (SessionState.GetBool("ASSET_REFRESH", false))
             {
                 SessionState.EraseBool("ASSET_REFRESH");
-                _presenter.SendMessageToLLM("system", "[系统通知] 代码编译且资产刷新已完成，运行环境已更新。除非你有工作未完成，否则必须停止本轮对话并询问用户是否继续。不要编造任务，以之前的发言为准。");
+                _presenter.SendMessageToLLM("user", "[系统通知] 代码编译且资产刷新已完成，运行环境已更新。除非你有工作未完成，否则必须停止本轮对话并询问用户是否继续。不要编造任务，以之前的发言为准。");
             }
         }
 
