@@ -39,7 +39,7 @@ namespace UnityEditorAIAssistant.Tools
                 confirmMsg.AppendLine();
                 confirmMsg.Append("警告：这将永久删除这些资产！\n确定要删除吗？");
 
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认 - 批量删除",
                     confirmMsg.ToString(),
                     "确定删除",

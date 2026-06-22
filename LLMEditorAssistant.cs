@@ -8,6 +8,7 @@ using System.IO;
 using System.Text;
 using Newtonsoft.Json;
 using UnityEditorAIAssistant.Localization;
+using UnityEditorAIAssistant.Tools;
 
 namespace UnityEditorAIAssistant
 {
@@ -73,8 +74,12 @@ namespace UnityEditorAIAssistant
             LoadSettings();
             IsRequesting = false;
             _pendingAssetRefresh = false;
+
+            // 初始化时重置"确认本轮所有操作"标记
+            Utility.ResetConfirmAllFlag();
+
             // 监听资产修改，以便在 LLM 操作后自动刷新
-            Tools.AssetTool.AssetModificationTracker.OnAssetModified += OnAssetModified;
+            AssetTool.AssetModificationTracker.OnAssetModified += OnAssetModified;
             _systemMessageList.Clear();
             _systemMessageList.Add(new Message
             {
@@ -89,6 +94,7 @@ namespace UnityEditorAIAssistant
             var toolRegister = new Tools.ToolRegister();
             toolRegister.RegisterEditorTools(this);
         }
+
 
         /// <summary>
         /// 释放资源：取消资产修改订阅，释放取消令牌，保存配置与对话历史。
@@ -427,6 +433,8 @@ namespace UnityEditorAIAssistant
                 // 仅在顶层请求结束时处理资源清理与资产刷新
                 if (toolCallCount == 0)
                 {
+                    Utility.ResetConfirmAllFlag();
+
                     IsRequesting = false;
                     _cancellationTokenSource?.Dispose();
                     _cancellationTokenSource = null;

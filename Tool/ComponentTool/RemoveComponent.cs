@@ -31,7 +31,7 @@ namespace UnityEditorAIAssistant.Tools
                 return Utility.Fail("安全限制：不能删除游戏对象的 Transform 核心组件");
             }
 
-            bool confirm = EditorUtility.DisplayDialog(
+            bool confirm = Utility.ShowConfirmDialog(
                 "AI 操作确认",
                 $"AI 助手请求删除'{gameObject.name}'中的组件: '{type}' \n\n你确定要删除它吗？",
                 "确定删除",

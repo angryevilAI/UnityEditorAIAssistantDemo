@@ -56,6 +56,16 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     CreateDirectoryRecursive(parentDirectory);
                 }
+
+                bool confirm = Utility.ShowConfirmDialog(
+                    "AI 操作确认 - 创建材质",
+                    $"确定要创建材质吗？\n\n路径：{matPath}\nShader：{shader.name}",
+                    "确定",
+                    "取消"
+                );
+                if (!confirm)
+                    return Utility.Fail("用户取消了创建材质操作");
+
                 Material material = new Material(shader);
                 AssetDatabase.CreateAsset(material, matPath);
                 AssetModificationTracker.MarkAssetModified();

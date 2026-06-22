@@ -2,6 +2,7 @@ using UnityEngine;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using System;
+using System.Text;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -28,6 +29,29 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     return Utility.Fail($"id为{id}的物体不是GameObject!");
                 }
+
+                // 构建修改摘要
+                StringBuilder summary = new StringBuilder();
+                summary.AppendLine($"确定要修改游戏对象 '{gameObject.name}' 吗？");
+                summary.AppendLine();
+                if (argsJson.ContainsKey("new_name")) summary.AppendLine($"• 重命名: -> {argsJson["new_name"]}");
+                if (argsJson.ContainsKey("parent_id")) summary.AppendLine($"• 修改父对象");
+                if (argsJson.ContainsKey("local_position")) summary.AppendLine($"• 修改位置");
+                if (argsJson.ContainsKey("local_rotation")) summary.AppendLine($"• 修改旋转");
+                if (argsJson.ContainsKey("local_scale")) summary.AppendLine($"• 修改缩放");
+                if (argsJson.ContainsKey("active")) summary.AppendLine($"• 修改激活状态 -> {argsJson["active"]}");
+                if (argsJson.ContainsKey("tag")) summary.AppendLine($"• 修改标签 -> {argsJson["tag"]}");
+                if (argsJson.ContainsKey("layer")) summary.AppendLine($"• 修改层级 -> {argsJson["layer"]}");
+
+                bool confirm = Utility.ShowConfirmDialog(
+                    "AI 操作确认 - 修改游戏对象",
+                    summary.ToString(),
+                    "确定修改",
+                    "取消"
+                );
+                if (!confirm)
+                    return Utility.Fail("用户取消了修改游戏对象操作");
+
                 Undo.RecordObject(gameObject, "AI Alter GameObject");
                 Undo.RecordObject(gameObject.transform, "AI Alter Transform");
 

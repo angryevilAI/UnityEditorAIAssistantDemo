@@ -3,6 +3,7 @@ using UnityEngine;
 using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
+using System.Text;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -61,6 +62,21 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 if (refValue == null) return Utility.Fail($"无法将 '{refPath}' 转换为 '{refTypeStr}' 引用。");
+
+                // 确认弹窗
+                string targetDesc = targetIsAsset ? $"资产({targetPath})" : $"场景对象(ID:{targetPath})";
+                string refDesc = refIsAsset ? $"资产({refPath})" : $"场景对象(ID:{refPath})";
+                bool confirm = Utility.ShowConfirmDialog(
+                    "AI 操作确认 - 设置引用",
+                    $"确定要将以下引用赋值吗？\n\n目标：{targetDesc}\n组件：{componentName}\n字段：{propertyName}\n引用值：{refDesc} ({refTypeStr})",
+                    "确定",
+                    "取消"
+                );
+                if (!confirm)
+                    return Utility.Fail("用户取消了设置引用操作");
+
+                // 先记录 Undo，再通过 SerializedObject 修改，支持 Ctrl+Z 撤销
+                Undo.RecordObject(targetComp, "AI Set Reference");
 
                 SerializedObject so = new SerializedObject(targetComp);
                 SerializedProperty prop = so.FindProperty(propertyName);

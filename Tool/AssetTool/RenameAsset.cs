@@ -46,7 +46,7 @@ namespace UnityEditorAIAssistant.Tools
                 // 确认对话框
                 string assetType = AssetDatabase.IsValidFolder(assetPath) ? "文件夹" : "文件";
                 string oldName = Path.GetFileName(assetPath);
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认 - 重命名资产",
                     $"AI 助手请求重命名{assetType}:\n\n" +
                     $"  原名称: {oldName}\n" +

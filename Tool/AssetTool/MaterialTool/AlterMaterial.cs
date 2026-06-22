@@ -51,6 +51,24 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail($"无法加载或找到目标材质: {target}");
                 }
 
+                // 构建确认信息
+                StringBuilder confirmMsg = new StringBuilder();
+                confirmMsg.AppendLine($"确定要修改材质 '{mat.name}' 吗？");
+                confirmMsg.AppendLine();
+                if (shaderName != null)
+                    confirmMsg.AppendLine($"• 更换 Shader: {mat.shader?.name} -> {shaderName}");
+                if (propertiesArray != null && propertiesArray.Count > 0)
+                    confirmMsg.AppendLine($"• 修改 {propertiesArray.Count} 个属性");
+
+                bool confirm = Utility.ShowConfirmDialog(
+                    "AI 操作确认 - 修改材质",
+                    confirmMsg.ToString(),
+                    "确定修改",
+                    "取消"
+                );
+                if (!confirm)
+                    return Utility.Fail("用户取消了修改材质操作");
+
                 Undo.RecordObject(mat, "AI Alter Material");
                 bool isModified = false;
 

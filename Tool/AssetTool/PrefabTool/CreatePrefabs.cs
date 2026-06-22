@@ -36,6 +36,16 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     savePath += ".prefab";
                 }
+
+                bool confirm = Utility.ShowConfirmDialog(
+                    "AI 操作确认 - 创建预制体",
+                    $"确定要创建预制体吗？\n\n对象：{gameObject.name}\n保存路径：{savePath}",
+                    "确定",
+                    "取消"
+                );
+                if (!confirm)
+                    return Utility.Fail("用户取消了创建预制体操作");
+
                 PrefabUtility.SaveAsPrefabAsset(gameObject, savePath, out bool success);
                 if (!success)
                 {

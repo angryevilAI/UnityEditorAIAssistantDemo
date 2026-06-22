@@ -57,7 +57,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("光照烘焙正在进行中，请勿重复启动。");
                 }
 
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认",
                     "确定要开始异步烘焙场景光照吗？",
                     "确定",
@@ -87,7 +87,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("当前没有正在进行的烘焙。");
                 }
 
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认",
                     "确定要取消正在进行的烘焙吗？",
                     "确定",
@@ -112,7 +112,7 @@ namespace UnityEditorAIAssistant.Tools
         {
             try
             {
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认",
                     "确定要清除当前场景的所有光照贴图数据吗？\n此操作不可撤销。",
                     "确定清除",
@@ -137,7 +137,7 @@ namespace UnityEditorAIAssistant.Tools
         {
             try
             {
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认",
                     "确定要打开 Lighting 窗口吗？",
                     "确定",
@@ -171,7 +171,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("参数错误：必须提供 property 和 value");
                 }
 
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认",
                     $"确定要将 LightingSettings.{propertyName} 设置为 {valueStr} 吗？",
                     "确定",

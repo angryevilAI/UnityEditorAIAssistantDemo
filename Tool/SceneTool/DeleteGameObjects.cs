@@ -39,7 +39,7 @@ namespace UnityEditorAIAssistant.Tools
                     gameObjectList.Add(gameObject);
                 }
                 string namesString = string.Join(", ", gameObjectList.Select(t => t.name));
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认",
                     $"AI 助手请求删除游戏对象: '{namesString}'\n\n你确定要删除它吗？",
                     "确定删除",

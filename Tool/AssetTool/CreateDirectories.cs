@@ -38,7 +38,7 @@ namespace UnityEditorAIAssistant.Tools
                 confirmMsg.AppendLine();
                 confirmMsg.Append("允许执行吗？");
 
-                bool confirm = EditorUtility.DisplayDialog(
+                bool confirm = Utility.ShowConfirmDialog(
                     "AI 操作确认 - 批量创建文件夹",
                     confirmMsg.ToString(),
                     "确定",

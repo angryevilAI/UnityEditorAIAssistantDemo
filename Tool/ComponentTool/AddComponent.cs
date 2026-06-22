@@ -33,7 +33,8 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     return Utility.Fail("组件类型不存在");
                 }
-                var component = gameObject.AddComponent(targetType);
+                // 使用 Undo.AddComponent 替代直接 AddComponent，支持 Ctrl+Z 撤销
+                var component = Undo.AddComponent(gameObject, targetType);
                 return Utility.Success("成功为游戏对象添加组件：" + component.GetType().Name);
             }
             catch (Exception e)
