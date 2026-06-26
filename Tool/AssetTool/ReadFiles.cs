@@ -11,20 +11,17 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 批量读取文件内容
-        /// </summary>
         public async Task<string> ReadFiles(string args)
         {
             try
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("files"))
-                    return Utility.Fail("请提供 files 参数（文件列表）");
+                    return Utility.Fail("Please provide the 'files' parameter (file list).");
 
                 var filesArray = argsJson["files"] as JArray;
                 if (filesArray == null || filesArray.Count == 0)
-                    return Utility.Fail("文件列表不能为空");
+                    return Utility.Fail("The file list cannot be empty.");
 
                 List<object> results = new List<object>();
 
@@ -49,7 +46,7 @@ namespace UnityEditorAIAssistant.Tools
                             var fileObj = fileToken as JObject;
                             if (fileObj == null || !fileObj.ContainsKey("filePath"))
                             {
-                                results.Add(new { filePath = "?", success = false, error = "缺少 filePath" });
+                                results.Add(new { filePath = "?", success = false, error = "Missing filePath" });
                                 continue;
                             }
                             filePath = fileObj["filePath"].ToString();
@@ -60,12 +57,12 @@ namespace UnityEditorAIAssistant.Tools
                         string absoluteFilePath = Utility.GetSafeAbsolutePath(filePath);
                         if (absoluteFilePath == null)
                         {
-                            results.Add(new { filePath, success = false, error = "安全限制：不允许读取项目外部的文件" });
+                            results.Add(new { filePath, success = false, error = "Security restriction: cannot read files outside the project." });
                             continue;
                         }
                         if (!File.Exists(absoluteFilePath))
                         {
-                            results.Add(new { filePath, success = false, error = "文件不存在" });
+                            results.Add(new { filePath, success = false, error = "File does not exist." });
                             continue;
                         }
 
@@ -89,11 +86,11 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else if (readType == "byte")
                         {
-                            results.Add(new { filePath, success = false, error = "暂不支持按字节读取" });
+                            results.Add(new { filePath, success = false, error = "Byte reading is not yet supported." });
                         }
                         else
                         {
-                            results.Add(new { filePath, success = false, error = "请提供正确的读取类型" });
+                            results.Add(new { filePath, success = false, error = "Please provide a valid read type." });
                         }
                     }
                     catch (Exception ex)
@@ -106,7 +103,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误:{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
 

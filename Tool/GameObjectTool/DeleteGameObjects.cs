@@ -4,10 +4,11 @@ using UnityEditor;
 using System.Collections.Generic;
 using System.Text;
 using System.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class SceneTool
+    public partial class GameObjectTool
     {
         private string DeleteGameObjects(string args)
         {
@@ -16,7 +17,7 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("ids"))
                 {
-                    return Utility.Fail("游戏对象名称参数错误");
+                    return Utility.Fail("GameObject name parameter error.");
                 }
                 var ids = JArray.Parse(argsJson["ids"].ToString());
                 StringBuilder success = new StringBuilder();
@@ -27,12 +28,12 @@ namespace UnityEditorAIAssistant.Tools
                     Object obj = Utility.IdToObject((int)id);
                     if (obj == null)
                     {
-                        fail.AppendLine($"id为{(int)id}的物体不存在");
+                        fail.AppendLine($"Object with id {(int)id} does not exist.");
                         continue;
                     }
                     if (!(obj is GameObject))
                     {
-                        fail.AppendLine($"id为{(int)id}的物体不是GameObject");
+                        fail.AppendLine($"Object with id {(int)id} is not a GameObject.");
                         continue;
                     }
                     GameObject gameObject = obj as GameObject;
@@ -40,14 +41,15 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 string namesString = string.Join(", ", gameObjectList.Select(t => t.name));
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认",
-                    $"AI 助手请求删除游戏对象: '{namesString}'\n\n你确定要删除它吗？",
-                    "确定删除",
-                    "取消"
+                    LocalizationManager.Tr("dialog_gameobject_delete_go_title"),
+                    LocalizationManager.TrFormat("dialog_gameobject_delete_go_msg", namesString) + "\n\n" +
+                    LocalizationManager.Tr("dialog_gameobject_delete_go_ask"),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
                 if (!confirm)
                 {
-                    return Utility.Fail("用户在弹窗中取消了删除操作");
+                    return Utility.Fail("User cancelled deleting the GameObject(s).");
                 }
                 else
                 {
@@ -56,12 +58,12 @@ namespace UnityEditorAIAssistant.Tools
                         success.AppendLine(gameObject.name);
                         Undo.DestroyObjectImmediate(gameObject);
                     }
-                    return Utility.Success($"执行删除操作成功。成功：{success}\n失败：{fail}");
+                    return Utility.Success($"Delete operation succeeded. Success: {success}\nFailed: {fail}");
                 }
             }
             catch (System.Exception e)
             {
-                return Utility.Fail($"发生错误：{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
     }

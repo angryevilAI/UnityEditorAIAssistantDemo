@@ -4,32 +4,30 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using System.Text;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 批量移动资产，所有 AssetDatabase 操作合并后统一刷新
-        /// </summary>
         public string MoveAssets(string args)
         {
             try
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("assetMoves"))
-                    return Utility.Fail("请提供 assetMoves 参数（移动操作列表）");
+                    return Utility.Fail("Please provide the 'assetMoves' parameter (move operation list).");
 
                 var movesArray = argsJson["assetMoves"] as JArray;
                 if (movesArray == null || movesArray.Count == 0)
-                    return Utility.Fail("移动操作列表不能为空");
+                    return Utility.Fail("The move operation list cannot be empty.");
 
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
 
                 StringBuilder confirmMsg = new StringBuilder();
-                confirmMsg.AppendLine($"AI 助手请求批量移动 {movesArray.Count} 个资产:");
+                confirmMsg.AppendLine(LocalizationManager.TrFormat("dialog_asset_move_assets_msg", movesArray.Count));
                 confirmMsg.AppendLine();
                 foreach (var moveToken in movesArray)
                 {
@@ -40,17 +38,17 @@ namespace UnityEditorAIAssistant.Tools
                     confirmMsg.AppendLine($"  \u2022 {from} \u2192 {to}");
                 }
                 confirmMsg.AppendLine();
-                confirmMsg.Append("允许执行吗？");
+                confirmMsg.Append(LocalizationManager.Tr("dialog_ask_execute"));
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 批量移动",
+                    LocalizationManager.Tr("dialog_asset_move_assets_title"),
                     confirmMsg.ToString(),
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
-                    return Utility.Fail("用户取消了批量移动操作");
+                    return Utility.Fail("User cancelled the batch move operation.");
 
                 AssetDatabase.StartAssetEditing();
                 try
@@ -62,7 +60,7 @@ namespace UnityEditorAIAssistant.Tools
                             var moveObj = moveToken as JObject;
                             if (moveObj == null)
                             {
-                                resultBuilder.AppendLine($"[失败] 无效的移动操作格式");
+                                resultBuilder.AppendLine($"[Failed] Invalid move operation format.");
                                 failCount++;
                                 continue;
                             }
@@ -72,14 +70,14 @@ namespace UnityEditorAIAssistant.Tools
 
                             if (string.IsNullOrEmpty(originPath) || string.IsNullOrEmpty(targetPath))
                             {
-                                resultBuilder.AppendLine($"[跳过] 缺少 origin_path 或 target_path");
+                                resultBuilder.AppendLine($"[Skipped] Missing origin_path or target_path.");
                                 failCount++;
                                 continue;
                             }
 
                             if (!Utility.IsPathInProject(originPath))
                             {
-                                resultBuilder.AppendLine($"[跳过] {originPath} - 不允许操作项目外部");
+                                resultBuilder.AppendLine($"[Skipped] {originPath} - Not allowed to operate outside the project.");
                                 failCount++;
                                 continue;
                             }
@@ -87,7 +85,7 @@ namespace UnityEditorAIAssistant.Tools
                             string absOriginPath = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, originPath));
                             if (!File.Exists(absOriginPath) && !AssetDatabase.IsValidFolder(originPath))
                             {
-                                resultBuilder.AppendLine($"[跳过] {originPath} - 资产不存在");
+                                resultBuilder.AppendLine($"[Skipped] {originPath} - Asset does not exist.");
                                 failCount++;
                                 continue;
                             }
@@ -95,7 +93,7 @@ namespace UnityEditorAIAssistant.Tools
                             string absTargetPath = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, targetPath));
                             if (File.Exists(absTargetPath) || AssetDatabase.IsValidFolder(targetPath))
                             {
-                                resultBuilder.AppendLine($"[跳过] {targetPath} - 目标已存在");
+                                resultBuilder.AppendLine($"[Skipped] {targetPath} - Target already exists.");
                                 failCount++;
                                 continue;
                             }
@@ -110,18 +108,18 @@ namespace UnityEditorAIAssistant.Tools
                             string error = AssetDatabase.MoveAsset(originPath, targetPath);
                             if (!string.IsNullOrEmpty(error))
                             {
-                                resultBuilder.AppendLine($"[失败] {originPath} \u2192 {targetPath}: {error}");
+                                resultBuilder.AppendLine($"[Failed] {originPath} \u2192 {targetPath}: {error}");
                                 failCount++;
                             }
                             else
                             {
-                                resultBuilder.AppendLine($"[成功] {originPath} \u2192 {targetPath}");
+                                resultBuilder.AppendLine($"[Success] {originPath} \u2192 {targetPath}");
                                 successCount++;
                             }
                         }
                         catch (Exception ex)
                         {
-                            resultBuilder.AppendLine($"[失败] {ex.Message}");
+                            resultBuilder.AppendLine($"[Failed] {ex.Message}");
                             failCount++;
                         }
                     }
@@ -136,11 +134,11 @@ namespace UnityEditorAIAssistant.Tools
                     AssetModificationTracker.MarkAssetModified();
                 }
 
-                return Utility.Success($"批量移动完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder.ToString()}");
+                return Utility.Success($"Batch move completed: {successCount} succeeded, {failCount} failed.\n{resultBuilder.ToString()}");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误:{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
     }

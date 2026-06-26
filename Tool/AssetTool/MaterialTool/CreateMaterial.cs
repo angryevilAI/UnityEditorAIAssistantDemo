@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using UnityEditor;
+using UnityEditorAIAssistant.Localization;
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
@@ -15,16 +16,16 @@ namespace UnityEditorAIAssistant.Tools
                 string matPath = argsJson["path"].ToString();
                 if (String.IsNullOrEmpty(matPath))
                 {
-                    return Utility.Fail("path参数错误，必须要填入path参数");
+                    return Utility.Fail("Path parameter error: path is required.");
                 }
                 string absMatPath = Utility.GetSafeAbsolutePath(matPath);
                 if (absMatPath == null)
                 {
-                    return Utility.Fail("不允许写入外部路径！");
+                    return Utility.Fail("Not allowed to write to paths outside the project!");
                 }
                 if (File.Exists(absMatPath))
                 {
-                    return Utility.Fail($"已存在材质{matPath}");
+                    return Utility.Fail($"Material already exists at {matPath}");
                 }
                 string shaderName = argsJson["shader"].ToString();
                 Shader shader = Shader.Find(shaderName);
@@ -58,22 +59,22 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 创建材质",
-                    $"确定要创建材质吗？\n\n路径：{matPath}\nShader：{shader.name}",
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("dialog_asset_create_material_title"),
+                    $"{LocalizationManager.Tr("dialog_asset_create_material_msg")}\n\nPath: {matPath}\nShader: {shader.name}",
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
                 if (!confirm)
-                    return Utility.Fail("用户取消了创建材质操作");
+                    return Utility.Fail("User cancelled the create material operation.");
 
                 Material material = new Material(shader);
                 AssetDatabase.CreateAsset(material, matPath);
                 AssetModificationTracker.MarkAssetModified();
-                return Utility.Success($"材质球已创建并成功保存至: {matPath} (使用的Shader: {shader.name})");
+                return Utility.Success($"Material created and saved to: {matPath} (Shader: {shader.name})");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误:{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
     }

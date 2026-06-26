@@ -6,7 +6,7 @@ using System;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class SceneTool
+    public partial class GameObjectTool
     {
         public string GetIdsByName(string args)
         {
@@ -15,7 +15,7 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("name"))
                 {
-                    return Utility.Fail("参数错误：必须要包含name");
+                    return Utility.Fail("Parameter error: 'name' is required.");
                 }
                 string name = argsJson["name"].ToString();
                 List<GameObject> gameObjectList = FindGameObjects(name);
@@ -28,7 +28,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误：{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
     }

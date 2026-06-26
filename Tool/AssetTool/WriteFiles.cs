@@ -5,33 +5,30 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 批量写入文本内容到多个文件，所有文件写入完成后统一刷新。
-        /// 可以用来批量生成脚本、Shader代码或配置文件。
-        /// </summary>
         public async Task<string> WriteFiles(string args)
         {
             try
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("files"))
-                    return Utility.Fail("请提供 files 参数（文件列表）");
+                    return Utility.Fail("Please provide the 'files' parameter (file list).");
 
                 var filesArray = argsJson["files"] as JArray;
                 if (filesArray == null || filesArray.Count == 0)
-                    return Utility.Fail("文件列表不能为空");
+                    return Utility.Fail("The file list cannot be empty.");
 
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
 
                 StringBuilder confirmMsg = new StringBuilder();
-                confirmMsg.AppendLine($"AI 助手请求批量写入 {filesArray.Count} 个文件:");
+                confirmMsg.AppendLine(LocalizationManager.TrFormat("dialog_asset_write_files_msg", filesArray.Count));
                 confirmMsg.AppendLine();
                 foreach (var fileToken in filesArray)
                 {
@@ -41,17 +38,17 @@ namespace UnityEditorAIAssistant.Tools
                     confirmMsg.AppendLine($"{fp}");
                 }
                 confirmMsg.AppendLine();
-                confirmMsg.Append("允许执行吗？");
+                confirmMsg.Append(LocalizationManager.Tr("dialog_asset_write_files_ask"));
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 批量写入",
+                    LocalizationManager.Tr("dialog_asset_write_files_title"),
                     confirmMsg.ToString(),
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
-                    return Utility.Fail("用户拒绝了批量写文件操作");
+                    return Utility.Fail("User cancelled the batch write operation.");
 
                 foreach (var fileToken in filesArray)
                 {
@@ -61,7 +58,7 @@ namespace UnityEditorAIAssistant.Tools
                         if (fileObj == null || !fileObj.ContainsKey("file_path") || !fileObj.ContainsKey("content") || !fileObj.ContainsKey("write_type"))
                         {
                             failCount++;
-                            resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。缺少 file_path 或 content 参数 或 write_type 参数");
+                            resultBuilder.AppendLine($"Write operation #{successCount + failCount} failed. Missing file_path, content, or write_type parameter.");
                             continue;
                         }
 
@@ -71,7 +68,7 @@ namespace UnityEditorAIAssistant.Tools
                         if (write_type != "replace" && write_type != "overwrite")
                         {
                             failCount++;
-                            resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。write_type必须为replace和overwrite其中之一，当前为{write_type}。");
+                            resultBuilder.AppendLine($"Write operation #{successCount + failCount} failed. write_type must be 'replace' or 'overwrite', got '{write_type}'.");
                             continue;
                         }
 
@@ -79,7 +76,7 @@ namespace UnityEditorAIAssistant.Tools
                         if (absFilePath == null)
                         {
                             failCount++;
-                            resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。 {filePath} - 不允许写入项目外部");
+                            resultBuilder.AppendLine($"Write operation #{successCount + failCount} failed. {filePath} - Not allowed to write outside the project.");
                             continue;
                         }
 
@@ -91,14 +88,14 @@ namespace UnityEditorAIAssistant.Tools
                             if (!fileObj.ContainsKey("replace_content"))
                             {
                                 failCount++;
-                                resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。replace模式下必须传入replace_content参数");
+                                resultBuilder.AppendLine($"Write operation #{successCount + failCount} failed. replace mode requires 'replace_content' parameter.");
                                 continue;
                             }
 
                             if (!File.Exists(absFilePath))
                             {
                                 failCount++;
-                                resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。{filePath} 文件不存在，无法执行 replace 操作。如需创建新文件，请使用 overwrite 模式。");
+                                resultBuilder.AppendLine($"Write operation #{successCount + failCount} failed. {filePath} does not exist. Use 'overwrite' mode to create new files.");
                                 continue;
                             }
 
@@ -113,7 +110,7 @@ namespace UnityEditorAIAssistant.Tools
                             if (!originalNormText.Contains(replaceNormText))
                             {
                                 failCount++;
-                                resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。{filePath} - 无法在原文件中找到指定的 replace_content 代码块，请检查上下文缩进是否完全一致。");
+                                resultBuilder.AppendLine($"Write operation #{successCount + failCount} failed. {filePath} - Could not find the specified replace_content block in the original file. Check for indentation mismatches.");
                                 continue;
                             }
                             string newText = originalNormText.Replace(replaceNormText, content);
@@ -132,12 +129,12 @@ namespace UnityEditorAIAssistant.Tools
 #endif
                         }
                         successCount++;
-                        resultBuilder.AppendLine($"第{successCount + failCount}个写入操作成功。{filePath}");
+                        resultBuilder.AppendLine($"Write operation #{successCount + failCount} succeeded. {filePath}");
                     }
                     catch (Exception ex)
                     {
                         failCount++;
-                        resultBuilder.AppendLine($"第{successCount + failCount}个写入操作失败。 写入时发生错误: {ex.Message}");
+                        resultBuilder.AppendLine($"Write operation #{successCount + failCount} failed. Error: {ex.Message}");
                     }
                 }
 
@@ -146,11 +143,11 @@ namespace UnityEditorAIAssistant.Tools
                     AssetModificationTracker.MarkAssetModified();
                 }
 
-                return Utility.Success($"批量写入完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder}\n如果写入了C#代码一定要停止这次对话让Unity刷新资产！！！！");
+                return Utility.Success($"Batch write completed: {successCount} succeeded, {failCount} failed.\n{resultBuilder}\nIf C# code was written, you MUST stop this conversation to let Unity refresh assets!");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误:{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
     }

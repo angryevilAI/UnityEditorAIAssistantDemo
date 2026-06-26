@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.Animations;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -18,28 +19,27 @@ namespace UnityEditorAIAssistant.Tools
                 string parentStateMachineName = argsJson["parentStateMachineName"]?.ToString();
 
                 if (string.IsNullOrEmpty(controllerPath) || string.IsNullOrEmpty(stateName))
-                    return Utility.Fail("错误：缺少必填参数。");
+                    return Utility.Fail("Error: Missing required parameters.");
                 if (!controllerPath.EndsWith(".controller")) controllerPath += ".controller";
 
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-                if (controller == null) return Utility.Fail($"找不到 Controller -> {controllerPath}");
+                if (controller == null) return Utility.Fail($"Cannot find Controller -> {controllerPath}");
 
                 var layer = FindLayer(controller, layerName);
-                if (layer == null) return Utility.Fail($"找不到层 '{layerName}'");
+                if (layer == null) return Utility.Fail($"Cannot find layer '{layerName}'");
 
                 var sm = string.IsNullOrEmpty(parentStateMachineName) ? layer.stateMachine : FindSubStateMachine(layer.stateMachine, parentStateMachineName);
-                if (sm == null) return Utility.Fail("找不到状态机");
+                if (sm == null) return Utility.Fail("Cannot find state machine");
 
                 AnimatorState state = null;
                 foreach (var s in sm.states) { if (s.state.name == stateName) { state = s.state; break; } }
-                if (state == null) return Utility.Fail($"在 '{sm.name}' 中找不到状态 '{stateName}'");
+                if (state == null) return Utility.Fail($"Cannot find state '{stateName}' in '{sm.name}'");
 
                 if (!(state.motion is BlendTree blendTree))
-                    return Utility.Fail($"状态 '{stateName}' 的 Motion 不是 Blend Tree");
+                    return Utility.Fail($"State '{stateName}' does not have a Blend Tree motion.");
 
                 string changes = "";
 
-                // 修改混合类型
                 if (argsJson["blendType"] != null)
                 {
                     string typeStr = argsJson["blendType"].ToString();
@@ -50,42 +50,39 @@ namespace UnityEditorAIAssistant.Tools
                         case "SimpleDirectional2D": newType = BlendTreeType.SimpleDirectional2D; break;
                         case "FreeformDirectional2D": newType = BlendTreeType.FreeformDirectional2D; break;
                         case "FreeformCartesian2D": newType = BlendTreeType.FreeformCartesian2D; break;
-                        default: return Utility.Fail($"未知混合类型 '{typeStr}'");
+                        default: return Utility.Fail($"Unknown blend type '{typeStr}'");
                     }
-                    changes += $"\n  混合类型: {blendTree.blendType} -> {newType}";
+                    changes += $"\n  Blend type: {blendTree.blendType} -> {newType}";
                     blendTree.blendType = newType;
                 }
 
                 bool is2D = blendTree.blendType != BlendTreeType.Simple1D;
 
-                // 修改混合参数
                 if (argsJson["blendParameter"] != null)
                 {
                     string v = argsJson["blendParameter"].ToString();
                     if (!string.IsNullOrEmpty(v))
                     {
-                        changes += $"\n  参数: {blendTree.blendParameter} -> {v}";
+                        changes += $"\n  Parameter: {blendTree.blendParameter} -> {v}";
                         blendTree.blendParameter = v;
                     }
                 }
                 if (argsJson["blendParameterY"] != null)
                 {
                     string v = argsJson["blendParameterY"].ToString();
-                    changes += $"\n  参数Y: {blendTree.blendParameterY} -> {v}";
+                    changes += $"\n  ParameterY: {blendTree.blendParameterY} -> {v}";
                     blendTree.blendParameterY = v;
                 }
 
-                // 自动阈值
                 if (argsJson["useAutomaticThresholds"] != null)
                 {
                     bool v = (bool)argsJson["useAutomaticThresholds"];
-                    changes += $"\n  自动阈值: {blendTree.useAutomaticThresholds} -> {v}";
+                    changes += $"\n  Auto thresholds: {blendTree.useAutomaticThresholds} -> {v}";
                     blendTree.useAutomaticThresholds = v;
                 }
 
                 int originalChildCount = blendTree.children.Length;
 
-                // 替换所有子动画
                 if (argsJson["children"] != null && argsJson["children"].Type == JTokenType.Array)
                 {
                     var children = (JArray)argsJson["children"];
@@ -109,7 +106,7 @@ namespace UnityEditorAIAssistant.Tools
                         {
                             clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(motionPath);
                         }
-                        if (clip == null) return Utility.Fail($"找不到动画剪辑 -> {motionPath}");
+                        if (clip == null) return Utility.Fail($"Cannot find animation clip -> {motionPath}");
 
                         if (is2D) blendTree.AddChild(clip, new Vector2(threshold, thresholdY));
                         else blendTree.AddChild(clip, threshold);
@@ -117,10 +114,9 @@ namespace UnityEditorAIAssistant.Tools
                         if (threshold > maxT) maxT = threshold;
                     }
                     blendTree.minThreshold = minT; blendTree.maxThreshold = maxT;
-                    changes += $"\n  子动画: {originalChildCount} 个 -> {children.Count} 个（替换）";
+                    changes += $"\n  Children: {originalChildCount} -> {children.Count} (replaced)";
                 }
 
-                // 追加子动画
                 if (argsJson["addChildren"] != null && argsJson["addChildren"].Type == JTokenType.Array)
                 {
                     var addChildren = (JArray)argsJson["addChildren"];
@@ -142,26 +138,30 @@ namespace UnityEditorAIAssistant.Tools
                         {
                             clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(motionPath);
                         }
-                        if (clip == null) return Utility.Fail($"找不到动画剪辑 -> {motionPath}");
+                        if (clip == null) return Utility.Fail($"Cannot find animation clip -> {motionPath}");
 
                         if (is2D) blendTree.AddChild(clip, new Vector2(threshold, thresholdY));
                         else blendTree.AddChild(clip, threshold);
                         added++;
                     }
-                    changes += $"\n  追加子动画: {added} 个";
+                    changes += $"\n  Added children: {added}";
                 }
 
                 if (string.IsNullOrEmpty(changes))
-                    return Utility.Fail("未指定要修改的属性。");
+                    return Utility.Fail("No properties specified to modify.");
 
-                if (!Utility.ShowConfirmDialog("修改 Blend Tree", $"确定修改状态 '{stateName}' 的 Blend Tree？\n{changes}", "确定", "取消"))
-                    return Utility.Success("已取消。");
+                if (!Utility.ShowConfirmDialog(
+                    LocalizationManager.Tr("dialog_animator_set_blendtree_title"),
+                    LocalizationManager.TrFormat("dialog_animator_set_blendtree_msg", stateName) + "\n" + changes,
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")))
+                    return Utility.Fail("User cancelled modifying the Blend Tree.");
 
                 EditorUtility.SetDirty(controller);
                 AssetTool.AssetModificationTracker.MarkAssetModified();
-                return Utility.Success($"已修改 Blend Tree:{changes}");
+                return Utility.Success($"Modified Blend Tree:{changes}");
             }
-            catch (System.Exception e) { return Utility.Fail($"修改 Blend Tree 时出错: {e.Message}"); }
+            catch (System.Exception e) { return Utility.Fail($"Error modifying Blend Tree: {e.Message}"); }
         }
     }
 }

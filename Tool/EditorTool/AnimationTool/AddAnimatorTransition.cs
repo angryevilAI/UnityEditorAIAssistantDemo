@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.Animations;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -21,52 +22,54 @@ namespace UnityEditorAIAssistant.Tools
                 string toStateMachine = argsJson["toStateMachine"]?.ToString();
                 float duration = argsJson["duration"] != null ? (float)argsJson["duration"] : 0.25f;
 
-                if (string.IsNullOrEmpty(controllerPath)) return Utility.Fail("缺少 controllerPath");
+                if (string.IsNullOrEmpty(controllerPath)) return Utility.Fail("Missing controllerPath");
                 bool hasTo = !string.IsNullOrEmpty(toState) || !string.IsNullOrEmpty(toStateMachine);
-                if (!hasTo) return Utility.Fail("必须指定 toState 或 toStateMachine");
-                if (transitionType == "normal" && string.IsNullOrEmpty(fromState)) return Utility.Fail("normal 类型需要 fromState");
+                if (!hasTo) return Utility.Fail("Must specify toState or toStateMachine");
+                if (transitionType == "normal" && string.IsNullOrEmpty(fromState)) return Utility.Fail("normal type requires fromState");
 
                 bool isExit = toState == "(Exit)";
 
                 if (!controllerPath.EndsWith(".controller")) controllerPath += ".controller";
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-                if (controller == null) return Utility.Fail($"找不到 Controller -> {controllerPath}");
+                if (controller == null) return Utility.Fail($"Cannot find Controller -> {controllerPath}");
 
                 var layer = FindLayer(controller, layerName);
-                if (layer == null) return Utility.Fail($"找不到层 '{layerName}'");
+                if (layer == null) return Utility.Fail($"Cannot find layer '{layerName}'");
 
                 var sm = string.IsNullOrEmpty(parentStateMachineName) ? layer.stateMachine : FindSubStateMachine(layer.stateMachine, parentStateMachineName);
-                if (sm == null) return Utility.Fail("找不到状态机");
+                if (sm == null) return Utility.Fail("Cannot find state machine");
 
                 string typeLabel = transitionType == "normal" ? "" : transitionType == "anyState" ? "Any State -> " : "Entry -> ";
-                string targetDesc = !string.IsNullOrEmpty(toStateMachine) ? $"子状态机({toStateMachine})" : (isExit ? "(Exit)" : $"状态({toState})");
+                string targetDesc = !string.IsNullOrEmpty(toStateMachine) ? LocalizationManager.TrFormat("transition_target_subsm", toStateMachine) : (isExit ? "(Exit)" : LocalizationManager.TrFormat("transition_target_state", toState));
 
-                // 查找目标（Exit 不需要查找）
                 AnimatorState destState = null;
                 AnimatorStateMachine destSM = null;
                 if (!string.IsNullOrEmpty(toStateMachine))
                 {
                     destSM = FindSubStateMachine(layer.stateMachine, toStateMachine);
-                    if (destSM == null) return Utility.Fail($"找不到子状态机 '{toStateMachine}'");
+                    if (destSM == null) return Utility.Fail($"Cannot find sub-state machine '{toStateMachine}'");
                 }
                 else if (!isExit)
                 {
-                    // 先在当前状态机查找，找不到则递归搜索所有子状态机
                     foreach (var s in sm.states) { if (s.state.name == toState) { destState = s.state; break; } }
                     if (destState == null)
                         destState = FindStateInStateMachine(layer.stateMachine, toState);
                     if (destState == null)
-                        return Utility.Fail($"找不到状态 '{toState}'");
+                        return Utility.Fail($"Cannot find state '{toState}'");
                 }
 
-                if (!Utility.ShowConfirmDialog("添加过渡", $"确定添加 {typeLabel}{targetDesc} 的过渡？", "确定", "取消"))
-                    return Utility.Success("已取消。");
+                if (!Utility.ShowConfirmDialog(
+                    LocalizationManager.Tr("dialog_animator_add_transition_title"),
+                    LocalizationManager.TrFormat("dialog_animator_add_transition_msg", typeLabel, targetDesc),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")))
+                    return Utility.Fail("User cancelled adding the transition.");
 
                 if (transitionType == "normal")
                 {
                     AnimatorState fromAnimState = null;
                     foreach (var s in sm.states) { if (s.state.name == fromState) { fromAnimState = s.state; break; } }
-                    if (fromAnimState == null) return Utility.Fail($"找不到起始状态 '{fromState}'");
+                    if (fromAnimState == null) return Utility.Fail($"Cannot find source state '{fromState}'");
 
                     AnimatorStateTransition t;
                     if (destSM != null) t = fromAnimState.AddTransition(destSM);
@@ -96,12 +99,11 @@ namespace UnityEditorAIAssistant.Tools
 
                 EditorUtility.SetDirty(controller);
                 AssetTool.AssetModificationTracker.MarkAssetModified();
-                return Utility.Success($"已添加 {typeLabel}{targetDesc} 的过渡");
+                return Utility.Success($"Added {typeLabel}{targetDesc} transition");
             }
-            catch (System.Exception e) { return Utility.Fail($"添加过渡时出错: {e.Message}"); }
+            catch (System.Exception e) { return Utility.Fail($"Error adding transition: {e.Message}"); }
         }
 
-        // 递归在状态机及其子状态机中查找指定名称的状态
         private AnimatorState FindStateInStateMachine(AnimatorStateMachine sm, string stateName)
         {
             foreach (var s in sm.states) { if (s.state.name == stateName) return s.state; }

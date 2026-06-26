@@ -1,21 +1,22 @@
 using UnityEngine;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class SceneTool
+    public partial class GameObjectTool
     {
         private string CreatePrimitive(string args)
         {
             var argsJson = JObject.Parse(args);
             if (!argsJson.ContainsKey("name"))
             {
-                return Utility.Fail("游戏对象名称参数错误");
+                return Utility.Fail("GameObject name parameter error.");
             }
             if (!argsJson.ContainsKey("type"))
             {
-                return Utility.Fail("游戏对象类型参数错误");
+                return Utility.Fail("GameObject type parameter error.");
             }
             string name = argsJson["name"].ToString();
             string type = argsJson["type"].ToString();
@@ -30,7 +31,7 @@ namespace UnityEditorAIAssistant.Tools
                 posArray = localPosition.Type == JTokenType.String ? JArray.Parse(localPosition.ToString()) : localPosition as JArray;
                 if (posArray == null || posArray.Count != 3)
                 {
-                    return Utility.Fail("游戏对象位置参数错误,格式应为 [x, y, z]");
+                    return Utility.Fail("GameObject position parameter error, format should be [x, y, z].");
                 }
             }
             if (argsJson.TryGetValue("local_rotation", out JToken localRotation))
@@ -38,7 +39,7 @@ namespace UnityEditorAIAssistant.Tools
                 rotArray = localRotation.Type == JTokenType.String ? JArray.Parse(localRotation.ToString()) : localRotation as JArray;
                 if (rotArray == null || rotArray.Count != 3)
                 {
-                    return Utility.Fail("游戏对象旋转参数错误,格式应为 [x, y, z]");
+                    return Utility.Fail("GameObject rotation parameter error, format should be [x, y, z].");
                 }
             }
             if (argsJson.TryGetValue("local_scale", out JToken localScale))
@@ -46,7 +47,7 @@ namespace UnityEditorAIAssistant.Tools
                 scaleArray = localScale.Type == JTokenType.String ? JArray.Parse(localScale.ToString()) : localScale as JArray;
                 if (scaleArray == null || scaleArray.Count != 3)
                 {
-                    return Utility.Fail("游戏对象缩放参数错误,格式应为 [x, y, z]");
+                    return Utility.Fail("GameObject scale parameter error, format should be [x, y, z].");
                 }
             }
             if (argsJson.TryGetValue("tag", out JToken tagToken))
@@ -57,7 +58,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 catch
                 {
-                    return Utility.Fail("游戏对象标签参数错误");
+                    return Utility.Fail("GameObject tag parameter error.");
                 }
             }
             if (argsJson.TryGetValue("layer", out JToken layerToken))
@@ -68,7 +69,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 catch
                 {
-                    return Utility.Fail("游戏对象层级参数错误,游戏对象层级不存在或不是整数");
+                    return Utility.Fail("GameObject layer parameter error: layer is not an integer or does not exist.");
                 }
             }
             if (argsJson.TryGetValue("parent_id", out JToken targetParent))
@@ -85,16 +86,28 @@ namespace UnityEditorAIAssistant.Tools
                         Object parentObject = Utility.IdToObject(parentId);
                         if (parentObject == null)
                         {
-                            return Utility.Fail($"id为{parentId}的父对象不存在");
+                            return Utility.Fail($"Parent object with id {parentId} does not exist.");
                         }
                         if(!(parentObject is GameObject))
                         {
-                            return Utility.Fail($"id为{parentId}的物体不是GameObject");
+                            return Utility.Fail($"Object with id {parentId} is not a GameObject.");
                         }
                         parent = parentObject as GameObject;
                     }
                 }
             }
+            bool confirm = Utility.ShowConfirmDialog(
+                LocalizationManager.Tr("dialog_gameobject_create_primitive_title"),
+                LocalizationManager.TrFormat("dialog_gameobject_create_primitive_msg", name, type) + "\n\n" +
+                LocalizationManager.Tr("dialog_ask_execute"),
+                LocalizationManager.Tr("btn_ok"),
+                LocalizationManager.Tr("btn_cancel")
+            );
+            if (!confirm)
+            {
+                return Utility.Fail("User cancelled creating the primitive.");
+            }
+
             try
             {
                 GameObject obj;
@@ -119,7 +132,7 @@ namespace UnityEditorAIAssistant.Tools
                         obj = GameObject.CreatePrimitive(PrimitiveType.Quad);
                         break;
                     default:
-                        return Utility.Fail("不支持的基元类型");
+                        return Utility.Fail("Unsupported primitive type.");
                 }
                 Undo.RegisterCreatedObjectUndo(obj, "AI Create Primitive");
                 obj.name = name;
@@ -141,11 +154,11 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     obj.transform.localScale = new Vector3(float.Parse(scaleArray[0].ToString()), float.Parse(scaleArray[1].ToString()), float.Parse(scaleArray[2].ToString()));
                 }
-                return Utility.Success($"成功创建了游戏对象: {name}");
+                return Utility.Success($"Successfully created GameObject: {name}");
             }
             catch (System.Exception e)
             {
-                return Utility.Fail($"创建游戏对象失败: {e.Message}");
+                return Utility.Fail($"Failed to create GameObject: {e.Message}");
             }
         }
     }

@@ -12,16 +12,16 @@ namespace UnityEditorAIAssistant.Tools
                 DateTime now = DateTime.Now;
                 string format = "yyyy-MM-dd HH:mm:ss";          
                 string timeStr = now.ToString(format);
-                string result = $"当前本地时间: {timeStr}\n";
-                result += $"日期: {now:yyyy-MM-dd}\n";
-                result += $"时间: {now:HH:mm:ss}\n";
-                result += $"星期: {now:dddd}\n";
+                string result = $"Current local time: {timeStr}\n";
+                result += $"Date: {now:yyyy-MM-dd}\n";
+                result += $"Time: {now:HH:mm:ss}\n";
+                result += $"Day: {now:dddd}\n";
                 
                 return Utility.Success(result);
             }
             catch (Exception e)
             {
-                return Utility.Fail($"获取本地时间出错: {e.Message}");
+                return Utility.Fail($"Error getting local time: {e.Message}");
             }
         }
     }

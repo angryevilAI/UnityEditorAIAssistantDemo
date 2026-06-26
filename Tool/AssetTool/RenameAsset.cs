@@ -3,15 +3,12 @@ using UnityEditor;
 using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 重命名指定资产（文件或文件夹）。
-        /// 使用 AssetDatabase.RenameAsset 实现。
-        /// </summary>
         public string RenameAsset(string args)
         {
             try
@@ -19,64 +16,56 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
 
                 if (!argsJson.ContainsKey("path") || !argsJson.ContainsKey("new_name"))
-                    return Utility.Fail("请提供 path（资产路径）和 new_name（新名称）参数");
+                    return Utility.Fail("Please provide 'path' (asset path) and 'new_name' (new name) parameters.");
 
                 string assetPath = argsJson["path"].ToString().Replace("\\", "/");
                 string newName = argsJson["new_name"].ToString();
 
                 if (string.IsNullOrEmpty(assetPath))
-                    return Utility.Fail("资产路径不能为空");
+                    return Utility.Fail("Asset path cannot be empty.");
 
                 if (string.IsNullOrEmpty(newName))
-                    return Utility.Fail("新名称不能为空");
+                    return Utility.Fail("New name cannot be empty.");
 
-                // 安全检查：路径必须在项目内
                 if (!Utility.IsPathInProject(assetPath))
-                    return Utility.Fail("不允许操作项目外部的文件");
+                    return Utility.Fail("Not allowed to operate on files outside the project.");
 
-                // 检查资产是否存在
                 UnityEngine.Object obj = AssetDatabase.LoadMainAssetAtPath(assetPath);
                 if (obj == null)
-                    return Utility.Fail($"找不到指定资产: {assetPath}");
+                    return Utility.Fail($"Asset not found: {assetPath}");
 
-                // 检查新名称是否包含非法字符
                 if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                    return Utility.Fail("新名称包含非法字符");
+                    return Utility.Fail("New name contains invalid characters.");
 
-                // 确认对话框
-                string assetType = AssetDatabase.IsValidFolder(assetPath) ? "文件夹" : "文件";
+                string assetType = AssetDatabase.IsValidFolder(assetPath) ? LocalizationManager.Tr("type_folder") : LocalizationManager.Tr("type_file");
                 string oldName = Path.GetFileName(assetPath);
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 重命名资产",
-                    $"AI 助手请求重命名{assetType}:\n\n" +
-                    $"  原名称: {oldName}\n" +
-                    $"  新名称: {newName}\n\n" +
-                    $"路径: {assetPath}\n\n" +
-                    "确定要重命名吗？",
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("dialog_asset_rename_title"),
+                    LocalizationManager.TrFormat("dialog_asset_rename_msg", assetType) + "\n\n" +
+                    LocalizationManager.TrFormat("dialog_asset_rename_detail", oldName, newName, assetPath) + "\n\n" +
+                    LocalizationManager.Tr("dialog_asset_rename_ask"),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
-                    return Utility.Fail("用户取消了重命名操作");
+                    return Utility.Fail("User cancelled renaming the asset.");
 
-                // 执行重命名
                 string error = AssetDatabase.RenameAsset(assetPath, newName);
 
                 if (!string.IsNullOrEmpty(error))
-                    return Utility.Fail($"重命名失败: {error}");
+                    return Utility.Fail($"Rename failed: {error}");
 
-                // 获取新路径
                 string parentDir = Path.GetDirectoryName(assetPath).Replace("\\", "/");
                 string extension = Path.GetExtension(assetPath);
                 string newPath = $"{parentDir}/{newName}{extension}";
 
                 AssetModificationTracker.MarkAssetModified();
-                return Utility.Success($"成功重命名{assetType}: {oldName} -> {newName} (新路径: {newPath})");
+                return Utility.Success($"Successfully renamed {assetType}: {oldName} -> {newName} (New path: {newPath})");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"重命名资产时发生错误: {e.Message}");
+                return Utility.Fail($"Error renaming asset: {e.Message}");
             }
         }
     }

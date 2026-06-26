@@ -4,50 +4,50 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using System.Text;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 批量删除资产，所有 AssetDatabase 操作合并后统一刷新
-        /// </summary>
         public string DeleteAssets(string args)
         {
             try
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("assetPaths"))
-                    return Utility.Fail("请提供 assetPaths 参数（资产路径列表）");
+                    return Utility.Fail("Please provide the 'assetPaths' parameter (asset path list).");
 
                 var pathsArray = argsJson["assetPaths"] as JArray;
                 if (pathsArray == null || pathsArray.Count == 0)
-                    return Utility.Fail("资产路径列表不能为空");
+                    return Utility.Fail("The asset path list cannot be empty.");
 
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
 
                 StringBuilder confirmMsg = new StringBuilder();
-                confirmMsg.AppendLine($"AI 助手请求批量删除 {pathsArray.Count} 个资产:");
+                confirmMsg.AppendLine(LocalizationManager.TrFormat("dialog_asset_delete_assets_msg", pathsArray.Count));
                 confirmMsg.AppendLine();
                 foreach (var pathToken in pathsArray)
                 {
                     string path = pathToken.ToString();
-                    confirmMsg.AppendLine($"  \u2022 {path}");
+                    confirmMsg.AppendLine($" {path}");
                 }
                 confirmMsg.AppendLine();
-                confirmMsg.Append("警告：这将永久删除这些资产！\n确定要删除吗？");
+                confirmMsg.Append(LocalizationManager.Tr("dialog_asset_delete_assets_warn"));
+                confirmMsg.AppendLine();
+                confirmMsg.Append(LocalizationManager.Tr("dialog_asset_delete_assets_ask"));
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 批量删除",
+                    LocalizationManager.Tr("dialog_asset_delete_assets_title"),
                     confirmMsg.ToString(),
-                    "确定删除",
-                    "取消"
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
-                    return Utility.Fail("用户取消了批量删除操作");
+                    return Utility.Fail("User cancelled the batch delete operation.");
 
                 foreach (var pathToken in pathsArray)
                 {
@@ -57,7 +57,7 @@ namespace UnityEditorAIAssistant.Tools
 
                         if (!Utility.IsPathInProject(assetPath))
                         {
-                            resultBuilder.AppendLine($"[跳过] {assetPath} - 不允许操作项目外部");
+                            resultBuilder.AppendLine($"[Skipped] {assetPath} - Not allowed to operate outside the project.");
                             failCount++;
                             continue;
                         }
@@ -65,7 +65,7 @@ namespace UnityEditorAIAssistant.Tools
                         string absPath = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, assetPath));
                         if (!File.Exists(absPath) && !AssetDatabase.IsValidFolder(assetPath))
                         {
-                            resultBuilder.AppendLine($"[跳过] {assetPath} - 资产不存在");
+                            resultBuilder.AppendLine($"[Skipped] {assetPath} - Asset does not exist.");
                             failCount++;
                             continue;
                         }
@@ -73,18 +73,18 @@ namespace UnityEditorAIAssistant.Tools
                         bool success = AssetDatabase.MoveAssetToTrash(assetPath);
                         if (success)
                         {
-                            resultBuilder.AppendLine($"[成功] {assetPath}");
+                            resultBuilder.AppendLine($"[Success] {assetPath}");
                             successCount++;
                         }
                         else
                         {
-                            resultBuilder.AppendLine($"[失败] {assetPath}");
+                            resultBuilder.AppendLine($"[Failed] {assetPath}");
                             failCount++;
                         }
                     }
                     catch (Exception ex)
                     {
-                        resultBuilder.AppendLine($"[失败] {ex.Message}");
+                        resultBuilder.AppendLine($"[Failed] {ex.Message}");
                         failCount++;
                     }
                 }
@@ -94,11 +94,11 @@ namespace UnityEditorAIAssistant.Tools
                     AssetModificationTracker.MarkAssetModified();
                 }
 
-                return Utility.Success($"批量删除完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder}\n 如果删除了C#代码，或者删除的文件夹里包含C#代码，一定要停止这次对话让Unity刷新资产！！！！");
+                return Utility.Success($"Batch delete completed: {successCount} succeeded, {failCount} failed.\n{resultBuilder}\nIf C# code was deleted, you MUST stop this conversation to let Unity refresh assets!");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误:{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
     }

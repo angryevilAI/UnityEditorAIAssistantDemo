@@ -10,12 +10,6 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 获取材质信息，支持场景物体上的材质或项目中的材质资产。
-        /// target 参数说明：
-        ///   - 以 "Assets/" 开头且以 ".mat" 结尾：视为材质资产路径
-        ///   - 否则：视为场景游戏对象 ID
-        /// </summary>
         public string GetMaterialInfo(string args)
         {
             try
@@ -24,7 +18,7 @@ namespace UnityEditorAIAssistant.Tools
                 string target = argsJson["target"]?.ToString();
 
                 if (string.IsNullOrEmpty(target))
-                    return Utility.Fail("请提供 target 参数（材质资产路径 或 场景游戏对象ID）");
+                    return Utility.Fail("Please provide a 'target' parameter (material asset path or scene GameObject ID).");
 
                 Material mat = null;
                 string sourceDesc = "";
@@ -34,30 +28,30 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     mat = AssetDatabase.LoadAssetAtPath<Material>(target);
                     if (mat == null)
-                        return Utility.Fail($"找不到材质资产: {target}");
-                    sourceDesc = $"材质资产路径: {target}";
+                        return Utility.Fail($"Material not found: {target}");
+                    sourceDesc = $"Material asset path: {target}";
                 }
                 else
                 {
                     if (!int.TryParse(target, out int id))
-                        return Utility.Fail("target 参数格式错误：请传入材质资产路径（如 'Assets/MyMat.mat'）或场景游戏对象 ID");
+                        return Utility.Fail("Target parameter format error: provide a material asset path (e.g. 'Assets/MyMat.mat') or a scene GameObject ID.");
 
                     UnityEngine.Object obj = Utility.IdToObject(id);
                     if (obj == null)
-                        return Utility.Fail($"id 为 {id} 的对象不存在");
+                        return Utility.Fail($"Object with id {id} does not exist.");
                     if (!(obj is GameObject gameObject))
-                        return Utility.Fail($"id 为 {id} 的对象不是 GameObject");
+                        return Utility.Fail($"Object with id {id} is not a GameObject.");
 
                     Renderer renderer = gameObject.GetComponent<Renderer>();
                     if (renderer == null)
-                        return Utility.Fail($"GameObject '{gameObject.name}' 上没有 Renderer 组件");
+                        return Utility.Fail($"GameObject '{gameObject.name}' has no Renderer component.");
 
                     mat = renderer.sharedMaterial;
                     if (mat == null)
-                        return Utility.Fail($"GameObject '{gameObject.name}' 的 Renderer 上没有材质");
+                        return Utility.Fail($"GameObject '{gameObject.name}' has no material on its Renderer.");
 
                     sourceObjectId = id;
-                    sourceDesc = $"场景物体: {gameObject.name} (ID: {id})";
+                    sourceDesc = $"Scene object: {gameObject.name} (ID: {id})";
                 }
 
                 var info = new Dictionary<string, object>
@@ -78,7 +72,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (Exception e)
             {
-                return Utility.Fail($"获取材质信息时发生错误：{e.Message}");
+                return Utility.Fail($"Error getting material info: {e.Message}");
             }
         }
 
@@ -167,7 +161,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 catch
                 {
-                    propInfo["value"] = "<获取失败>";
+                    propInfo["value"] = "<fetch failed>";
                 }
 
                 properties.Add(propInfo);

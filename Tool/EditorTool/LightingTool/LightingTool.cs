@@ -4,6 +4,7 @@ using System;
 using System.Reflection;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -37,14 +38,14 @@ namespace UnityEditorAIAssistant.Tools
                 var status = new
                 {
                     is_baking = isRunning,
-                    progress = isRunning ? Math.Round(progress * 100, 1) + "%" : "无"
+                    progress = isRunning ? Math.Round(progress * 100, 1) + "%" : "None"
                 };
 
                 return Utility.Success(Newtonsoft.Json.JsonConvert.SerializeObject(status));
             }
             catch (Exception e)
             {
-                return Utility.Fail($"获取光照状态失败: {e.Message}");
+                return Utility.Fail($"Failed to get lighting status: {e.Message}");
             }
         }
 
@@ -54,27 +55,27 @@ namespace UnityEditorAIAssistant.Tools
             {
                 if (Lightmapping.isRunning)
                 {
-                    return Utility.Fail("光照烘焙正在进行中，请勿重复启动。");
+                    return Utility.Fail("Light baking is already in progress.");
                 }
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认",
-                    "确定要开始异步烘焙场景光照吗？",
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("dialog_lighting_bake_title"),
+                    LocalizationManager.Tr("dialog_lighting_bake_msg"),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
                 {
-                    return Utility.Fail("用户取消了烘焙操作。");
+                    return Utility.Fail("User cancelled the bake operation.");
                 }
 
                 Lightmapping.BakeAsync();
-                return Utility.Success("已开始异步烘焙光照。");
+                return Utility.Success("Started asynchronous light baking.");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"启动烘焙失败: {e.Message}");
+                return Utility.Fail($"Failed to start baking: {e.Message}");
             }
         }
 
@@ -84,27 +85,27 @@ namespace UnityEditorAIAssistant.Tools
             {
                 if (!Lightmapping.isRunning)
                 {
-                    return Utility.Fail("当前没有正在进行的烘焙。");
+                    return Utility.Fail("No baking is currently in progress.");
                 }
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认",
-                    "确定要取消正在进行的烘焙吗？",
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("dialog_lighting_bake_title"),
+                    LocalizationManager.Tr("dialog_lighting_cancel_bake_msg"),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
                 {
-                    return Utility.Fail("用户取消了操作。");
+                    return Utility.Fail("User cancelled canceling the bake.");
                 }
 
                 Lightmapping.Cancel();
-                return Utility.Success("已取消光照烘焙。");
+                return Utility.Success("Cancelled light baking.");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"取消烘焙失败: {e.Message}");
+                return Utility.Fail($"Failed to cancel baking: {e.Message}");
             }
         }
 
@@ -113,23 +114,23 @@ namespace UnityEditorAIAssistant.Tools
             try
             {
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认",
-                    "确定要清除当前场景的所有光照贴图数据吗？\n此操作不可撤销。",
-                    "确定清除",
-                    "取消"
+                    LocalizationManager.Tr("dialog_lighting_bake_title"),
+                    LocalizationManager.Tr("dialog_lighting_clear_msg"),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
                 {
-                    return Utility.Fail("用户取消了清除操作。");
+                    return Utility.Fail("User cancelled clearing lightmap data.");
                 }
 
                 Lightmapping.Clear();
-                return Utility.Success("已清除当前场景的光照贴图数据。");
+                return Utility.Success("Cleared lightmap data for the current scene.");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"清除光照数据失败: {e.Message}");
+                return Utility.Fail($"Failed to clear lighting data: {e.Message}");
             }
         }
 
@@ -138,23 +139,23 @@ namespace UnityEditorAIAssistant.Tools
             try
             {
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认",
-                    "确定要打开 Lighting 窗口吗？",
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("dialog_lighting_bake_title"),
+                    LocalizationManager.Tr("dialog_lighting_open_msg"),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
                 {
-                    return Utility.Fail("用户取消了操作。");
+                    return Utility.Fail("User cancelled opening the Lighting window.");
                 }
 
                 EditorApplication.ExecuteMenuItem("Window/Rendering/Lighting");
-                return Utility.Success("已打开 Lighting 窗口。");
+                return Utility.Success("Opened Lighting window.");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"打开 Lighting 窗口失败: {e.Message}");
+                return Utility.Fail($"Failed to open Lighting window: {e.Message}");
             }
         }
 
@@ -168,31 +169,31 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (string.IsNullOrEmpty(propertyName) || string.IsNullOrEmpty(valueStr))
                 {
-                    return Utility.Fail("参数错误：必须提供 property 和 value");
+                    return Utility.Fail("Parameter error: 'property' and 'value' are required.");
                 }
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认",
-                    $"确定要将 LightingSettings.{propertyName} 设置为 {valueStr} 吗？",
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("dialog_lighting_bake_title"),
+                    LocalizationManager.TrFormat("dialog_lighting_set_msg", propertyName, valueStr),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
                 {
-                    return Utility.Fail("用户取消了操作。");
+                    return Utility.Fail("User cancelled setting the lighting parameter.");
                 }
 
                 var settings = Lightmapping.lightingSettings;
                 if (settings == null)
                 {
-                    return Utility.Fail("当前场景没有 LightingSettings，请在 Lighting 窗口中先创建。");
+                    return Utility.Fail("Current scene has no LightingSettings. Please create one in the Lighting window first.");
                 }
 
                 PropertyInfo propInfo = typeof(LightingSettings).GetProperty(propertyName, BindingFlags.Public | BindingFlags.Instance);
                 if (propInfo == null)
                 {
-                    return Utility.Fail($"在 LightingSettings 中找不到名为 '{propertyName}' 的属性。");
+                    return Utility.Fail($"Cannot find property '{propertyName}' in LightingSettings.");
                 }
 
                 Type targetType = propInfo.PropertyType;
@@ -220,18 +221,18 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 else
                 {
-                    return Utility.Fail($"不支持的属性类型: {targetType.Name}，仅支持 bool/int/float/枚举/string。");
+                    return Utility.Fail($"Unsupported property type: {targetType.Name}. Supported: bool/int/float/enum/string.");
                 }
 
                 Undo.RecordObject(settings, $"AI Set LightingSetting.{propertyName}");
                 propInfo.SetValue(settings, parsedValue);
                 EditorUtility.SetDirty(settings);
 
-                return Utility.Success($"已将 LightingSettings.{propertyName} 设置为 {valueStr}");
+                return Utility.Success($"Set LightingSettings.{propertyName} to {valueStr}");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"设置 Lighting 参数失败: {e.Message}");
+                return Utility.Fail($"Failed to set lighting parameter: {e.Message}");
             }
         }
     }

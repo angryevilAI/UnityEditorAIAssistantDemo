@@ -4,49 +4,47 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using System.Text;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 批量创建文件夹，所有 AssetDatabase 操作合并后统一刷新
-        /// </summary>
         public string CreateDirectories(string args)
         {
             try
             {
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("paths"))
-                    return Utility.Fail("请提供 paths 参数（文件夹路径列表）");
+                    return Utility.Fail("Please provide the 'paths' parameter (folder path list).");
 
                 var pathsArray = argsJson["paths"] as JArray;
                 if (pathsArray == null || pathsArray.Count == 0)
-                    return Utility.Fail("文件夹路径列表不能为空");
+                    return Utility.Fail("The folder path list cannot be empty.");
 
                 StringBuilder resultBuilder = new StringBuilder();
                 int successCount = 0;
                 int failCount = 0;
 
                 StringBuilder confirmMsg = new StringBuilder();
-                confirmMsg.AppendLine($"AI 助手请求批量创建 {pathsArray.Count} 个文件夹:");
+                confirmMsg.AppendLine(LocalizationManager.TrFormat("dialog_asset_create_dirs_msg", pathsArray.Count));
                 confirmMsg.AppendLine();
                 foreach (var pathToken in pathsArray)
                 {
                     confirmMsg.AppendLine($"  \u2022 {pathToken}");
                 }
                 confirmMsg.AppendLine();
-                confirmMsg.Append("允许执行吗？");
+                confirmMsg.Append(LocalizationManager.Tr("dialog_ask_execute"));
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 批量创建文件夹",
+                    LocalizationManager.Tr("dialog_asset_create_dirs_title"),
                     confirmMsg.ToString(),
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
 
                 if (!confirm)
-                    return Utility.Fail("用户拒绝了批量创建文件夹操作");
+                    return Utility.Fail("User cancelled the batch folder creation operation.");
 
                 AssetDatabase.StartAssetEditing();
                 try
@@ -59,14 +57,14 @@ namespace UnityEditorAIAssistant.Tools
 
                             if (!Utility.IsPathInProject(path))
                             {
-                                resultBuilder.AppendLine($"[跳过] {path} - 只能在 Assets 目录下创建");
+                                resultBuilder.AppendLine($"[Skipped] {path} - Can only create folders under Assets.");
                                 failCount++;
                                 continue;
                             }
 
                             if (AssetDatabase.IsValidFolder(path))
                             {
-                                resultBuilder.AppendLine($"[跳过] {path} - 已存在");
+                                resultBuilder.AppendLine($"[Skipped] {path} - Already exists.");
                                 failCount++;
                                 continue;
                             }
@@ -82,18 +80,18 @@ namespace UnityEditorAIAssistant.Tools
                             string guid = AssetDatabase.CreateFolder(parentPath, folderName);
                             if (string.IsNullOrEmpty(guid))
                             {
-                                resultBuilder.AppendLine($"[失败] {path}");
+                                resultBuilder.AppendLine($"[Failed] {path}");
                                 failCount++;
                             }
                             else
                             {
-                                resultBuilder.AppendLine($"[成功] {path}");
+                                resultBuilder.AppendLine($"[Success] {path}");
                                 successCount++;
                             }
                         }
                         catch (Exception ex)
                         {
-                            resultBuilder.AppendLine($"[失败] {ex.Message}");
+                            resultBuilder.AppendLine($"[Failed] {ex.Message}");
                             failCount++;
                         }
                     }
@@ -108,11 +106,11 @@ namespace UnityEditorAIAssistant.Tools
                     AssetModificationTracker.MarkAssetModified();
                 }
 
-                return Utility.Success($"批量创建文件夹完成: 成功 {successCount} 个, 失败 {failCount} 个\n{resultBuilder.ToString()}");
+                return Utility.Success($"Batch folder creation completed: {successCount} succeeded, {failCount} failed.\n{resultBuilder.ToString()}");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误:{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
 

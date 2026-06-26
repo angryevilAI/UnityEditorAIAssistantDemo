@@ -4,6 +4,7 @@ using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
 using System.Text;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -25,16 +26,16 @@ namespace UnityEditorAIAssistant.Tools
                 string refTypeStr = argsJson["reference_type"].ToString();
 
                 UnityEngine.Object targetObj = GetObject(targetPath, targetIsAsset);
-                if (targetObj == null) return Utility.Fail($"找不到目标对象: {targetPath}");
+                if (targetObj == null) return Utility.Fail($"Cannot find target object: {targetPath}");
 
                 Type compType = Utility.FindType(componentName);
-                if (compType == null) return Utility.Fail($"找不到组件类型: {componentName}");
+                if (compType == null) return Utility.Fail($"Cannot find component type: {componentName}");
 
                 UnityEngine.Object targetComp = null;
                 if (targetObj is GameObject targetGo)
                 {
                     targetComp = targetGo.GetComponent(compType);
-                    if (targetComp == null) return Utility.Fail($"对象 '{targetPath}' 上没有组件 '{componentName}'");
+                    if (targetComp == null) return Utility.Fail($"Object '{targetPath}' does not have component '{componentName}'.");
                 }
                 else if (targetObj.GetType() == compType || targetObj.GetType().IsSubclassOf(compType))
                 {
@@ -42,11 +43,11 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 else
                 {
-                    return Utility.Fail($"目标类型不匹配，无法获取 {componentName}");
+                    return Utility.Fail($"Target type mismatch, cannot get {componentName}.");
                 }
 
                 UnityEngine.Object refObj = GetObject(refPath, refIsAsset);
-                if (refObj == null) return Utility.Fail($"找不到引用对象: {refPath}");
+                if (refObj == null) return Utility.Fail($"Cannot find reference object: {refPath}");
 
                 UnityEngine.Object refValue = null;
                 Type refType = Utility.FindType(refTypeStr);
@@ -58,24 +59,26 @@ namespace UnityEditorAIAssistant.Tools
                 else if (refObj is GameObject refGo && refType != null)
                 {
                     refValue = refGo.GetComponent(refType);
-                    if (refValue == null) return Utility.Fail($"引用对象 '{refPath}' 上没有组件 '{refTypeStr}'");
+                    if (refValue == null) return Utility.Fail($"Reference object '{refPath}' does not have component '{refTypeStr}'.");
                 }
 
-                if (refValue == null) return Utility.Fail($"无法将 '{refPath}' 转换为 '{refTypeStr}' 引用。");
+                if (refValue == null) return Utility.Fail($"Cannot convert '{refPath}' to '{refTypeStr}' reference.");
 
-                // 确认弹窗
-                string targetDesc = targetIsAsset ? $"资产({targetPath})" : $"场景对象(ID:{targetPath})";
-                string refDesc = refIsAsset ? $"资产({refPath})" : $"场景对象(ID:{refPath})";
+                string targetDesc = targetIsAsset ? LocalizationManager.TrFormat("desc_asset", targetPath) : LocalizationManager.TrFormat("desc_scene_obj", targetPath);
+                string refDesc = refIsAsset ? LocalizationManager.TrFormat("desc_asset", refPath) : LocalizationManager.TrFormat("desc_scene_obj", refPath);
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 设置引用",
-                    $"确定要将以下引用赋值吗？\n\n目标：{targetDesc}\n组件：{componentName}\n字段：{propertyName}\n引用值：{refDesc} ({refTypeStr})",
-                    "确定",
-                    "取消"
+                    LocalizationManager.Tr("dialog_component_set_reference_title"),
+                    LocalizationManager.Tr("dialog_component_set_reference_msg") + "\n\n" +
+                    LocalizationManager.TrFormat("dialog_component_set_reference_target", targetDesc) + "\n" +
+                    LocalizationManager.TrFormat("dialog_component_set_reference_component", componentName) + "\n" +
+                    LocalizationManager.TrFormat("dialog_component_set_reference_field", propertyName) + "\n" +
+                    LocalizationManager.TrFormat("dialog_component_set_reference_value", refDesc, refTypeStr),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
                 if (!confirm)
-                    return Utility.Fail("用户取消了设置引用操作");
+                    return Utility.Fail("User cancelled the set reference operation.");
 
-                // 先记录 Undo，再通过 SerializedObject 修改，支持 Ctrl+Z 撤销
                 Undo.RecordObject(targetComp, "AI Set Reference");
 
                 SerializedObject so = new SerializedObject(targetComp);
@@ -83,12 +86,12 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (prop == null)
                 {
-                    return Utility.Fail($"在 {componentName} 中找不到名为 '{propertyName}' 的序列化字段。");
+                    return Utility.Fail($"Cannot find serialized field '{propertyName}' in {componentName}.");
                 }
 
                 if (prop.propertyType != SerializedPropertyType.ObjectReference)
                 {
-                    return Utility.Fail($"字段 '{propertyName}' 不是对象引用类型。当前类型: {prop.propertyType}。");
+                    return Utility.Fail($"Field '{propertyName}' is not an object reference type. Current type: {prop.propertyType}.");
                 }
 
                 prop.objectReferenceValue = refValue;
@@ -99,11 +102,11 @@ namespace UnityEditorAIAssistant.Tools
                     EditorUtility.SetDirty(targetComp);
                     AssetDatabase.SaveAssets();
                 }
-                return Utility.Success($"成功将 {targetPath} ({componentName}.{propertyName}) 的引用设置为了 {refPath} ({refTypeStr})");
+                return Utility.Success($"Successfully set {targetPath} ({componentName}.{propertyName}) reference to {refPath} ({refTypeStr})");
             }
             catch(Exception e)
             {
-                return Utility.Fail($"设置组件引用失败: {e.Message}\n{e.StackTrace}");
+                return Utility.Fail($"Failed to set component reference: {e.Message}\n{e.StackTrace}");
             }
         }
 

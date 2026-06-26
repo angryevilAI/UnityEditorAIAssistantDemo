@@ -30,7 +30,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 if(assetList.Count == 0)
                 {
-                    return Utility.Success("当前没有在 Project 面板中选中任何资产。");
+                    return Utility.Success("No asset is currently selected in the Project panel.");
                 }
                 else
                 {
@@ -39,7 +39,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch(Exception e)
             {
-                return Utility.Fail("获取选中资产信息时发生错误：" + e.Message);
+                return Utility.Fail("Error getting selected asset info: " + e.Message);
             }
         }
     }

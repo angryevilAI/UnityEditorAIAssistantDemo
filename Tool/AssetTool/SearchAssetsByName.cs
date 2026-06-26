@@ -10,10 +10,6 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 通过资产名称在项目中搜索匹配的资产路径。
-        /// 支持同名资产，会返回所有匹配结果。
-        /// </summary>
         public string SearchAssetsByName(string args)
         {
             try
@@ -22,7 +18,7 @@ namespace UnityEditorAIAssistant.Tools
                 string searchName = argsJson["name"]?.ToString();
 
                 if (string.IsNullOrEmpty(searchName))
-                    return Utility.Fail("请提供要搜索的资产名称");
+                    return Utility.Fail("Please provide the asset name to search for.");
 
                 string[] guids = AssetDatabase.FindAssets(searchName);
 
@@ -48,11 +44,11 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 if (results.Count == 0)
-                    return Utility.Success(JsonConvert.SerializeObject(new { message = $"未找到名为 '{searchName}' 的资产", count = 0 }));
+                    return Utility.Success(JsonConvert.SerializeObject(new { message = $"No assets found named '{searchName}'.", count = 0 }));
 
                 var resultObj = new
                 {
-                    message = $"找到 {results.Count} 个名为 '{searchName}' 的资产",
+                    message = $"Found {results.Count} asset(s) named '{searchName}'.",
                     count = results.Count,
                     results = results
                 };
@@ -61,7 +57,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (Exception e)
             {
-                return Utility.Fail($"搜索资产时发生错误：{e.Message}");
+                return Utility.Fail($"Error searching for assets: {e.Message}");
             }
         }
     }

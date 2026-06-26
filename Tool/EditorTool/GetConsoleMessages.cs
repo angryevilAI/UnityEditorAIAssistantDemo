@@ -26,7 +26,7 @@ namespace UnityEditorAIAssistant.Tools
                 Type logEntryType = Type.GetType("UnityEditor.LogEntry, UnityEditor.dll");
 
                 if (logEntriesType == null || logEntryType == null)
-                    return Utility.Fail("获取日志失败：当前 Unity 版本无法通过反射找到 LogEntries 内部类。");
+                    return Utility.Fail("Failed to get logs: Unable to find LogEntries internal class via reflection for this Unity version.");
 
                 MethodInfo getCountMethod = logEntriesType.GetMethod("GetCount", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
                 MethodInfo getEntryMethod = logEntriesType.GetMethod("GetEntryInternal", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
@@ -37,7 +37,7 @@ namespace UnityEditorAIAssistant.Tools
                 MethodInfo endGettingMethod = logEntriesType.GetMethod("EndGettingEntries", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 
                 if (getCountMethod == null || getEntryMethod == null)
-                    return Utility.Fail("获取日志失败：无法找到 LogEntries 的内部方法。");
+                    return Utility.Fail("Failed to get logs: Cannot find internal LogEntries methods.");
 
                 if (startGettingMethod != null)
                     startGettingMethod.Invoke(null, null);
@@ -47,12 +47,11 @@ namespace UnityEditorAIAssistant.Tools
                 if (totalCount == 0)
                 {
                     if (endGettingMethod != null) endGettingMethod.Invoke(null, null);
-                    return Utility.Success("控制台当前为空，没有日志。");
+                    return Utility.Success("Console is currently empty, no logs.");
                 }
 
                 object logEntryInstance = Activator.CreateInstance(logEntryType);
 
-                // 查找字段：兼容 Unity 2022 (condition) 和 Unity 6000 (message)
                 string[] possibleConditionFields = { "condition", "message", "logString", "logMessage", "msg", "text" };
                 string[] possibleModeFields = { "mode", "type", "logType", "severity" };
 
@@ -72,9 +71,9 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 if (conditionField == null)
-                    return Utility.Fail("获取日志失败：无法找到日志内容字段。");
+                    return Utility.Fail("Failed to get logs: Cannot find log content field.");
                 if (modeField == null)
-                    return Utility.Fail("获取日志失败：无法找到日志类型字段。");
+                    return Utility.Fail("Failed to get logs: Cannot find log type field.");
 
                 StringBuilder result = new StringBuilder();
                 int fetchedCount = 0;
@@ -103,10 +102,10 @@ namespace UnityEditorAIAssistant.Tools
 
                     if (errorsOnly && !isError) continue;
 
-                    string prefix = isError ? "[错误/异常]" : isWarning ? "[警告]" : "[普通]";
+                    string prefix = isError ? "[Error/Exception]" : isWarning ? "[Warning]" : "[Info]";
 
                     if (message != null && message.Length > 500)
-                        message = message.Substring(0, 500) + "...(已截断)";
+                        message = message.Substring(0, 500) + "...(truncated)";
 
                     result.AppendLine($"{prefix} {message}");
                     fetchedCount++;
@@ -115,13 +114,13 @@ namespace UnityEditorAIAssistant.Tools
                 if (endGettingMethod != null)
                     endGettingMethod.Invoke(null, null);
 
-                if (result.Length == 0) return Utility.Success("没有找到符合条件的日志。");
+                if (result.Length == 0) return Utility.Success("No matching logs found.");
 
                 return Utility.Success(result.ToString());
             }
             catch (Exception e)
             {
-                return Utility.Fail($"获取控制台信息时发生工具内部错误: {e.Message}");
+                return Utility.Fail($"Internal error getting console info: {e.Message}");
             }
         }
     }

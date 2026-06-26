@@ -3,41 +3,28 @@ using UnityEditor;
 using System;
 using System.IO;
 using Newtonsoft.Json;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
     public static class Utility
     {
-        /// <summary>
-        /// 是否已确认本轮所有操作（跳过后续弹窗确认）
-        /// </summary>
         public static bool ConfirmAllRemaining { get; set; } = false;
 
-        /// <summary>
-        /// 重置确认全部标记（每轮新对话开始时调用）
-        /// </summary>
         public static void ResetConfirmAllFlag()
         {
             ConfirmAllRemaining = false;
         }
 
-        /// <summary>
-        /// 显示带有"确认本轮所有操作"选项的弹窗。
-        /// 如果 ConfirmAllRemaining 为 true，则直接返回 true 不弹窗。
-        /// </summary>
-        /// <param name="title">弹窗标题</param>
-        /// <param name="message">弹窗消息</param>
-        /// <param name="okText">确认按钮文本</param>
-        /// <param name="cancelText">取消按钮文本</param>
-        /// <param name="allText">"确认本轮所有操作"按钮文本</param>
-        /// <returns>true=确认执行, false=取消</returns>
-        public static bool ShowConfirmDialog(string title, string message, string okText, string cancelText, string allText = "确认本轮所有操作")
+        public static bool ShowConfirmDialog(string title, string message, string okText, string cancelText, string allText = null)
         {
             if (ConfirmAllRemaining)
                 return true;
 
+            if (string.IsNullOrEmpty(allText))
+                allText = LocalizationManager.Tr("confirm_all_operations");
+
             int result = EditorUtility.DisplayDialogComplex(title, message, okText, cancelText, allText);
-            // DisplayDialogComplex 返回值: 0=第一个按钮(确定), 1=第二个按钮(取消), 2=第三个按钮(附加)
             if (result == 0)
                 return true;
             else if (result == 2)
@@ -49,14 +36,8 @@ namespace UnityEditorAIAssistant.Tools
                 return false;
         }
 
-        /// <summary>
-        /// 返回成功状态的 JSON 结果
-        /// </summary>
         public static string Success(string content) => JsonConvert.SerializeObject(new { state = "success", content });
 
-        /// <summary>
-        /// 返回失败状态的 JSON 结果
-        /// </summary>
         public static string Fail(string content) => JsonConvert.SerializeObject(new { state = "fail", content });
 
         public static UnityEngine.Object IdToObject(int id)

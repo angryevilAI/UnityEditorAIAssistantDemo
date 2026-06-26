@@ -14,7 +14,7 @@ namespace UnityEditorAIAssistant.Tools
             bool canUseWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE", false);
             if(!canUseWebSearch)
             {
-                return Utility.Fail("不允许联网搜索。");
+                return Utility.Fail("Web search is not enabled.");
             }
             try
             {
@@ -23,7 +23,7 @@ namespace UnityEditorAIAssistant.Tools
                 
                 if(string.IsNullOrEmpty(url))
                 {
-                    return Utility.Fail("错误: 请提供要访问的 URL");
+                    return Utility.Fail("Error: Please provide a URL to fetch.");
                 }
 
                 int timeout = argsJson["timeout"]?.ToObject<int>() ?? 15;
@@ -34,7 +34,7 @@ namespace UnityEditorAIAssistant.Tools
                     httpClient.Timeout = TimeSpan.FromSeconds(timeout);
                     httpClient.DefaultRequestHeaders.Add("User-Agent", userAgent);
                     
-                    Debug.Log($"正在访问: {url}");
+                    Debug.Log($"Fetching: {url}");
                     var response = await httpClient.GetAsync(url);
                     
                     if (response.IsSuccessStatusCode)
@@ -44,29 +44,29 @@ namespace UnityEditorAIAssistant.Tools
                         int maxLength = argsJson["max_length"]?.ToObject<int>() ?? 5000;
                         if (content.Length > maxLength)
                         {
-                            content = content.Substring(0, maxLength) + $"\n\n... (内容过长，已截断，总长度 {content.Length} 字符)";
+                            content = content.Substring(0, maxLength) + $"\n\n... (content too long, truncated. Total length: {content.Length} chars)";
                         }
                         
-                        string result = $"成功访问: {url}\n";
-                        result += $"状态码: {(int)response.StatusCode}\n";
-                        result += $"内容长度: {content.Length} 字符\n\n";
+                        string result = $"Successfully fetched: {url}\n";
+                        result += $"Status code: {(int)response.StatusCode}\n";
+                        result += $"Content length: {content.Length} chars\n\n";
                         result += content;
                         
                         return Utility.Success(result);
                     }
                     else
                     {
-                        return Utility.Fail($"访问失败: HTTP {(int)response.StatusCode} - {response.ReasonPhrase}");
+                        return Utility.Fail($"Fetch failed: HTTP {(int)response.StatusCode} - {response.ReasonPhrase}");
                     }
                 }
             }
             catch (TaskCanceledException)
             {
-                return Utility.Fail("请求超时，目标网站响应太慢或不响应");
+                return Utility.Fail("Request timed out. The target website is too slow or not responding.");
             }
             catch (Exception e)
             {
-                return Utility.Fail($"访问网页出错: {e.Message}");
+                return Utility.Fail($"Error fetching URL: {e.Message}");
             }
         }
     }

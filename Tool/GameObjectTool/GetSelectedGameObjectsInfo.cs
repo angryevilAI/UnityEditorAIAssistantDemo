@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class SceneTool
+    public partial class GameObjectTool
     {
         private string GetSelectedGameObjectsInfo(string args)
         {
@@ -37,7 +37,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (System.Exception e)
             {
-                return Utility.Fail("获取对象信息失败：" + e.Message);
+                return Utility.Fail("Failed to get object info: " + e.Message);
             }
         }
     }

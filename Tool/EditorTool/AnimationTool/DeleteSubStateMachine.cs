@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.Animations;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -18,32 +19,36 @@ namespace UnityEditorAIAssistant.Tools
                 string parentStateMachineName = argsJson["parentStateMachineName"]?.ToString();
 
                 if (string.IsNullOrEmpty(controllerPath) || string.IsNullOrEmpty(name))
-                    return Utility.Fail("错误：缺少必填参数。");
+                    return Utility.Fail("Error: Missing required parameters.");
                 if (!controllerPath.EndsWith(".controller")) controllerPath += ".controller";
 
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-                if (controller == null) return Utility.Fail($"找不到 Controller -> {controllerPath}");
+                if (controller == null) return Utility.Fail($"Cannot find Controller -> {controllerPath}");
 
                 var layer = FindLayer(controller, layerName);
-                if (layer == null) return Utility.Fail($"找不到层 '{layerName}'");
+                if (layer == null) return Utility.Fail($"Cannot find layer '{layerName}'");
 
                 var parentSM = string.IsNullOrEmpty(parentStateMachineName) ? layer.stateMachine : FindSubStateMachine(layer.stateMachine, parentStateMachineName);
-                if (parentSM == null) return Utility.Fail($"找不到父状态机");
+                if (parentSM == null) return Utility.Fail($"Cannot find parent state machine");
 
                 AnimatorStateMachine targetSM = null;
                 foreach (var sub in parentSM.stateMachines) { if (sub.stateMachine.name == name) { targetSM = sub.stateMachine; break; } }
-                if (targetSM == null) return Utility.Fail($"在 '{parentSM.name}' 中找不到子状态机 '{name}'");
+                if (targetSM == null) return Utility.Fail($"Cannot find sub-state machine '{name}' in '{parentSM.name}'");
 
-                if (!Utility.ShowConfirmDialog("删除子状态机", $"确定删除子状态机 '{name}'？\nController: {controllerPath}\n层: {layerName}\n父状态机: {parentSM.name}", "确定删除", "取消"))
-                    return Utility.Success("已取消。");
+                if (!Utility.ShowConfirmDialog(
+                    LocalizationManager.Tr("dialog_animator_delete_subsm_title"),
+                    LocalizationManager.TrFormat("dialog_animator_delete_subsm_msg", name, controllerPath, layerName, parentSM.name),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")))
+                    return Utility.Fail("User cancelled deleting the sub-state machine.");
 
                 parentSM.RemoveStateMachine(targetSM);
                 Object.DestroyImmediate(targetSM, true);
                 EditorUtility.SetDirty(controller);
                 AssetTool.AssetModificationTracker.MarkAssetModified();
-                return Utility.Success($"已删除子状态机 '{name}'");
+                return Utility.Success($"Deleted sub-state machine '{name}'");
             }
-            catch (System.Exception e) { return Utility.Fail($"删除子状态机时出错: {e.Message}"); }
+            catch (System.Exception e) { return Utility.Fail($"Error deleting sub-state machine: {e.Message}"); }
         }
     }
 }

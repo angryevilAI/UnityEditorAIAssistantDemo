@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.Animations;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -16,22 +17,26 @@ namespace UnityEditorAIAssistant.Tools
                 string layerName = argsJson["layerName"]?.ToString();
 
                 if (string.IsNullOrEmpty(controllerPath) || string.IsNullOrEmpty(layerName))
-                    return Utility.Fail("错误：缺少必填参数。");
+                    return Utility.Fail("Error: Missing required parameters.");
                 if (!controllerPath.EndsWith(".controller")) controllerPath += ".controller";
 
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-                if (controller == null) return Utility.Fail($"找不到 Controller -> {controllerPath}");
+                if (controller == null) return Utility.Fail($"Cannot find Controller -> {controllerPath}");
 
                 if (layerName == "Base Layer")
-                    return Utility.Fail("错误：不能删除 Base Layer。");
+                    return Utility.Fail("Error: Cannot delete Base Layer.");
 
                 var layers = controller.layers;
                 int targetIndex = -1;
                 for (int i = 0; i < layers.Length; i++) { if (layers[i].name == layerName) { targetIndex = i; break; } }
-                if (targetIndex < 0) return Utility.Fail($"找不到图层 '{layerName}'");
+                if (targetIndex < 0) return Utility.Fail($"Cannot find layer '{layerName}'");
 
-                if (!Utility.ShowConfirmDialog("删除图层", $"确定删除图层 '{layerName}'？\nController: {controllerPath}\n（该操作不可撤销）", "确定删除", "取消"))
-                    return Utility.Success("已取消。");
+                if (!Utility.ShowConfirmDialog(
+                    LocalizationManager.Tr("dialog_animator_delete_layer_title"),
+                    LocalizationManager.TrFormat("dialog_animator_delete_layer_msg", layerName, controllerPath),
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")))
+                    return Utility.Fail("User cancelled deleting the layer.");
 
                 var list = new System.Collections.Generic.List<AnimatorControllerLayer>(layers);
                 var removedLayer = list[targetIndex];
@@ -43,9 +48,9 @@ namespace UnityEditorAIAssistant.Tools
 
                 EditorUtility.SetDirty(controller);
                 AssetTool.AssetModificationTracker.MarkAssetModified();
-                return Utility.Success($"已删除图层 '{layerName}'");
+                return Utility.Success($"Deleted layer '{layerName}'");
             }
-            catch (System.Exception e) { return Utility.Fail($"删除图层时出错: {e.Message}"); }
+            catch (System.Exception e) { return Utility.Fail($"Error deleting layer: {e.Message}"); }
         }
 
         private AnimatorControllerLayer FindLayer(AnimatorController controller, string name)

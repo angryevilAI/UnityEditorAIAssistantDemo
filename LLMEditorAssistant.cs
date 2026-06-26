@@ -66,6 +66,8 @@ namespace UnityEditorAIAssistant
         // 对话历史持久化文件路径
         private string _contextFilePath => Path.Combine(Application.dataPath, "../Library/LLM_Context.json");
 
+        private bool _ReloadAssembliesIsLocked = false;
+
         /// <summary>
         /// 构造函数：加载保存的配置，初始化系统消息，订阅资产修改事件并注册内置工具。
         /// </summary>
@@ -91,7 +93,7 @@ namespace UnityEditorAIAssistant
                     "如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。" +
                     "当你写入文件后，需要停止对话让Unity编辑器刷新资产。")
             });
-            var toolRegister = new Tools.ToolRegister();
+            var toolRegister = new ToolRegister();
             toolRegister.RegisterEditorTools(this);
         }
 
@@ -101,9 +103,14 @@ namespace UnityEditorAIAssistant
         /// </summary>
         public void Dispose()
         {
-            Tools.AssetTool.AssetModificationTracker.OnAssetModified -= OnAssetModified;
+            AssetTool.AssetModificationTracker.OnAssetModified -= OnAssetModified;
             _cancellationTokenSource?.Dispose();
             SaveSettings();
+            if (_ReloadAssembliesIsLocked)
+            {
+                EditorApplication.UnlockReloadAssemblies();
+                _ReloadAssembliesIsLocked = false;
+            }
         }
 
         /// <summary>
@@ -289,12 +296,29 @@ namespace UnityEditorAIAssistant
         /// <param name="toolCallCount">当前工具调用深度，用于限制递归</param>
         private async Task GetLLMResponseAsync(Message[] messages, int toolCallCount = 0)
         {
+            if (toolCallCount == 0)
+            {
+                if (!_ReloadAssembliesIsLocked)
+                {
+                    EditorApplication.LockReloadAssemblies();
+                    _ReloadAssembliesIsLocked = true;
+                }
+            }
             try
             {
                 // 构建请求消息：系统消息 + 对话消息
                 List<Message> messageList = new List<Message>();
                 messageList.AddRange(_systemMessageList);
-                messageList.AddRange(messages);
+                // 过滤掉空的 assistant 消息，防止 API 因空消息而报 400 错误
+                var filteredMessages = new List<Message>();
+                foreach (var msg in messages)
+                {
+                    if (msg.role == "assistant" && string.IsNullOrEmpty(msg.content) &&
+                        (msg.tool_calls == null || msg.tool_calls.Length == 0))
+                        continue;
+                    filteredMessages.Add(msg);
+                }
+                messageList.AddRange(filteredMessages);
                 Message streamingPlaceholder = null;
 
                 _streamingContentBuilder.Clear();
@@ -390,6 +414,13 @@ namespace UnityEditorAIAssistant
                         if (choice.finish_reason == "stop")
                         {
                             // 正常结束
+                            // 流式模式下，如果占位消息内容仍为空且无 tool_calls，则从 MessageList 中移除，防止被持久化
+                            if (Config.EnableStream && streamingPlaceholder != null &&
+                                string.IsNullOrEmpty(streamingPlaceholder.content) &&
+                                (streamingPlaceholder.tool_calls == null || streamingPlaceholder.tool_calls.Length == 0))
+                            {
+                                MessageList.Remove(streamingPlaceholder);
+                            }
                             OnResponseCompleted?.Invoke(choice.message.content ?? "");
                             OnDataChanged?.Invoke();
                             SaveSettings();
@@ -438,6 +469,12 @@ namespace UnityEditorAIAssistant
                     IsRequesting = false;
                     _cancellationTokenSource?.Dispose();
                     _cancellationTokenSource = null;
+
+                    if(_ReloadAssembliesIsLocked)
+                    {
+                        EditorApplication.UnlockReloadAssemblies();
+                        _ReloadAssembliesIsLocked = false;
+                    }
                     // 如果请求过程中有资产被修改，刷新资产数据库并通知 UI 重新编译后继续
                     if (_pendingAssetRefresh)
                     {

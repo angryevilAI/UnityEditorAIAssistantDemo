@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.Animations;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -20,19 +21,17 @@ namespace UnityEditorAIAssistant.Tools
                 string defaultStateName = argsJson["defaultStateName"]?.ToString();
 
                 if (string.IsNullOrEmpty(controllerPath))
-                    return Utility.Fail("错误：缺少必填参数 controllerPath。");
+                    return Utility.Fail("Error: Missing required parameter 'controllerPath'.");
                 if (string.IsNullOrEmpty(name))
-                    return Utility.Fail("错误：缺少必填参数 name（子状态机名称）。");
+                    return Utility.Fail("Error: Missing required parameter 'name' (sub-state machine name).");
 
                 if (!controllerPath.EndsWith(".controller"))
                     controllerPath += ".controller";
 
-                // 加载 Controller
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
                 if (controller == null)
-                    return Utility.Fail($"错误：找不到指定路径的 Animator Controller -> {controllerPath}");
+                    return Utility.Fail($"Error: Cannot find Animator Controller at -> {controllerPath}");
 
-                // 查找目标层
                 AnimatorControllerLayer targetLayer = null;
                 int layerIndex = -1;
                 var layers = controller.layers;
@@ -47,50 +46,42 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 if (targetLayer == null)
-                    return Utility.Fail($"错误：找不到名为 '{layerName}' 的层。可用层: {string.Join(", ", System.Array.ConvertAll(layers, l => l.name))}");
+                    return Utility.Fail($"Error: Cannot find layer '{layerName}'. Available layers: {string.Join(", ", System.Array.ConvertAll(layers, l => l.name))}");
 
-                // 查找父状态机
                 AnimatorStateMachine parentSM = targetLayer.stateMachine;
                 if (!string.IsNullOrEmpty(parentStateMachineName))
                 {
                     parentSM = FindSubStateMachine(targetLayer.stateMachine, parentStateMachineName);
                     if (parentSM == null)
-                        return Utility.Fail($"错误：在层 '{layerName}' 中找不到名为 '{parentStateMachineName}' 的状态机。");
+                        return Utility.Fail($"Error: Cannot find state machine '{parentStateMachineName}' in layer '{layerName}'.");
                 }
 
-                // 检查是否已存在同名子状态机
                 var existingSubSMs = parentSM.stateMachines;
                 foreach (var sub in existingSubSMs)
                 {
                     if (sub.stateMachine.name == name)
-                        return Utility.Fail($"错误：在状态机 '{parentSM.name}' 中已存在名为 '{name}' 的子状态机。");
+                        return Utility.Fail($"Error: A sub-state machine named '{name}' already exists in state machine '{parentSM.name}'.");
                 }
 
-                // 弹出确认对话框
-                string confirmMessage = $"确定要在以下位置添加子状态机吗？\n\n" +
-                    $"Controller：{controllerPath}\n" +
-                    $"层：{layerName}\n" +
-                    $"父状态机：{parentSM.name}\n" +
-                    $"子状态机名称：{name}";
+                string confirmMessage = LocalizationManager.Tr("dialog_animator_add_subsm_msg") + "\n\n" +
+                    LocalizationManager.TrFormat("dialog_animator_add_subsm_detail", controllerPath, layerName, parentSM.name, name);
 
                 if (!string.IsNullOrEmpty(defaultStateName))
-                    confirmMessage += $"\n默认状态：{defaultStateName}";
+                    confirmMessage += LocalizationManager.TrFormat("dialog_animator_add_subsm_default", defaultStateName);
 
                 bool confirmed = Utility.ShowConfirmDialog(
-                    "添加子状态机",
+                    LocalizationManager.Tr("dialog_animator_add_subsm_title"),
                     confirmMessage,
-                    "确定",
-                    "取消");
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel"));
 
                 if (!confirmed)
-                    return Utility.Success("用户已取消添加子状态机。");
+                    return Utility.Fail("User cancelled adding sub-state machine.");
 
-                // 创建子状态机
                 var newSubSM = parentSM.AddStateMachine(name, Vector3.zero);
                 if (newSubSM == null)
-                    return Utility.Fail($"错误：创建子状态机 '{name}' 失败。");
+                    return Utility.Fail($"Error: Failed to create sub-state machine '{name}'.");
 
-                // 设置默认状态（如果指定）
                 if (!string.IsNullOrEmpty(defaultStateName))
                 {
                     var states = newSubSM.states;
@@ -107,26 +98,23 @@ namespace UnityEditorAIAssistant.Tools
                 EditorUtility.SetDirty(controller);
                 AssetTool.AssetModificationTracker.MarkAssetModified();
 
-                string resultMsg = $"成功添加子状态机！\n" +
-                    $"• Controller：{controllerPath}\n" +
-                    $"• 层：{layerName}\n" +
-                    $"• 父状态机：{parentSM.name}\n" +
-                    $"• 子状态机：{name}";
+                string resultMsg = $"Successfully added sub-state machine!\n" +
+                    $" Controller: {controllerPath}\n" +
+                    $" Layer: {layerName}\n" +
+                    $" Parent SM: {parentSM.name}\n" +
+                    $" Sub-SM: {name}";
 
                 if (!string.IsNullOrEmpty(defaultStateName))
-                    resultMsg += $"\n• 默认状态：{defaultStateName}";
+                    resultMsg += $"\n Default state: {defaultStateName}";
 
                 return Utility.Success(resultMsg);
             }
             catch (System.Exception e)
             {
-                return Utility.Fail($"添加子状态机时发生内部错误: {e.Message}\n{e.StackTrace}");
+                return Utility.Fail($"Internal error adding sub-state machine: {e.Message}\n{e.StackTrace}");
             }
         }
 
-        /// <summary>
-        /// 递归查找子状态机
-        /// </summary>
         private AnimatorStateMachine FindSubStateMachine(AnimatorStateMachine root, string name)
         {
             if (root.name == name)

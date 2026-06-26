@@ -3,10 +3,11 @@ using Newtonsoft.Json.Linq;
 using UnityEditor;
 using System;
 using System.Text;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class SceneTool
+    public partial class GameObjectTool
     {
         private string AlterGameObject(string args)
         {
@@ -17,40 +18,39 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (!argsJson.ContainsKey("id"))
                 {
-                    return Utility.Fail("参数错误:必须要传入id");
+                    return Utility.Fail("Parameter error: 'id' is required.");
                 }
                 int id = int.Parse(argsJson["id"].ToString());
                 var obj = Utility.IdToObject(id);
                 if (obj == null)
                 {
-                    return Utility.Fail($"id为{id}的对象不存在");
+                    return Utility.Fail($"Object with id {id} does not exist.");
                 }
                 if (!(obj is GameObject gameObject))
                 {
-                    return Utility.Fail($"id为{id}的物体不是GameObject!");
+                    return Utility.Fail($"Object with id {id} is not a GameObject!");
                 }
 
-                // 构建修改摘要
                 StringBuilder summary = new StringBuilder();
-                summary.AppendLine($"确定要修改游戏对象 '{gameObject.name}' 吗？");
+                summary.AppendLine(LocalizationManager.TrFormat("dialog_gameobject_alter_go_msg", gameObject.name));
                 summary.AppendLine();
-                if (argsJson.ContainsKey("new_name")) summary.AppendLine($"• 重命名: -> {argsJson["new_name"]}");
-                if (argsJson.ContainsKey("parent_id")) summary.AppendLine($"• 修改父对象");
-                if (argsJson.ContainsKey("local_position")) summary.AppendLine($"• 修改位置");
-                if (argsJson.ContainsKey("local_rotation")) summary.AppendLine($"• 修改旋转");
-                if (argsJson.ContainsKey("local_scale")) summary.AppendLine($"• 修改缩放");
-                if (argsJson.ContainsKey("active")) summary.AppendLine($"• 修改激活状态 -> {argsJson["active"]}");
-                if (argsJson.ContainsKey("tag")) summary.AppendLine($"• 修改标签 -> {argsJson["tag"]}");
-                if (argsJson.ContainsKey("layer")) summary.AppendLine($"• 修改层级 -> {argsJson["layer"]}");
+                if (argsJson.ContainsKey("new_name")) summary.AppendLine($" Rename: -> {argsJson["new_name"]}");
+                if (argsJson.ContainsKey("parent_id")) summary.AppendLine($" Change parent");
+                if (argsJson.ContainsKey("local_position")) summary.AppendLine($" Change position");
+                if (argsJson.ContainsKey("local_rotation")) summary.AppendLine($" Change rotation");
+                if (argsJson.ContainsKey("local_scale")) summary.AppendLine($" Change scale");
+                if (argsJson.ContainsKey("active")) summary.AppendLine($" Change active state -> {argsJson["active"]}");
+                if (argsJson.ContainsKey("tag")) summary.AppendLine($" Change tag -> {argsJson["tag"]}");
+                if (argsJson.ContainsKey("layer")) summary.AppendLine($" Change layer -> {argsJson["layer"]}");
 
                 bool confirm = Utility.ShowConfirmDialog(
-                    "AI 操作确认 - 修改游戏对象",
+                    LocalizationManager.Tr("dialog_gameobject_alter_go_title"),
                     summary.ToString(),
-                    "确定修改",
-                    "取消"
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")
                 );
                 if (!confirm)
-                    return Utility.Fail("用户取消了修改游戏对象操作");
+                    return Utility.Fail("User cancelled the alter GameObject operation.");
 
                 Undo.RecordObject(gameObject, "AI Alter GameObject");
                 Undo.RecordObject(gameObject.transform, "AI Alter Transform");
@@ -70,11 +70,11 @@ namespace UnityEditorAIAssistant.Tools
                             var parentObj = Utility.IdToObject(parent_id);
                             if (parentObj == null)
                             {
-                                return Utility.Fail($"id为{parent_id}的父对象不存在");
+                                return Utility.Fail($"Parent object with id {parent_id} does not exist.");
                             }
                             if (parentObj != null && !(parentObj is GameObject))
                             {
-                                return Utility.Fail($"id为{parent_id}的物体不是GameObject");
+                                return Utility.Fail($"Object with id {parent_id} is not a GameObject.");
                             }
                             GameObject parentGameObject = parentObj as GameObject;
                             gameObject.transform.SetParent(parentGameObject.transform, false);
@@ -95,7 +95,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else
                         {
-                            return Utility.Fail("游戏对象位置参数错误,格式应为 [x, y, z]");
+                            return Utility.Fail("GameObject position parameter error, format should be [x, y, z].");
                         }
                     }
                 }
@@ -112,7 +112,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else
                         {
-                            return Utility.Fail("游戏对象旋转参数错误,格式应为 [x, y, z]");
+                            return Utility.Fail("GameObject rotation parameter error, format should be [x, y, z].");
                         }
                     }
                 }
@@ -129,7 +129,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         else
                         {
-                            return Utility.Fail("游戏对象缩放参数错误,格式应为 [x, y, z]");
+                            return Utility.Fail("GameObject scale parameter error, format should be [x, y, z].");
                         }
                     }
                 }
@@ -146,12 +146,12 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         catch (Exception e)
                         {
-                            return Utility.Fail($"active解析发生错误:{e.Message}");
+                            return Utility.Fail($"Active parse error: {e.Message}");
                         }
                     }
                     else
                     {
-                        return Utility.Fail("游戏对象激活参数错误");
+                        return Utility.Fail("GameObject active parameter error.");
                     }
                 }
 
@@ -166,7 +166,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         catch
                         {
-                            return Utility.Fail("游戏对象标签参数错误");
+                            return Utility.Fail("GameObject tag parameter error.");
                         }
                     }
                 }
@@ -182,7 +182,7 @@ namespace UnityEditorAIAssistant.Tools
                         }
                         catch
                         {
-                            return Utility.Fail("游戏对象层级参数错误，不是整数或没有该层级");
+                            return Utility.Fail("GameObject layer parameter error: not an integer or layer does not exist.");
                         }
                     }
                 }
@@ -199,16 +199,16 @@ namespace UnityEditorAIAssistant.Tools
                 if (isAlter)
                 {
                     EditorUtility.SetDirty(obj);
-                    return Utility.Success("成功修改游戏对象：" + obj.name);
+                    return Utility.Success("Successfully modified GameObject: " + obj.name);
                 }
                 else
                 {
-                    return Utility.Success("游戏对象没有被修改");
+                    return Utility.Success("GameObject was not modified.");
                 }
             }
             catch (System.Exception e)
             {
-                return Utility.Fail("修改游戏对象失败：" + e.Message);
+                return Utility.Fail("Failed to modify GameObject: " + e.Message);
             }
         }
     }

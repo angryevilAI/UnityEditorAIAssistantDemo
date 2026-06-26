@@ -18,19 +18,19 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("id") || !argsJson.ContainsKey("component"))
                 {
-                    return Utility.Fail("参数错误，必须包含 id (游戏对象ID) 和 component (组件名)");
+                    return Utility.Fail("Parameter error: 'id' (GameObject ID) and 'component' (component name) are required.");
                 }
                 int id = int.Parse(argsJson["id"].ToString());
                 var componentName = argsJson["component"].ToString();
                 UnityEngine.Object obj = Utility.IdToObject(id);
-                if (obj == null) return Utility.Fail($"id为{id}的该对象不存在");
-                if(!(obj is GameObject gameObject)) return Utility.Fail($"id为{id}的对象不是GameObject");
+                if (obj == null) return Utility.Fail($"Object with id {id} does not exist.");
+                if(!(obj is GameObject gameObject)) return Utility.Fail($"Object with id {id} is not a GameObject.");
 
                 Type compType = Utility.FindType(componentName);
-                if (compType == null) return Utility.Fail("组件类型不存在");
+                if (compType == null) return Utility.Fail("Component type does not exist.");
 
                 Component comp = gameObject.GetComponent(compType);
-                if (comp == null) return Utility.Fail("该游戏对象不存在此组件");
+                if (comp == null) return Utility.Fail("GameObject does not have this component.");
 
                 var result = new
                 {
@@ -89,7 +89,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (Exception e)
             {
-                return Utility.Fail("获取组件详细信息失败：" + e.Message);
+                return Utility.Fail("Failed to get component details: " + e.Message);
             }
         }
 

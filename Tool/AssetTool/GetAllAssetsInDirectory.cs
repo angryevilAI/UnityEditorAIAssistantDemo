@@ -10,9 +10,6 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
-        /// <summary>
-        /// 使用 AssetDatabase API 获取指定目录下的所有资产信息
-        /// </summary>
         public string GetAllAssetsInDirectory(string args)
         {
             try
@@ -24,10 +21,10 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     directoryPath = argsJson["directory"].ToString().Replace("\\", "/");
                     if (!Utility.IsPathInProject(directoryPath) && directoryPath != "Assets")
-                        return Utility.Fail("路径必须在项目内");
+                        return Utility.Fail("Path must be inside the project.");
 
                     if (!AssetDatabase.IsValidFolder(directoryPath))
-                        return Utility.Fail("目录不存在");
+                        return Utility.Fail("Directory does not exist.");
                 }
                 else
                 {
@@ -40,7 +37,7 @@ namespace UnityEditorAIAssistant.Tools
                 foreach (var folderPath in subFolders)
                 {
                     string folderName = Path.GetFileName(folderPath);
-                    resultList.Add($"文件名:{folderName},文件类型:文件夹");
+                    resultList.Add($"File name:{folderName},File type:Folder");
                 }
 
                 string[] guids = AssetDatabase.FindAssets("", new[] { directoryPath });
@@ -63,14 +60,14 @@ namespace UnityEditorAIAssistant.Tools
                     if (string.IsNullOrEmpty(extension))
                         continue;
 
-                    resultList.Add($"文件名:{fileName},文件类型:{extension}");
+                    resultList.Add($"File name:{fileName},File type:{extension}");
                 }
 
                 return Utility.Success(JsonConvert.SerializeObject(resultList));
             }
             catch (Exception e)
             {
-                return Utility.Fail($"发生错误:{e.Message}");
+                return Utility.Fail($"Error: {e.Message}");
             }
         }
     }

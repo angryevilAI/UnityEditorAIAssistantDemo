@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.Animations;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -20,30 +21,29 @@ namespace UnityEditorAIAssistant.Tools
                 string toStateMachine = argsJson["toStateMachine"]?.ToString();
 
                 if (string.IsNullOrEmpty(controllerPath) || string.IsNullOrEmpty(fromState))
-                    return Utility.Fail("错误：缺少必填参数。");
+                    return Utility.Fail("Error: Missing required parameters.");
 
                 bool hasToState = !string.IsNullOrEmpty(toState);
                 bool hasToStateMachine = !string.IsNullOrEmpty(toStateMachine);
                 if (!hasToState && !hasToStateMachine)
-                    return Utility.Fail("错误：必须指定 toState 或 toStateMachine。");
+                    return Utility.Fail("Error: Must specify toState or toStateMachine.");
 
                 if (!controllerPath.EndsWith(".controller")) controllerPath += ".controller";
 
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-                if (controller == null) return Utility.Fail($"找不到 Controller -> {controllerPath}");
+                if (controller == null) return Utility.Fail($"Cannot find Controller -> {controllerPath}");
 
                 var layer = FindLayer(controller, layerName);
-                if (layer == null) return Utility.Fail($"找不到层 '{layerName}'");
+                if (layer == null) return Utility.Fail($"Cannot find layer '{layerName}'");
 
                 var sm = string.IsNullOrEmpty(parentStateMachineName) ? layer.stateMachine : FindSubStateMachine(layer.stateMachine, parentStateMachineName);
-                if (sm == null) return Utility.Fail("找不到状态机");
+                if (sm == null) return Utility.Fail("Cannot find state machine");
 
                 AnimatorState state = null;
                 foreach (var s in sm.states) { if (s.state.name == fromState) { state = s.state; break; } }
-                if (state == null) return Utility.Fail($"在 '{sm.name}' 中找不到状态 '{fromState}'");
+                if (state == null) return Utility.Fail($"Cannot find state '{fromState}' in '{sm.name}'");
 
-                // 构建目标描述（用于匹配和显示）
-                string targetDesc = hasToStateMachine ? $"子状态机({toStateMachine})" : $"状态({toState})";
+                string targetDesc = hasToStateMachine ? LocalizationManager.TrFormat("transition_target_subsm", toStateMachine) : LocalizationManager.TrFormat("transition_target_state", toState);
 
                 AnimatorStateTransition targetTransition = null;
                 foreach (var t in state.transitions)
@@ -61,14 +61,13 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 if (targetTransition == null)
-                    return Utility.Fail($"在状态 '{fromState}' 中找不到目标为 {targetDesc} 的过渡。");
+                    return Utility.Fail($"Cannot find transition from '{fromState}' to {targetDesc}.");
 
                 string changes = "";
                 if (argsJson["hasExitTime"] != null) { bool v = (bool)argsJson["hasExitTime"]; changes += $"\n  hasExitTime: {targetTransition.hasExitTime} -> {v}"; targetTransition.hasExitTime = v; }
                 if (argsJson["exitTime"] != null) { float v = (float)argsJson["exitTime"]; changes += $"\n  exitTime: {targetTransition.exitTime} -> {v}"; targetTransition.exitTime = v; }
                 if (argsJson["duration"] != null) { float v = (float)argsJson["duration"]; changes += $"\n  duration: {targetTransition.duration} -> {v}"; targetTransition.duration = v; targetTransition.hasFixedDuration = true; }
 
-                // 替换条件
                 if (argsJson["conditions"] != null && argsJson["conditions"].Type == JTokenType.Array)
                 {
                     var conditions = (JArray)argsJson["conditions"];
@@ -105,21 +104,25 @@ namespace UnityEditorAIAssistant.Tools
                             if (condThreshold != null) condThreshold.floatValue = threshold;
                         }
                         serialized.ApplyModifiedProperties();
-                        changes += $"\n  条件: 替换为 {conditions.Count} 条";
+                        changes += $"\n  Conditions: replaced with {conditions.Count} condition(s)";
                     }
                 }
 
                 if (string.IsNullOrEmpty(changes))
-                    return Utility.Fail("未指定要修改的属性。");
+                    return Utility.Fail("No properties specified to modify.");
 
-                if (!Utility.ShowConfirmDialog("修改过渡属性", $"确定修改 '{fromState}' -> {targetDesc} 的过渡？\n{changes}", "确定", "取消"))
-                    return Utility.Success("已取消。");
+                if (!Utility.ShowConfirmDialog(
+                    LocalizationManager.Tr("dialog_animator_set_transition_props_title"),
+                    LocalizationManager.TrFormat("dialog_animator_set_transition_props_msg", fromState, targetDesc) + "\n" + changes,
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel")))
+                    return Utility.Fail("User cancelled modifying the transition properties.");
 
                 EditorUtility.SetDirty(controller);
                 AssetTool.AssetModificationTracker.MarkAssetModified();
-                return Utility.Success($"已修改过渡属性:{changes}");
+                return Utility.Success($"Modified transition properties:{changes}");
             }
-            catch (System.Exception e) { return Utility.Fail($"修改过渡属性时出错: {e.Message}"); }
+            catch (System.Exception e) { return Utility.Fail($"Error modifying transition properties: {e.Message}"); }
         }
     }
 }

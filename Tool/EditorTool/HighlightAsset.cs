@@ -15,25 +15,25 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("path"))
                 {
-                    return Utility.Fail("错误：请输入正确的路径参数");
+                    return Utility.Fail("Error: Please provide the path parameter.");
                 }
                 string path = argsJson["path"].ToString();
                 if (!Utility.IsPathInProject(path))
                 {
-                    return Utility.Fail("不允许操作Unity目录之外的文件");
+                    return Utility.Fail("Not allowed to highlight files outside the Unity project directory.");
                 }
                 UnityEngine.Object obj = AssetDatabase.LoadMainAssetAtPath(path);
                 if (obj == null)
                 {
-                    return Utility.Fail($"高亮失败：找不到指定路径的文件或文件夹 -> {path}。请检查文件是否存在。");
+                    return Utility.Fail($"Highlight failed: Cannot find file/folder at -> {path}. Please check if the file exists.");
                 }
                 Selection.activeObject = obj;
                 EditorGUIUtility.PingObject(obj);
-                return Utility.Success($"成功高亮并选中资产: {path}");
+                return Utility.Success($"Successfully highlighted and selected asset: {path}");
             }
             catch(Exception e)
             {
-                return Utility.Fail($"高亮资产时发生内部错误: {e.Message}\n{e.StackTrace}");
+                return Utility.Fail($"Internal error highlighting asset: {e.Message}\n{e.StackTrace}");
             }
         }
     }

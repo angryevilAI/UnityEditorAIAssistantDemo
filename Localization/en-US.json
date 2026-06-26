@@ -61,5 +61,160 @@
 
   "confirm_all_operations": "Confirm All Operations",
 
-  "system_prompt": "You are a professional AI assistant for the Unity Engine. Your core task is to help developers operate the editor. Whenever the user's request involves operating the Unity engine, you MUST call the corresponding Tools to complete it, never just describe the steps in text! [Format Requirements]: Due to editor UI renderer limitations, never use multi-line code blocks (```) inside Markdown tables. If you need to display code, please put it outside the table. Markdown can only use up to level 3 headings (###). After writing files, you need to stop the conversation to let Unity refresh assets."
+  "system_prompt": "You are a professional AI assistant for the Unity Engine. Your core task is to help developers operate the editor. Whenever the user's request involves operating the Unity engine, you MUST call the corresponding Tools to complete it, never just describe the steps in text! [Format Requirements]: Due to editor UI renderer limitations, never use multi-line code blocks (```) inside Markdown tables. If you need to display code, please put it outside the table. Markdown can only use up to level 3 headings (###). After writing files, you need to stop the conversation to let Unity refresh assets.",
+
+  "btn_ok": "OK",
+  "btn_cancel": "Cancel",
+  "btn_copy": "Copy",
+
+  "dialog_asset_write_files_title": "AI Operation Confirmation - Batch Write",
+  "dialog_asset_write_files_msg": "AI Assistant requests to write {0} file(s):",
+  "dialog_asset_write_files_ask": "Allow execution?",
+
+  "dialog_asset_create_dirs_title": "AI Operation Confirmation - Create Folders",
+  "dialog_asset_create_dirs_msg": "AI Assistant requests to create {0} folder(s):",
+
+  "dialog_asset_delete_assets_title": "AI Operation Confirmation - Delete Assets",
+  "dialog_asset_delete_assets_msg": "AI Assistant requests to delete {0} asset(s):",
+  "dialog_asset_delete_assets_warn": "WARNING: This will permanently delete these assets!",
+  "dialog_asset_delete_assets_ask": "Are you sure?",
+
+  "dialog_asset_move_assets_title": "AI Operation Confirmation - Move Assets",
+  "dialog_asset_move_assets_msg": "AI Assistant requests to move {0} asset(s):",
+
+  "dialog_asset_move_dirs_title": "AI Operation Confirmation - Move Folders",
+  "dialog_asset_move_dirs_msg": "AI Assistant requests to move {0} folder(s):",
+
+  "dialog_asset_rename_title": "AI Operation Confirmation - Rename",
+  "dialog_asset_rename_msg": "AI Assistant requests to rename {0}:",
+  "dialog_asset_rename_detail": "Original: {0}\nNew: {1}\nPath: {2}",
+  "dialog_asset_rename_ask": "Are you sure you want to rename?",
+  "type_folder": "folder",
+  "type_file": "file",
+
+  "dialog_asset_create_material_title": "AI Operation Confirmation - Create Material",
+  "dialog_asset_create_material_msg": "Are you sure you want to create the material?",
+  "dialog_asset_alter_material_title": "AI Operation Confirmation - Modify Material",
+  "dialog_asset_alter_material_msg": "Are you sure you want to modify material '{0}'?",
+  "dialog_asset_create_prefab_title": "AI Operation Confirmation - Create Prefab",
+  "dialog_asset_create_prefab_msg": "Are you sure you want to create the prefab?",
+
+  "dialog_scene_delete_go_title": "AI Operation Confirmation",
+  "dialog_scene_delete_go_msg": "AI Assistant requests to delete GameObject: '{0}'",
+  "dialog_scene_delete_go_ask": "Are you sure you want to delete it?",
+
+  "dialog_scene_alter_go_title": "AI Operation Confirmation - Modify GameObject",
+  "dialog_scene_alter_go_msg": "Are you sure you want to modify GameObject '{0}'?",
+
+  "dialog_component_remove_title": "AI Operation Confirmation",
+  "dialog_component_remove_msg": "AI Assistant requests to remove component '{1}' from '{0}'",
+  "dialog_component_remove_ask": "Are you sure you want to remove it?",
+
+  "dialog_component_set_reference_title": "AI Operation Confirmation - Set Reference",
+  "dialog_component_set_reference_msg": "Are you sure you want to assign the following reference?",
+  "dialog_component_set_reference_target": "Target: {0}",
+  "dialog_component_set_reference_component": "Component: {0}",
+  "dialog_component_set_reference_field": "Field: {0}",
+  "dialog_component_set_reference_value": "Reference: {0} ({1})",
+  "desc_asset": "Asset({0})",
+  "desc_scene_obj": "Scene Object(ID:{0})",
+
+    "dialog_scene_open_scene_title":"AI Operation Confirmation - Open Scene",
+  "dialog_scene_open_scene_msg":"AI Assistant want to open scene {0}",
+
+  "dialog_lighting_bake_title": "AI Operation Confirmation",
+  "dialog_lighting_bake_msg": "Are you sure you want to start baking lighting?",
+  "dialog_lighting_cancel_bake_msg": "Are you sure you want to cancel the current bake?",
+  "dialog_lighting_clear_msg": "Are you sure you want to clear all lightmap data?\nThis action cannot be undone.",
+  "dialog_lighting_open_msg": "Are you sure you want to open the Lighting window?",
+  "dialog_lighting_set_msg": "Are you sure you want to set LightingSettings.{0} to {1}?",
+
+  "dialog_animator_create_controller_title": "Create Animator Controller",
+  "dialog_animator_create_controller_msg": "Are you sure you want to create Animator Controller at:",
+  "dialog_animator_create_controller_path": "Path: {0}",
+
+  "dialog_animator_add_layer_title": "Add Layer",
+  "dialog_animator_add_layer_msg": "Are you sure you want to add a layer?",
+  "dialog_animator_add_layer_detail": "Controller: {0}\nLayer Name: {1}\nWeight: {2}\nMask: {3}",
+  "mask_none": "None",
+
+  "dialog_animator_delete_layer_title": "Delete Layer",
+  "dialog_animator_delete_layer_msg": "Are you sure you want to delete layer '{0}'?\nController: {1}\n(This cannot be undone)",
+
+  "dialog_animator_add_subsm_title": "Add Sub-StateMachine",
+  "dialog_animator_add_subsm_msg": "Are you sure you want to add a sub-state machine?",
+  "dialog_animator_add_subsm_detail": "Controller: {0}\nLayer: {1}\nParent SM: {2}\nSub-SM Name: {3}",
+  "dialog_animator_add_subsm_default": "\nDefault State: {0}",
+
+  "dialog_animator_delete_subsm_title": "Delete Sub-StateMachine",
+  "dialog_animator_delete_subsm_msg": "Are you sure you want to delete sub-state machine '{0}'?\nController: {1}\nLayer: {2}\nParent SM: {3}",
+
+  "dialog_animator_rename_state_title": "Rename State",
+  "dialog_animator_rename_state_msg": "Are you sure you want to rename state '{0}' to '{1}'?",
+  "dialog_animator_rename_subsm_title": "Rename Sub-StateMachine",
+  "dialog_animator_rename_subsm_msg": "Are you sure you want to rename sub-state machine '{0}' to '{1}'?",
+
+  "dialog_animator_set_default_title": "Set Default State",
+  "dialog_animator_set_default_msg": "Are you sure you want to set default state?",
+  "dialog_animator_set_default_detail": "Controller: {0}\nLayer: {1}\nTarget: {2}\nOld Default: {3}\nNew Default: {4}",
+  "sm_main": "Main SM ({0})",
+  "sm_sub": "Sub SM ({0})",
+  "state_none": "None",
+
+  "dialog_animator_add_anim_title": "Add Animation State",
+  "dialog_animator_add_anim_msg": "Are you sure you want to add animation state?",
+  "dialog_animator_add_anim_detail": "Controller: {0}\nLayer: {1}\nTarget: {2}\nState Name: {3}\nAnimation Clip: {4}\nSpeed: {5}",
+  "dialog_animator_add_anim_default_hint": "\n(Set as default state)",
+
+  "dialog_animator_delete_state_title": "Delete State",
+  "dialog_animator_delete_state_msg": "Are you sure you want to delete state '{0}'?\nController: {1}\nLayer: {2}\nSM: {3}",
+
+  "dialog_animator_set_state_props_title": "Modify State Properties",
+  "dialog_animator_set_state_props_msg": "Are you sure you want to modify state '{0}'?",
+
+  "dialog_animator_set_state_pos_title": "Set State Position",
+  "dialog_animator_set_state_pos_msg": "Are you sure you want to set state '{0}' position to ({1}, {2})?",
+
+  "dialog_animator_add_transition_title": "Add Transition",
+  "dialog_animator_add_transition_msg": "Are you sure you want to add {0}{1} transition?",
+
+  "dialog_animator_delete_transition_title": "Delete Transition",
+  "dialog_animator_delete_transition_msg": "Are you sure you want to delete {0}{1} transition?",
+  "transition_target_state": "State({0})",
+  "transition_target_subsm": "Sub-SM({0})",
+
+  "dialog_animator_set_transition_props_title": "Modify Transition Properties",
+  "dialog_animator_set_transition_props_msg": "Are you sure you want to modify transition '{0}' -> {1}?",
+
+  "dialog_animator_add_param_title": "Add Parameter",
+  "dialog_animator_add_param_msg": "Are you sure you want to add parameter '{0}' ({1})?",
+  "dialog_animator_delete_param_title": "Delete Parameter",
+  "dialog_animator_delete_param_msg": "Are you sure you want to delete parameter '{0}'?",
+  "dialog_animator_set_param_title": "Modify Parameter",
+  "dialog_animator_set_param_msg": "Are you sure you want to modify parameter '{0}'?",
+
+  "dialog_animator_create_blendtree_title": "Create Blend Tree",
+  "dialog_animator_create_blendtree_msg": "Are you sure you want to create Blend Tree on state '{0}'?",
+
+  "dialog_animator_set_blendtree_title": "Modify Blend Tree",
+  "dialog_animator_set_blendtree_msg": "Are you sure you want to modify Blend Tree on state '{0}'?",
+
+  "dialog_animator_set_layer_props_title": "Modify Layer Properties",
+  "dialog_animator_set_layer_props_msg": "Are you sure you want to modify layer '{0}'?",
+  "dialog_animator_set_layer_props_detail": "Controller: {0}\nLayer: {1}\nChanges: {2}",
+
+  "dialog_ask_execute": "Allow execution?",
+
+  "msg_code_copied": "Code copied to clipboard!",
+
+  "error_request_cancelled": "AI request has been manually stopped by the user.",
+  "error_tool_call_limit": "Tool call limit exceeded, forcing end of conversation.",
+  "dialog_component_add_title": "AI Operation Confirmation",
+  "dialog_component_add_msg": "Are you sure you want to add '{1}' component to '{0}'?",
+  "dialog_component_set_property_title": "AI Operation Confirmation - Set Component Property",
+  "dialog_component_set_property_msg": "Are you sure you want to set '{0}' {1}.{2}?",
+  "dialog_gameobject_create_title": "AI Operation Confirmation - Create GameObject",
+  "dialog_gameobject_create_msg": "Are you sure you want to create GameObject '{0}'?",
+  "dialog_gameobject_create_primitive_title": "AI Operation Confirmation - Create Primitive",
+  "dialog_gameobject_create_primitive_msg": "Are you sure you want to create '{0}' (Type: {1})?"
 }

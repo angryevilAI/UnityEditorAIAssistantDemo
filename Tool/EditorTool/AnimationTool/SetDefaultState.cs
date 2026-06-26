@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEditor;
 using UnityEditor.Animations;
 using Newtonsoft.Json.Linq;
+using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant.Tools
 {
@@ -19,19 +20,17 @@ namespace UnityEditorAIAssistant.Tools
                 string stateName = argsJson["stateName"]?.ToString();
 
                 if (string.IsNullOrEmpty(controllerPath))
-                    return Utility.Fail("错误：缺少必填参数 controllerPath。");
+                    return Utility.Fail("Error: Missing required parameter 'controllerPath'.");
                 if (string.IsNullOrEmpty(stateName))
-                    return Utility.Fail("错误：缺少必填参数 stateName。");
+                    return Utility.Fail("Error: Missing required parameter 'stateName'.");
 
                 if (!controllerPath.EndsWith(".controller"))
                     controllerPath += ".controller";
 
-                // 加载 Controller
                 var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
                 if (controller == null)
-                    return Utility.Fail($"错误：找不到指定路径的 Animator Controller -> {controllerPath}");
+                    return Utility.Fail($"Error: Cannot find Animator Controller at -> {controllerPath}");
 
-                // 查找目标层
                 AnimatorControllerLayer targetLayer = null;
                 var layers = controller.layers;
                 for (int i = 0; i < layers.Length; i++)
@@ -44,20 +43,18 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 if (targetLayer == null)
-                    return Utility.Fail($"错误：找不到名为 '{layerName}' 的层。可用层: {string.Join(", ", System.Array.ConvertAll(layers, l => l.name))}");
+                    return Utility.Fail($"Error: Cannot find layer '{layerName}'. Available layers: {string.Join(", ", System.Array.ConvertAll(layers, l => l.name))}");
 
-                // 查找目标状态机
                 AnimatorStateMachine targetSM = targetLayer.stateMachine;
-                string smDisplayName = $"主状态机（{targetSM.name}）";
+                string smDisplayName = LocalizationManager.TrFormat("sm_main", targetSM.name);
                 if (!string.IsNullOrEmpty(stateMachineName))
                 {
                     targetSM = FindSubStateMachine(targetLayer.stateMachine, stateMachineName);
                     if (targetSM == null)
-                        return Utility.Fail($"错误：在层 '{layerName}' 中找不到名为 '{stateMachineName}' 的状态机。");
-                    smDisplayName = $"子状态机（{targetSM.name}）";
+                        return Utility.Fail($"Error: Cannot find state machine '{stateMachineName}' in layer '{layerName}'.");
+                    smDisplayName = LocalizationManager.TrFormat("sm_sub", targetSM.name);
                 }
 
-                // 查找目标状态
                 AnimatorState targetState = null;
                 var allStates = targetSM.states;
                 foreach (var s in allStates)
@@ -70,49 +67,42 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 if (targetState == null)
-                    return Utility.Fail($"错误：在状态机 '{targetSM.name}' 中找不到名为 '{stateName}' 的状态。");
+                    return Utility.Fail($"Error: Cannot find state '{stateName}' in state machine '{targetSM.name}'.");
 
-                // 如果已经是默认状态，就不需要修改了
                 if (targetSM.defaultState == targetState)
-                    return Utility.Success($"状态 '{stateName}' 已经是 '{targetSM.name}' 的默认状态，无需修改。");
+                    return Utility.Success($"State '{stateName}' is already the default state of '{targetSM.name}', no changes needed.");
 
-                string oldDefault = targetSM.defaultState?.name ?? "无";
+                string oldDefault = targetSM.defaultState?.name ?? LocalizationManager.Tr("state_none");
 
-                // 弹出确认对话框
-                string confirmMessage = $"确定要设置默认状态吗？\n\n" +
-                    $"Controller：{controllerPath}\n" +
-                    $"层：{layerName}\n" +
-                    $"目标：{smDisplayName}\n" +
-                    $"原默认状态：{oldDefault}\n" +
-                    $"新默认状态：{stateName}";
+                string confirmMessage = LocalizationManager.Tr("dialog_animator_set_default_msg") + "\n\n" +
+                    LocalizationManager.TrFormat("dialog_animator_set_default_detail", controllerPath, layerName, smDisplayName, oldDefault, stateName);
 
                 bool confirmed = Utility.ShowConfirmDialog(
-                    "设置默认状态",
+                    LocalizationManager.Tr("dialog_animator_set_default_title"),
                     confirmMessage,
-                    "确定设置",
-                    "取消");
+                    LocalizationManager.Tr("btn_ok"),
+                    LocalizationManager.Tr("btn_cancel"));
 
                 if (!confirmed)
-                    return Utility.Success("用户已取消设置默认状态。");
+                    return Utility.Fail("User cancelled setting default state.");
 
-                // 设置默认状态
                 targetSM.defaultState = targetState;
 
                 EditorUtility.SetDirty(controller);
                 AssetTool.AssetModificationTracker.MarkAssetModified();
 
-                string resultMsg = $"✅ 成功设置默认状态！\n" +
-                    $"• Controller：{controllerPath}\n" +
-                    $"• 层：{layerName}\n" +
-                    $"• 目标：{smDisplayName}\n" +
-                    $"• 原默认状态：{oldDefault}\n" +
-                    $"• 新默认状态：{stateName}";
+                string resultMsg = $"Successfully set default state!\n" +
+                    $" Controller: {controllerPath}\n" +
+                    $" Layer: {layerName}\n" +
+                    $" Target: {smDisplayName}\n" +
+                    $" Old default: {oldDefault}\n" +
+                    $" New default: {stateName}";
 
                 return Utility.Success(resultMsg);
             }
             catch (System.Exception e)
             {
-                return Utility.Fail($"设置默认状态时发生内部错误: {e.Message}\n{e.StackTrace}");
+                return Utility.Fail($"Internal error setting default state: {e.Message}\n{e.StackTrace}");
             }
         }
     }

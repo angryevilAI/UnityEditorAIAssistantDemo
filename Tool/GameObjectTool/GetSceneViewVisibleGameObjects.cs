@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class SceneTool
+    public partial class GameObjectTool
     {
         public string GetSceneViewVisibleGameObjects(string args)
         {
@@ -18,7 +18,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 if (cam == null)
                 {
-                    return Utility.Fail("当前没有活动的 Scene 视图摄像机。请确保打开了 Scene 窗口。");
+                    return Utility.Fail("No active Scene view camera. Please open the Scene window.");
                 }
                 Plane[] planes = GeometryUtility.CalculateFrustumPlanes(cam);
 #if UNITY_2022_1_OR_NEWER
@@ -54,13 +54,13 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 if (visibleObjectsList.Count == 0)
                 {
-                    return Utility.Success("当前摄像机视野内没有包含 Renderer 的游戏对象。");
+                    return Utility.Success("No GameObjects with Renderer components are currently visible in the camera view.");
                 }
                 return Utility.Success(JsonConvert.SerializeObject(visibleObjectsList));
             }
             catch (System.Exception e)
             {
-                return Utility.Fail("获取视野内游戏对象失败：" + e.Message);
+                return Utility.Fail("Failed to get visible GameObjects: " + e.Message);
             }
         }
     }

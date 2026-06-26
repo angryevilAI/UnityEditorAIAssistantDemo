@@ -7,7 +7,7 @@ using UnityEditor;
 
 namespace UnityEditorAIAssistant.Tools
 {
-    public partial class SceneTool
+    public partial class GameObjectTool
     {
         private string GetGameObjectDetailInfo(string args)
         {
@@ -16,17 +16,17 @@ namespace UnityEditorAIAssistant.Tools
                 var argsJson = JObject.Parse(args);
                 if (!argsJson.ContainsKey("id"))
                 {
-                    return Utility.Fail("游戏对象名称参数错误");
+                    return Utility.Fail("GameObject name parameter error.");
                 }
                 var id = int.Parse(argsJson["id"].ToString());
                 var obj = Utility.IdToObject(id);
                 if (obj == null)
                 {
-                    return Utility.Fail($"id为{id}的物体不存在");
+                    return Utility.Fail($"Object with id {id} does not exist.");
                 }
                 if (!(obj is GameObject))
                 {
-                    return Utility.Fail($"id为{id}的物体存在,但不是GameOBject");
+                    return Utility.Fail($"Object with id {id} exists but is not a GameObject.");
                 }
                 GameObject gameObject = obj as GameObject;
                 var objectInfo = new
@@ -49,7 +49,7 @@ namespace UnityEditorAIAssistant.Tools
             }
             catch (System.Exception e)
             {
-                return Utility.Fail("获取对象信息失败：" + e.Message);
+                return Utility.Fail("Failed to get object info: " + e.Message);
             }
         }
     }

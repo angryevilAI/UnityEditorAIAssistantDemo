@@ -61,5 +61,160 @@
 
   "confirm_all_operations": "确认本轮所有操作",
 
-  "system_prompt": "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。当你写入文件后，需要停止对话让Unity编辑器刷新资产。"
+  "system_prompt": "你是 Unity 引擎的专业 AI 助手。你的核心任务是协助开发者操作编辑器。只要用户的需求涉及到操控Unity引擎，你必须调用对应的工具(Tools)来完成，绝对不要仅用文字描述步骤！【格式严格要求】：由于编辑器UI渲染器的限制，绝对不要在 Markdown 表格（Table）内部使用多行代码块（```）。如果需要展示代码，请务必将其单独放在表格外部展示。Markdown最多只能使用到三级标题（###）。当你写入文件后，需要停止对话让Unity编辑器刷新资产。",
+
+  "btn_ok": "确定",
+  "btn_cancel": "取消",
+  "btn_copy": "复制",
+
+  "dialog_asset_write_files_title": "AI 操作确认 - 批量写入",
+  "dialog_asset_write_files_msg": "AI 助手请求批量写入 {0} 个文件:",
+  "dialog_asset_write_files_ask": "允许执行吗？",
+
+  "dialog_asset_create_dirs_title": "AI 操作确认 - 批量创建文件夹",
+  "dialog_asset_create_dirs_msg": "AI 助手请求批量创建 {0} 个文件夹:",
+
+  "dialog_asset_delete_assets_title": "AI 操作确认 - 批量删除",
+  "dialog_asset_delete_assets_msg": "AI 助手请求批量删除 {0} 个资产:",
+  "dialog_asset_delete_assets_warn": "警告：这将永久删除这些资产！",
+  "dialog_asset_delete_assets_ask": "确定要删除吗？",
+
+  "dialog_asset_move_assets_title": "AI 操作确认 - 批量移动",
+  "dialog_asset_move_assets_msg": "AI 助手请求批量移动 {0} 个资产:",
+
+  "dialog_asset_move_dirs_title": "AI 操作确认 - 批量移动文件夹",
+  "dialog_asset_move_dirs_msg": "AI 助手请求批量移动 {0} 个文件夹:",
+
+  "dialog_asset_rename_title": "AI 操作确认 - 重命名",
+  "dialog_asset_rename_msg": "AI 助手请求重命名{0}:",
+  "dialog_asset_rename_detail": "原名称: {0}\n新名称: {1}\n路径: {2}",
+  "dialog_asset_rename_ask": "确定要重命名吗？",
+  "type_folder": "文件夹",
+  "type_file": "文件",
+
+  "dialog_asset_create_material_title": "AI 操作确认 - 创建材质",
+  "dialog_asset_create_material_msg": "确定要创建材质吗？",
+  "dialog_asset_alter_material_title": "AI 操作确认 - 修改材质",
+  "dialog_asset_alter_material_msg": "确定要修改材质 '{0}' 吗？",
+  "dialog_asset_create_prefab_title": "AI 操作确认 - 创建预制体",
+  "dialog_asset_create_prefab_msg": "确定要创建预制体吗？",
+
+  "dialog_gameobject_delete_go_title": "AI 操作确认",
+  "dialog_gameobject_delete_go_msg": "AI 助手请求删除游戏对象: '{0}'",
+  "dialog_gameobject_delete_go_ask": "你确定要删除吗？",
+
+  "dialog_gameobject_alter_go_title": "AI 操作确认 - 修改游戏对象",
+  "dialog_gameobject_alter_go_msg": "确定要修改游戏对象 '{0}' 吗？",
+
+  "dialog_component_remove_title": "AI 操作确认",
+  "dialog_component_remove_msg": "AI 助手请求删除'{0}'中的组件: '{1}'",
+  "dialog_component_remove_ask": "你确定要删除它吗？",
+
+  "dialog_component_set_reference_title": "AI 操作确认 - 设置引用",
+  "dialog_component_set_reference_msg": "确定要将以下引用赋值吗？",
+  "dialog_component_set_reference_target": "目标：{0}",
+  "dialog_component_set_reference_component": "组件：{0}",
+  "dialog_component_set_reference_field": "字段：{0}",
+  "dialog_component_set_reference_value": "引用值：{0} ({1})",
+  "desc_asset": "资产({0})",
+  "desc_scene_obj": "场景对象(ID:{0})",
+
+  "dialog_scene_open_scene_title":"AI 操作确认 - 打开场景",
+  "dialog_scene_open_scene_msg":"AI想要打开场景{0}",
+
+  "dialog_lighting_bake_title": "AI 操作确认",
+  "dialog_lighting_bake_msg": "确定要开始异步烘焙场景光照吗？",
+  "dialog_lighting_cancel_bake_msg": "确定要取消正在进行的烘焙吗？",
+  "dialog_lighting_clear_msg": "确定要清除当前场景的所有光照贴图数据吗？\n此操作不可撤销。",
+  "dialog_lighting_open_msg": "确定要打开 Lighting 窗口吗？",
+  "dialog_lighting_set_msg": "确定要将 LightingSettings.{0} 设置为 {1} 吗？",
+
+  "dialog_animator_create_controller_title": "创建 Animator Controller",
+  "dialog_animator_create_controller_msg": "确定要在以下路径创建 Animator Controller 吗？",
+  "dialog_animator_create_controller_path": "路径：{0}",
+
+  "dialog_animator_add_layer_title": "添加图层",
+  "dialog_animator_add_layer_msg": "确定要添加图层吗？",
+  "dialog_animator_add_layer_detail": "Controller：{0}\n图层名称：{1}\n权重：{2}\n遮罩：{3}",
+  "mask_none": "无",
+
+  "dialog_animator_delete_layer_title": "删除图层",
+  "dialog_animator_delete_layer_msg": "确定删除图层 '{0}'？\nController: {1}\n（该操作不可撤销）",
+
+  "dialog_animator_add_subsm_title": "添加子状态机",
+  "dialog_animator_add_subsm_msg": "确定要在以下位置添加子状态机吗？",
+  "dialog_animator_add_subsm_detail": "Controller：{0}\n层：{1}\n父状态机：{2}\n子状态机名称：{3}",
+  "dialog_animator_add_subsm_default": "\n默认状态：{0}",
+
+  "dialog_animator_delete_subsm_title": "删除子状态机",
+  "dialog_animator_delete_subsm_msg": "确定删除子状态机 '{0}'？\nController: {1}\n层: {2}\n父状态机: {3}",
+
+  "dialog_animator_rename_state_title": "重命名状态",
+  "dialog_animator_rename_state_msg": "确定将状态 '{0}' 重命名为 '{1}'？",
+  "dialog_animator_rename_subsm_title": "重命名子状态机",
+  "dialog_animator_rename_subsm_msg": "确定将子状态机 '{0}' 重命名为 '{1}'？",
+
+  "dialog_animator_set_default_title": "设置默认状态",
+  "dialog_animator_set_default_msg": "确定要设置默认状态吗？",
+  "dialog_animator_set_default_detail": "Controller：{0}\n层：{1}\n目标：{2}\n原默认状态：{3}\n新默认状态：{4}",
+  "sm_main": "主状态机（{0}）",
+  "sm_sub": "子状态机（{0}）",
+  "state_none": "无",
+
+  "dialog_animator_add_anim_title": "添加动画状态",
+  "dialog_animator_add_anim_msg": "确定要添加动画状态吗？",
+  "dialog_animator_add_anim_detail": "Controller：{0}\n层：{1}\n目标：{2}\n状态名称：{3}\n动画剪辑：{4}\n播放速度：{5}",
+  "dialog_animator_add_anim_default_hint": "\n（已设为该状态机的默认状态）",
+
+  "dialog_animator_delete_state_title": "删除状态",
+  "dialog_animator_delete_state_msg": "确定删除状态 '{0}'？\nController: {1}\n层: {2}\n状态机: {3}",
+
+  "dialog_animator_set_state_props_title": "修改状态属性",
+  "dialog_animator_set_state_props_msg": "确定修改状态 '{0}'？",
+
+  "dialog_animator_set_state_pos_title": "设置状态位置",
+  "dialog_animator_set_state_pos_msg": "确定将状态 '{0}' 位置设为 ({1}, {2})？",
+
+  "dialog_animator_add_transition_title": "添加过渡",
+  "dialog_animator_add_transition_msg": "确定添加 {0}{1} 的过渡？",
+
+  "dialog_animator_delete_transition_title": "删除过渡",
+  "dialog_animator_delete_transition_msg": "确定删除 {0}{1} 的过渡？",
+  "transition_target_state": "状态({0})",
+  "transition_target_subsm": "子状态机({0})",
+
+  "dialog_animator_set_transition_props_title": "修改过渡属性",
+  "dialog_animator_set_transition_props_msg": "确定修改 '{0}' -> {1} 的过渡？",
+
+  "dialog_animator_add_param_title": "添加参数",
+  "dialog_animator_add_param_msg": "确定添加参数 '{0}' ({1})？",
+  "dialog_animator_delete_param_title": "删除参数",
+  "dialog_animator_delete_param_msg": "确定删除参数 '{0}'？",
+  "dialog_animator_set_param_title": "修改参数",
+  "dialog_animator_set_param_msg": "确定修改参数 '{0}'？",
+
+  "dialog_animator_create_blendtree_title": "创建 Blend Tree",
+  "dialog_animator_create_blendtree_msg": "确定在状态 '{0}' 上创建 Blend Tree？",
+
+  "dialog_animator_set_blendtree_title": "修改 Blend Tree",
+  "dialog_animator_set_blendtree_msg": "确定修改状态 '{0}' 的 Blend Tree？",
+
+  "dialog_animator_set_layer_props_title": "修改图层属性",
+  "dialog_animator_set_layer_props_msg": "确定要修改图层 '{0}' 的属性吗？",
+  "dialog_animator_set_layer_props_detail": "Controller：{0}\n图层：{1}\n修改内容：{2}",
+
+  "dialog_ask_execute": "允许执行吗？",
+
+  "msg_code_copied": "代码已复制到剪贴板！",
+
+  "error_request_cancelled": "AI 请求已被用户手动停止。",
+  "error_tool_call_limit": "工具调用次数超过限制，强制结束对话。",
+  "dialog_component_add_title": "AI 操作确认",
+  "dialog_component_add_msg": "确定要为游戏对象 '{0}' 添加 '{1}' 组件吗？",
+  "dialog_component_set_property_title": "AI 操作确认 - 修改组件属性",
+  "dialog_component_set_property_msg": "确定要修改游戏对象 '{0}' 的 {1}.{2} 属性吗？",
+  "dialog_gameobject_create_title": "AI 操作确认 - 创建游戏对象",
+  "dialog_gameobject_create_msg": "确定要创建游戏对象 '{0}' 吗？",
+  "dialog_gameobject_create_primitive_title": "AI 操作确认 - 创建基本对象",
+  "dialog_gameobject_create_primitive_msg": "确定要创建基本对象 '{0}'（类型: {1}）吗？"
 }
