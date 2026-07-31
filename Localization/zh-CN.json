@@ -4,6 +4,7 @@
   "menu_item": "Tools/AI 游戏开发助手",
 
   "api_settings": "API 设置",
+  "api_format": "API 格式",
   "api_url": "API URL",
   "api_key": "API Key",
   "model_name": "模型名称",

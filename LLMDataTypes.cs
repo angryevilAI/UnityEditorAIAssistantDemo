@@ -4,9 +4,13 @@ using Newtonsoft.Json;
 
 namespace UnityEditorAIAssistant
 {
+    /// <summary>
+    /// LLM 配置信息，包含 API 地址、密钥、模型名称及功能开关等。
+    /// </summary>
     [Serializable]
     public class LLMConfig
     {
+        public APIFormat ApiFormat = APIFormat.ChatCompletions;
         public string ApiUrl = "https://api.deepseek.com/v1/chat/completions";
         public string ApiKey = "";
         public string ModelName = "deepseek-v4-flash";
@@ -15,12 +19,24 @@ namespace UnityEditorAIAssistant
         public ReasoningEffort ReasoningEffort = ReasoningEffort.High;
         public string[] stopSequences = new string[0];
         public int MaxToolCallTimes = 10;
-        public int ContextLength = 128000;  // 模型最大上下文长度（默认 DeepSeek 128K）
+        public int ContextLength = 128000;  // 模型最大上下文长度（默认128K）
     }
-    public enum ReasoningEffort { Low, Medium, High, XHigh }
 
+    public enum APIFormat {ChatCompletions,Responses};
+
+    /// <summary>
+    /// 思考强度，影响 LLM 在 reasoning 阶段投入的计算量。
+    /// </summary>
+    public enum ReasoningEffort { Low, Medium, High, XHigh ,Max}
+
+    /// <summary>
+    /// 工具参数支持的基础数据类型枚举。
+    /// </summary>
     public enum ToolType { String, Number, Integer, Boolean, Array, Object }
 
+    /// <summary>
+    /// 工具调用的参数 JSON Schema 顶层结构，固定为 object 类型。
+    /// </summary>
     [Serializable]
     public class ToolArguments
     {
@@ -132,54 +148,160 @@ namespace UnityEditorAIAssistant
         }
     }
 
+    /// <summary>
+    /// 对话消息，包含角色、内容、思考过程、工具调用等字段。
+    /// </summary>
     [Serializable]
     public class Message
     {
+        /// <summary>消息角色（user / assistant / system / tool）</summary>
         public string role;
+        /// <summary>消息文本内容</summary>
         public string content;
+        /// <summary>模型的思考过程内容（仅 assistant 角色可能有）</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string reasoning_content;
+        /// <summary>模型发起的工具调用列表（仅 assistant 角色可能有）</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public Tool_Call[] tool_calls;
+        /// <summary>工具消息中关联的 tool_call 唯一标识</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string tool_call_id;
+        /// <summary>工具消息中对应的函数名称</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string name;
     }
 
-    [Serializable] public class Tool_Call { public int index; public string id; public string type; public ResponsesFunction function; }
-    [Serializable] public class ResponsesFunction { public string name; public string arguments; }
+    /// <summary>
+    /// 工具调用信息，包含索引、ID、类型及函数调用详情。
+    /// </summary>
+    [Serializable]
+    public class Tool_Call
+    {
+        /// <summary>流式分块中的索引，用于合并同一次调用的多个分片</summary>
+        public int index;
+        /// <summary>工具调用唯一标识</summary>
+        public string id;
+        /// <summary>工具调用类型（通常为 "function"）</summary>
+        public string type;
+        /// <summary>调用的函数信息</summary>
+        public ResponsesFunction function;
+    }
+
+    /// <summary>
+    /// 工具调用的函数信息，包含函数名和 JSON 格式的参数。
+    /// </summary>
+    [Serializable]
+    public class ResponsesFunction
+    {
+        /// <summary>函数名称</summary>
+        public string name;
+        /// <summary>JSON 字符串格式的函数参数</summary>
+        public string arguments;
+    }
+
+    /// <summary>
+    /// 向 LLM API 发送的请求体数据结构。
+    /// </summary>
     [Serializable]
     public class LLMRequest
     {
+        /// <summary>对话消息列表</summary>
         public Message[] messages;
+        /// <summary>模型名称</summary>
         public string model;
+        /// <summary>思考过程配置（启用/禁用）</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public Thinking thinking;
+        /// <summary>思考过程中的努力程度</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string reasoning_effort;
+        /// <summary>可用的工具定义列表</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public Tool[] tools;
+        /// <summary>停止序列列表</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string[] stop;
+        /// <summary>是否启用流式输出</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public bool stream;
     }
-    [Serializable] public class Thinking { public string type; }
-    [Serializable] public class Tool { public string type = "function"; public RequestFunction function; }
-    [Serializable] public class RequestFunction { public string description; public string name; public object parameters; }
-    [Serializable] public class Choice { public string finish_reason; public int index; public Message message; }
+
+    /// <summary>
+    /// 思考过程配置，控制 LLM 是否输出 reasoning_content。
+    /// </summary>
+    [Serializable]
+    public class Thinking
+    {
+        /// <summary>"enabled" 或 "disabled"</summary>
+        public string type;
+    }
+
+    /// <summary>
+    /// 工具定义，描述一个可供 LLM 调用的函数。
+    /// </summary>
+    [Serializable]
+    public class Tool
+    {
+        /// <summary>固定为 "function"</summary>
+        public string type = "function";
+        /// <summary>函数的元信息（名称、描述、参数 Schema）</summary>
+        public RequestFunction function;
+    }
+
+    /// <summary>
+    /// 请求中的函数元信息，供 LLM 理解工具用途与参数格式。
+    /// </summary>
+    [Serializable]
+    public class RequestFunction
+    {
+        /// <summary>函数功能描述</summary>
+        public string description;
+        /// <summary>函数名称</summary>
+        public string name;
+        /// <summary>参数 JSON Schema 对象</summary>
+        public object parameters;
+    }
+
+    /// <summary>
+    /// 响应中的候选结果，包含结束原因和生成的消息。
+    /// </summary>
+    [Serializable]
+    public class Choice
+    {
+        /// <summary>结束原因（stop / tool_calls / length 等）</summary>
+        public string finish_reason;
+        /// <summary>候选结果索引</summary>
+        public int index;
+        /// <summary>生成的消息内容</summary>
+        public Message message;
+    }
+
+    /// <summary>
+    /// LLM API 返回的完整响应（非流式）。
+    /// </summary>
     [Serializable]
     public class LLMResponse
     {
+        /// <summary>请求的唯一标识</summary>
         public string id;
+        /// <summary>候选结果数组</summary>
         public Choice[] choices;
+        /// <summary>创建时间戳</summary>
         public int created;
+        /// <summary>使用的模型名称</summary>
         public string model;
+        /// <summary>系统指纹</summary>
         public string system_fingerprint;
+        /// <summary>对象类型（通常为 "chat.completion"）</summary>
         public string @object;
+        /// <summary>Token 用量统计</summary>
         public Usage usage;
     }
+
+    /// <summary>
+    /// 流式响应中的单个 SSE chunk 数据结构。
+    /// </summary>
     [Serializable]
     public class LLMStreamResponse
     {
@@ -192,30 +314,245 @@ namespace UnityEditorAIAssistant
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public Usage usage;
     }
+
+    /// <summary>
+    /// 流式响应中的单个候选结果，包含增量差异和结束原因。
+    /// </summary>
     [Serializable]
     public class StreamChoice
     {
+        /// <summary>本次增量数据</summary>
         public Delta delta;
+        /// <summary>结束原因（可能为空）</summary>
         public string finish_reason;
+        /// <summary>候选结果索引</summary>
         public int index;
 
     }
+
+    /// <summary>
+    /// 流式响应中的增量差异部分，包含内容或工具调用片段。
+    /// </summary>
     [Serializable]
     public class Delta
     {
+        /// <summary>本次增加的文本内容</summary>
         public string content;
+        /// <summary>本次增加的思考过程内容</summary>
         public string reasoning_content;
+        /// <summary>角色（一般仅在首 chunk 出现）</summary>
         public string role;
+        /// <summary>本次增加的 tool_call 片段</summary>
         public Tool_Call[] tool_calls;
     }
+
+    /// <summary>
+    /// Token 用量统计信息。
+    /// </summary>
     [Serializable]
     public class Usage
     {
+        /// <summary>生成的 Token 数</summary>
         public int completion_tokens;
+        /// <summary>提示词的 Token 数</summary>
         public int prompt_tokens;
+        /// <summary>缓存命中的 Token 数</summary>
         public int prompt_cache_hit_tokens;
+        /// <summary>缓存未命中的 Token 数</summary>
         public int prompt_cache_miss_tokens;
+        /// <summary>总 Token 数</summary>
         public int total_tokens;
+    }
+
+    [Serializable]
+    public class ResponsesAPIFormatRequest
+    {
+        public string model;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public object input;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string instructions;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatReasoning reasoning;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? max_output_tokens;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool? stream;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? temperature;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public float? top_p;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public object text;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatTool[] tools;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public object tool_choice;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int? top_logprobs;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string user;
+    }
+    [Serializable]
+    public class ResponsesAPIFormatInputItem
+    {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string type;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string role;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string content;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string call_id;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string name;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string arguments;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string output;
+
+
+    }
+    [Serializable]
+    public class ResponsesAPIFormatReasoning
+    {
+        public string effort;
+    }
+    [Serializable]
+    public class ResponsesAPIFormatTool
+    {
+        public string type;
+        public string name;
+        public string description;
+        public object parameters;
+    }
+
+    // ============ Responses API 响应相关类型 ============
+
+    /// <summary>
+    /// Responses API 完整响应体。
+    /// </summary>
+    [Serializable]
+    public class ResponsesAPIFormatResponse
+    {
+        public string id;
+        [JsonProperty("object")]
+        public string @object;
+        public long created_at;
+        public string status;
+        public string model;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatOutputItem[] output;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatUsage usage;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatError error;
+    }
+
+    /// <summary>
+    /// Responses API 输出项（message / function_call / reasoning / function_call_output）。
+    /// </summary>
+    [Serializable]
+    public class ResponsesAPIFormatOutputItem
+    {
+        public string type;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string id;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string status;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string role;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public object content;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string call_id;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string name;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string arguments;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public object summary;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string output;
+    }
+
+    /// <summary>
+    /// Responses API 内容块（input_text / output_text / reasoning_text / summary_text）。
+    /// </summary>
+    [Serializable]
+    public class ResponsesAPIFormatContentPart
+    {
+        public string type;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string text;
+    }
+
+    /// <summary>
+    /// Responses API 的 Token 用量统计。
+    /// </summary>
+    [Serializable]
+    public class ResponsesAPIFormatUsage
+    {
+        public int input_tokens;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatInputTokensDetails input_tokens_details;
+        public int output_tokens;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatOutputTokensDetails output_tokens_details;
+        public int total_tokens;
+    }
+
+    [Serializable]
+    public class ResponsesAPIFormatInputTokensDetails
+    {
+        public int cached_tokens;
+    }
+
+    [Serializable]
+    public class ResponsesAPIFormatOutputTokensDetails
+    {
+        public int reasoning_tokens;
+    }
+
+    /// <summary>
+    /// Responses API 错误信息。
+    /// </summary>
+    [Serializable]
+    public class ResponsesAPIFormatError
+    {
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string code;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string message;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string type;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public object param;
+    }
+
+    /// <summary>
+    /// Responses API 流式 SSE 事件（data: {...} 反序列化目标）。
+    /// </summary>
+    [Serializable]
+    public class ResponsesAPIFormatStreamEvent
+    {
+        public string type;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string delta;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public int output_index;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string item_id;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string sequence_number;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatOutputItem output;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public ResponsesAPIFormatResponse response;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string code;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string message;
     }
 
 }

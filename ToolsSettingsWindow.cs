@@ -4,8 +4,12 @@ using UnityEditorAIAssistant.Localization;
 
 namespace UnityEditorAIAssistant
 {
+    /// <summary>
+    /// 工具设置窗口，用于配置 Web 搜索功能的开关、引擎选择（SearXNG / Tavily）及相关参数。
+    /// </summary>
     public class ToolsSettingsWindow : EditorWindow
     {
+        // ---- EditorPrefs 键名常量 ----
         private const string WebSearchEnableKey = "LLM_WEBSEARCH_ENABLE";
         private const string WebSearchEngineKey = "LLM_WEBSEARCH_ENGINE";
         private const string SearXNGUrlKey = "LLM_WEBSEARCH_SEARXNG_URL";
@@ -13,6 +17,7 @@ namespace UnityEditorAIAssistant
         private const string TavilyMaxResultsKey = "LLM_WEBSEARCH_TAVILY_MAX";
         private const string TavilyDepthKey = "LLM_WEBSEARCH_TAVILY_DEPTH";
 
+        // ---- UI 状态字段 ----
         private bool _isWebSearchEnabled = false;
         private string _engine = "searxng";
         private string _searxngUrl = "";
@@ -20,10 +25,14 @@ namespace UnityEditorAIAssistant
         private int _tavilyMaxResults = 5;
         private string _tavilyDepth = "basic";
 
+        // ---- 下拉选项数据 ----
         private readonly string[] _engineOptions = { "SearXNG", "Tavily" };
         private readonly string[] _engineValues = { "searxng", "tavily" };
         private readonly string[] _depthOptions = { "basic", "advanced" };
 
+        /// <summary>
+        /// 打开工具设置窗口（模态对话框）。
+        /// </summary>
         public static void ShowWindow()
         {
             var window = GetWindow<ToolsSettingsWindow>(true, LocalizationManager.Tr("tool_settings_title", "工具设置"), true);
@@ -32,6 +41,9 @@ namespace UnityEditorAIAssistant
             window.ShowUtility();
         }
 
+        /// <summary>
+        /// 窗口启用时从 EditorPrefs 加载已保存的设置。
+        /// </summary>
         private void OnEnable()
         {
             _isWebSearchEnabled = EditorPrefs.GetBool(WebSearchEnableKey, false);
@@ -42,6 +54,10 @@ namespace UnityEditorAIAssistant
             _tavilyDepth = EditorPrefs.GetString(TavilyDepthKey, "basic");
         }
 
+        /// <summary>
+        /// 绘制设置窗口 GUI，包含总开关、引擎选择及各引擎的专属配置项。
+        /// 所有改动即时保存到 EditorPrefs。
+        /// </summary>
         private void OnGUI()
         {
             EditorGUILayout.Space(10);
@@ -51,7 +67,7 @@ namespace UnityEditorAIAssistant
 
             EditorGUI.BeginChangeCheck();
 
-            // 1. 总开关
+            // 1. 总开关：启用/禁用 Web 搜索
             _isWebSearchEnabled = EditorGUILayout.ToggleLeft(LocalizationManager.Tr("enable_web_search"), _isWebSearchEnabled, EditorStyles.boldLabel);
 
             if (_isWebSearchEnabled)
@@ -59,7 +75,7 @@ namespace UnityEditorAIAssistant
                 EditorGUILayout.Space(5);
                 EditorGUI.indentLevel++;
 
-                // 2. 搜索引擎选择
+                // 2. 搜索引擎选择（SearXNG / Tavily）
                 int selectedIdx = System.Array.IndexOf(_engineValues, _engine);
                 if (selectedIdx < 0) selectedIdx = 0;
                 selectedIdx = EditorGUILayout.Popup(LocalizationManager.Tr("search_engine"), selectedIdx, _engineOptions);
@@ -67,7 +83,7 @@ namespace UnityEditorAIAssistant
 
                 EditorGUILayout.Space(5);
 
-                // 3. 根据引擎显示不同配置
+                // 3. 根据引擎显示不同的配置参数
                 if (_engine == "searxng")
                 {
                     EditorGUILayout.LabelField(LocalizationManager.Tr("searxng_config"), EditorStyles.miniBoldLabel);
@@ -98,6 +114,7 @@ namespace UnityEditorAIAssistant
                 EditorGUI.indentLevel--;
             }
 
+            // 检测到任何改动时，立即持久化到 EditorPrefs
             if (EditorGUI.EndChangeCheck())
             {
                 EditorPrefs.SetBool(WebSearchEnableKey, _isWebSearchEnabled);
@@ -110,6 +127,7 @@ namespace UnityEditorAIAssistant
 
             EditorGUILayout.EndVertical();
 
+            // 底部关闭按钮
             GUILayout.FlexibleSpace();
             EditorGUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();

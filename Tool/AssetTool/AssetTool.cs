@@ -116,6 +116,8 @@ namespace UnityEditorAIAssistant.Tools
                 required = new string[] { "assetMoves" }
             }, MoveAssets);
 
+
+
             toolRegister.AddSyncTool("CreateMaterial", "创建材质", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>

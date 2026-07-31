@@ -4,6 +4,7 @@
   "menu_item": "Tools/AI Assistant",
 
   "api_settings": "API Settings",
+  "api_format": "API Format",
   "api_url": "API URL",
   "api_key": "API Key",
   "model_name": "Model Name",

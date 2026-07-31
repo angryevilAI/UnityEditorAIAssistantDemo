@@ -51,7 +51,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
             }
         }
-        public void RegisterEditorTools(LLMEditorAssistant window)
+        public void RegisterEditorTools(EditorAssistantCore window)
         {
             ClearTools();
             AutoRegisterAll();
