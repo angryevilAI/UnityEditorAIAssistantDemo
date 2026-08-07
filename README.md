@@ -54,9 +54,22 @@ Assets/Editor/
 ├── LLMDataTypes.cs                   # 数据模型（Message/Tool/Config 等）
 ├── MarkdownRenderer.cs               # Markdown 富文本渲染器
 ├── ToolsSettingsWindow.cs            # 工具设置窗口（搜索配置）
-├── Localization/                     # 本地化（zh-CN / en-US）
-└── Tool/                             # 全部内置工具
+├── Localization/
+│   ├── LocalizationManager.cs        # 本地化管理器
+│   ├── zh-CN.json                    # 简体中文
+│   └── en-US.json                    # 美式英文
+└── Tool/
+    ├── ToolRegister.cs               # 注册中心 + IToolProvider 接口
+    ├── Utility.cs                    # 通用工具（路径校验/确认弹窗/ID 转换）
+    ├── SystemTool/                   # 系统与网络工具
+    ├── GameObjectTool/               # 游戏对象工具
+    ├── SceneTool/                    # 场景工具
+    ├── ComponentTool/                # 组件工具
+    ├── EditorTool/                   # 编辑器工具（含 AnimationTool / LightingTool）
+    └── AssetTool/                    # 资产管理工具（含 MaterialTool / PrefabTool / ScriptableObjectTool）
 ```
+
+> 本仓库只包含最新架构（`EditorAssistant*`），不再包含旧版文件，导入后可直接编译使用。
 
 ### 3. 打开窗口
 
@@ -161,7 +174,7 @@ Assets/Editor/
 |--------|------|
 | `GetAllGameObjectsInfo` | 获取场景中所有游戏对象信息（name/transform/layer/tag/active/is_static/components/parent） |
 | `GetSelectedGameObjectsInfo` | 获取选中游戏对象信息 |
-| `GetGameObjectDetailInfo` | 按名称获取指定游戏对象的详细信息 |
+| `GetGameObjectDetailInfo` | 按 ID 获取指定游戏对象的详细信息 |
 | `GetIdsByName` | 通过名称获取游戏对象 ID（支持重名，返回多个） |
 | `GetSceneViewVisibleGameObjects` | 获取 Scene 视口内可见的含渲染器对象 |
 | `GetGameViewVisibleGameObjects` | 获取 Game 视口内可见的含渲染器对象 |
@@ -267,7 +280,9 @@ EditorAssistantPresenter (Presenter)
        ↓
 EditorAssistantCore (Model / 核心调度)
   ├─ MessageList 追加用户消息
-  └─ GetLLMResponseAsync()
+  └─ 按 Config.ApiFormat 分发：
+  │   ├─ ChatCompletions → GetChatCompletionsFormatLLMResponseAsync()
+  │   └─ Responses      → GetResponsesFormatLLMResponsesAsync()
        ↓
 EditorAssistantNetworkClient ──HTTP/SSE──→ LLM API
   ├─ ChatCompletions 格式：POST /chat/completions
@@ -282,7 +297,7 @@ EditorAssistantNetworkClient ──HTTP/SSE──→ LLM API
 │     ↓
 │   递归下一轮请求（直到 finish_reason=stop 或达到次数上限）
 │
-└─ finish_reason=stop? → 解锁程序集 + 统一 AssetDatabase.Refresh()
+└─ 正常结束 → 解锁程序集 + 统一 AssetDatabase.Refresh()
      ↓
   （刷新完成 → 窗口自动注入系统通知 → AI 感知环境已更新）
 ```
@@ -416,7 +431,7 @@ private string CreateSphere(string args)
         go.name = name;
 
         // 返回结构化结果（LLM 会读取并据此决策）
-        return Utility.Success($"已创建球体 {name}，InstanceID={go.GetInstanceID()}");
+        return Utility.Success($"已创建球体 {name}，ID={Utility.GetGameObjectId(go)}");
     }
     catch (Exception e)
     {
@@ -517,15 +532,15 @@ new ToolProperty(ToolType.Object, "写入操作",
 6. **修改资产要标记刷新**：文件写入/资产变更后调用 `AssetTool.AssetModificationTracker.MarkAssetModified()`，工具链结束后统一刷新，避免频繁 Refresh 卡顿
 7. **破坏性操作弹确认框**：用 `Utility.ShowConfirmDialog(title, message, okText, cancelText)`，支持用户勾选"本轮全部确认"
 8. **路径安全**：读写文件用 `Utility.GetSafeAbsolutePath(relativePath)` 或先 `Utility.IsPathInProject()` 校验，防止越出项目根目录
-9. **工具内直接调用 Unity API**（`AssetDatabase`、`Selection`、`EditorSceneManager` 等）没问题，但耗时操作务必异步化
+9. **同步工具内可直接调用 Unity API**（`AssetDatabase`、`Selection`、`EditorSceneManager` 等），但耗时操作务必异步化
 10. **对象 ID 兼容 Unity 6**：场景对象 ID 用 `Utility.GetGameObjectId(go)` / `Utility.IdToObject(id)`，自动适配新旧 API
 
 ---
 
 ## ❓ 常见问题
 
-**Q：为什么菜单里出现两个「AI 游戏开发助手」？**
-新旧两套窗口并存所致：新架构（`EditorAssistantWindow` 等 `EditorAssistant*` 文件）与旧版（`UnityEditorAIAssistantWindow` + `LLMEditorAssistant` + `LLMNetworkClient`）都注册了同名菜单。**推荐使用新架构**（支持双 API 格式）；不需要旧版时删除 `UnityEditorAIAssistantWindow.cs`、`LLMEditorAssistant.cs`、`LLMEditorAssistantPresenter.cs`、`LLMNetworkClient.cs` 即可。
+**Q：从旧版升级后编译报错或出现两个「AI 游戏开发助手」菜单？**
+旧版（`UnityEditorAIAssistantWindow.cs`、`LLMEditorAssistant.cs`、`LLMEditorAssistantPresenter.cs`、`LLMNetworkClient.cs`）与新架构存在同名类、同名菜单冲突。请删除这四个旧文件后重新编译；当前仓库已不再包含旧版文件。
 
 **Q：AI 不会调用某个工具怎么办？**
 检查该工具 `description` 是否写清了适用场景；参数描述是否给了格式示例。LLM 完全靠描述理解工具。
