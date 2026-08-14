@@ -22,10 +22,10 @@ namespace UnityEditorAIAssistant
         /// LLM 配置对象（API URL、模型名称等）。
         /// </summary>
         public LLMConfig Config { get; private set; } = new LLMConfig();
-        
+
         // 标记在请求处理过程中是否有资产被修改，需要在请求完成后刷新资产数据库
         private bool _pendingAssetRefresh = false;
-        
+
         /// <summary>
         /// 是否正在等待 LLM 响应（包括工具调用阶段）。
         /// </summary>
@@ -42,7 +42,7 @@ namespace UnityEditorAIAssistant
         /// 对话消息列表（不包含系统消息）。
         /// </summary>
         public List<Message> MessageList { get; set; } = new List<Message>();
-        
+
         // 系统消息列表（在发送请求时始终前置）
         private List<Message> _systemMessageList = new List<Message>();
 
@@ -50,6 +50,8 @@ namespace UnityEditorAIAssistant
         public event Action OnDataChanged;
         // 发生错误时触发，传递错误信息
         public event Action<string> OnErrorOccurred;
+        // 请求被用户手动取消时触发
+        public event Action OnCancelled;
         // 一次完整的 LLM 请求（所有工具调用完成）结束时触发，传递最终回复内容
         public event Action<string> OnResponseCompleted;
 
@@ -69,6 +71,7 @@ namespace UnityEditorAIAssistant
 
         // 标记程序集重载是否已被锁定，防止在请求过程中 Unity 重载程序集导致中断
         private bool _ReloadAssembliesIsLocked = false;
+        private bool _disposed = false;
 
         /// <summary>
         /// 构造函数：加载保存的配置，初始化系统消息，订阅资产修改事件并注册内置工具。
@@ -130,8 +133,15 @@ namespace UnityEditorAIAssistant
         /// </summary>
         public void Dispose()
         {
+            _disposed = true;
             AssetTool.AssetModificationTracker.OnAssetModified -= OnAssetModified;
-            _cancellationTokenSource?.Dispose();
+            if (_cancellationTokenSource != null)
+            {
+                _cancellationTokenSource.Cancel();
+                _cancellationTokenSource.Dispose();
+                _cancellationTokenSource = null;
+            }
+            IsRequesting = false;
             SaveSettings();
             if (_ReloadAssembliesIsLocked)
             {
@@ -147,7 +157,7 @@ namespace UnityEditorAIAssistant
         {
             Config = new LLMConfig
             {
-                ApiFormat = (APIFormat)EditorPrefs.GetInt("LLM_API_FORMAT",(int)Config.ApiFormat),
+                ApiFormat = (APIFormat)EditorPrefs.GetInt("LLM_API_FORMAT", (int)Config.ApiFormat),
                 ApiUrl = EditorPrefs.GetString("LLM_API_URL", Config.ApiUrl),
                 ApiKey = EditorPrefs.GetString("LLM_API_KEY", Config.ApiKey),
                 ModelName = EditorPrefs.GetString("LLM_MODEL_NAME", Config.ModelName),
@@ -184,7 +194,7 @@ namespace UnityEditorAIAssistant
         /// </summary>
         public void SaveSettings()
         {
-            EditorPrefs.SetInt("LLM_API_FORMAT",(int)Config.ApiFormat);
+            EditorPrefs.SetInt("LLM_API_FORMAT", (int)Config.ApiFormat);
             EditorPrefs.SetString("LLM_API_URL", Config.ApiUrl);
             EditorPrefs.SetString("LLM_API_KEY", Config.ApiKey);
             EditorPrefs.SetString("LLM_MODEL_NAME", Config.ModelName);
@@ -230,15 +240,14 @@ namespace UnityEditorAIAssistant
         }
 
         /// <summary>
-        /// 取消当前正在进行的 LLM 请求，触发错误通知并刷新 UI。
+        /// 取消当前正在进行的 LLM 请求，触发取消通知并刷新 UI。
         /// </summary>
         public void CancelRequest()
         {
             if (IsRequesting && _cancellationTokenSource != null)
             {
                 _cancellationTokenSource.Cancel();
-                IsRequesting = false;
-                OnErrorOccurred?.Invoke("AI 请求已被用户手动停止。");
+                OnCancelled?.Invoke();
                 OnDataChanged?.Invoke();
             }
         }
@@ -268,6 +277,8 @@ namespace UnityEditorAIAssistant
         /// <param name="content">消息文本内容</param>
         public void SendMessageToLLM(string role, string content)
         {
+            if (_disposed || IsRequesting) return;
+
             Message message = new Message { role = role, content = content };
             MessageList.Add(message);
             OnDataChanged?.Invoke();
@@ -276,9 +287,9 @@ namespace UnityEditorAIAssistant
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
             // 启动异步请求，不等待
-            if(Config.ApiFormat == APIFormat.ChatCompletions)
+            if (Config.ApiFormat == APIFormat.ChatCompletions)
                 _ = GetChatCompletionsFormatLLMResponseAsync(MessageList.ToArray());
-            else if(Config.ApiFormat == APIFormat.Responses)
+            else if (Config.ApiFormat == APIFormat.Responses)
             {
                 _ = GetResponsesFormatLLMResponsesAsync(MessageList.ToArray());
             }
@@ -338,30 +349,31 @@ namespace UnityEditorAIAssistant
                     _ReloadAssembliesIsLocked = true;
                 }
             }
+            bool assistantCommitted = false;
+            Message streamingPlaceholder = null;
             try
             {
                 // 构建请求消息：系统消息 + 对话消息
                 List<Message> messageList = new List<Message>();
                 messageList.AddRange(_systemMessageList);
-                // 过滤掉空的 assistant 消息，并创建副本：回传历史时移除 reasoning_content（思维链不回传，节省 Token）
-                var filteredMessages = new List<Message>();
-                foreach (var msg in messages)
+                // 修复不完整的工具调用历史，并创建副本：完整回传 reasoning_content（DeepSeek 工具调用要求）
+                List<Message> requestMessages = new List<Message>();
+                foreach (var msg in SanitizeToolCallHistory(messages))
                 {
                     if (msg.role == "assistant" && string.IsNullOrEmpty(msg.content) &&
                         (msg.tool_calls == null || msg.tool_calls.Length == 0))
                         continue;
-                    filteredMessages.Add(new Message
+                    requestMessages.Add(new Message
                     {
                         role = msg.role,
                         content = msg.content,
-                        reasoning_content = null,
+                        reasoning_content = msg.reasoning_content,
                         tool_call_id = msg.tool_call_id,
                         name = msg.name,
                         tool_calls = msg.tool_calls
                     });
                 }
-                messageList.AddRange(filteredMessages);
-                Message streamingPlaceholder = null;
+                messageList.AddRange(requestMessages);
 
                 _streamingContentBuilder.Clear();
                 _streamingReasoningBuilder.Clear();
@@ -395,6 +407,12 @@ namespace UnityEditorAIAssistant
                   }
                 );
 
+                if (response == null)
+                    throw new Exception("LLM 返回了空响应");
+
+                if (response.choices == null || response.choices.Length == 0 || response.choices[0] == null || response.choices[0].message == null)
+                    throw new Exception("LLM 响应中没有有效的 choices/message");
+
                 if (response != null)
                 {
                     // 更新 Token 统计信息
@@ -410,17 +428,6 @@ namespace UnityEditorAIAssistant
                     if (response.choices != null && response.choices.Length > 0)
                     {
                         Choice choice = response.choices[0];
-                        // 非流式模式下直接添加完整消息
-                        if (!Config.EnableStream)
-                        {
-                            MessageList.Add(choice.message);
-                            OnDataChanged?.Invoke();
-                        }
-                        else if (streamingPlaceholder != null)
-                        {
-                            // 流式模式下更新占位消息的工具调用字段
-                            streamingPlaceholder.tool_calls = choice.message.tool_calls;
-                        }
 
                         // 若 tool_calls 为空数组则视为 null
                         if (choice.message.tool_calls != null && choice.message.tool_calls.Length == 0)
@@ -428,9 +435,11 @@ namespace UnityEditorAIAssistant
                             choice.message.tool_calls = null;
                         }
 
-                        // 处理工具调用
+                        // 先执行工具并收集结果，全部成功后再一次性写入消息列表，避免留下不完整的 assistant/tool 历史
+                        List<Message> toolResponses = null;
                         if (choice.message.tool_calls != null && choice.message.tool_calls.Length > 0)
                         {
+                            toolResponses = new List<Message>();
                             foreach (var toolCall in choice.message.tool_calls)
                             {
                                 // 检查是否已取消
@@ -438,19 +447,35 @@ namespace UnityEditorAIAssistant
                                     throw new OperationCanceledException(_cancellationTokenSource?.Token ?? default);
 
                                 string toolResult = await ExecuteToolCallAsync(toolCall);
-                                Message toolResponseMessage = new Message
+                                toolResponses.Add(new Message
                                 {
                                     role = "tool",
                                     content = toolResult,
                                     tool_call_id = toolCall.id,
                                     name = toolCall.function.name
-                                };
-                                MessageList.Add(toolResponseMessage);
+                                });
                                 OnDataChanged?.Invoke();
                                 // 短暂等待以保证 UI 刷新并可能响应取消
                                 await Task.Delay(10);
                             }
                         }
+
+                        // 工具结果收集完成后，一次性提交 assistant 与 tool 消息
+                        if (!Config.EnableStream)
+                        {
+                            MessageList.Add(choice.message);
+                        }
+                        else if (streamingPlaceholder != null)
+                        {
+                            // 流式模式下更新占位消息的工具调用字段
+                            streamingPlaceholder.tool_calls = choice.message.tool_calls;
+                        }
+                        if (toolResponses != null && toolResponses.Count > 0)
+                        {
+                            MessageList.AddRange(toolResponses);
+                        }
+                        assistantCommitted = true;
+                        OnDataChanged?.Invoke();
 
                         // 根据完成原因决定下一步动作
                         if (choice.finish_reason == "stop")
@@ -470,7 +495,7 @@ namespace UnityEditorAIAssistant
                         else if (choice.finish_reason == "tool_calls")
                         {
                             // 还有工具调用，若未超过最大调用次数则递归
-                            if (toolCallCount >= Config.MaxToolCallTimes)
+                            if (toolCallCount + 1 >= Math.Max(1, Config.MaxToolCallTimes))
                             {
                                 IsRequesting = false;
                                 OnErrorOccurred?.Invoke("工具调用次数超过限制，强制结束对话。");
@@ -491,9 +516,26 @@ namespace UnityEditorAIAssistant
             }
             catch (Exception e)
             {
+                if (Config.EnableStream && streamingPlaceholder != null && !assistantCommitted)
+                {
+                    bool hasText = !string.IsNullOrEmpty(streamingPlaceholder.content) ||
+                                   !string.IsNullOrEmpty(streamingPlaceholder.reasoning_content);
+
+                    if (hasText)
+                    {
+                        streamingPlaceholder.tool_calls = null;
+                    }
+                    else
+                    {
+                        MessageList.Remove(streamingPlaceholder);
+                    }
+                }
+
                 IsRequesting = false;
                 if (_cancellationTokenSource != null && _cancellationTokenSource.IsCancellationRequested)
+                {
                     Debug.Log(" AI 对话已手动停止。");
+                }
                 else
                 {
                     Debug.LogError("AI 助手异常: " + e.Message);
@@ -504,15 +546,17 @@ namespace UnityEditorAIAssistant
             finally
             {
                 // 仅在顶层请求结束时处理资源清理与资产刷新
-                if (toolCallCount == 0)
+                if (toolCallCount == 0 && !_disposed)
                 {
                     Utility.ResetConfirmAllFlag();
 
-                    IsRequesting = false;
-                    _cancellationTokenSource?.Dispose();
+                    var requestSource = _cancellationTokenSource;
                     _cancellationTokenSource = null;
+                    requestSource?.Dispose();
+                    IsRequesting = false;
+                    OnDataChanged?.Invoke();
 
-                    if(_ReloadAssembliesIsLocked)
+                    if (_ReloadAssembliesIsLocked)
                     {
                         EditorApplication.UnlockReloadAssemblies();
                         _ReloadAssembliesIsLocked = false;
@@ -543,11 +587,13 @@ namespace UnityEditorAIAssistant
                     _ReloadAssembliesIsLocked = true;
                 }
             }
+            bool assistantCommitted = false;
+            Message streamingPlaceholder = null;
             try
             {
                 // 1. 将通用消息数组转换为 Responses API 的 input 条目
                 List<ResponsesAPIFormatInputItem> items = new List<ResponsesAPIFormatInputItem>();
-                foreach (var msg in messages)
+                foreach (var msg in SanitizeToolCallHistory(messages))
                 {
                     if (msg == null) continue;
                     switch (msg.role)
@@ -621,7 +667,6 @@ namespace UnityEditorAIAssistant
                 };
 
                 // 4. 流式输出时添加占位消息，供逐块更新
-                Message streamingPlaceholder = null;
                 _streamingContentBuilder.Clear();
                 _streamingReasoningBuilder.Clear();
                 if (Config.EnableStream)
@@ -647,6 +692,12 @@ namespace UnityEditorAIAssistant
                             OnDataChanged?.Invoke();
                         }
                     });
+
+                if (response == null)
+                    throw new Exception("Responses API 返回了空响应");
+
+                if (response.output == null && string.IsNullOrEmpty(response.status))
+                    throw new Exception("Responses API 响应中没有有效输出");
 
                 if (response != null)
                 {
@@ -692,23 +743,22 @@ namespace UnityEditorAIAssistant
                         }
                     }
 
-                    // 8. 更新消息列表
+                    // 8. 构造本轮 assistant 消息（暂不写入消息列表）
+                    Message assistantMsg = null;
                     if (!Config.EnableStream)
                     {
-                        // 非流式：添加完整 assistant 消息
+                        // 非流式：构造完整 assistant 消息
                         string content = contentSb.ToString();
                         string reasoning = reasoningSb.ToString();
                         if (content.Length > 0 || reasoning.Length > 0 || toolCalls.Count > 0)
                         {
-                            Message assistantMsg = new Message
+                            assistantMsg = new Message
                             {
                                 role = "assistant",
                                 content = content.Length > 0 ? content : null,
                                 reasoning_content = reasoning.Length > 0 ? reasoning : null,
                                 tool_calls = toolCalls.Count > 0 ? toolCalls.ToArray() : null
                             };
-                            MessageList.Add(assistantMsg);
-                            OnDataChanged?.Invoke();
                         }
                     }
                     else if (streamingPlaceholder != null)
@@ -721,29 +771,45 @@ namespace UnityEditorAIAssistant
                             streamingPlaceholder.reasoning_content = reasoningSb.ToString();
                     }
 
-                    // 9. 处理工具调用
+                    // 9. 先执行工具并收集结果，全部成功后再一次性写入消息列表
+                    List<Message> toolResponses = null;
                     if (toolCalls.Count > 0)
                     {
+                        toolResponses = new List<Message>();
                         foreach (var toolCall in toolCalls)
                         {
                             if (_cancellationTokenSource == null || _cancellationTokenSource.IsCancellationRequested)
                                 throw new OperationCanceledException(_cancellationTokenSource?.Token ?? default);
 
                             string toolResult = await ExecuteToolCallAsync(toolCall);
-                            Message toolResponseMessage = new Message
+                            toolResponses.Add(new Message
                             {
                                 role = "tool",
                                 content = toolResult,
                                 tool_call_id = toolCall.id,
                                 name = toolCall.function?.name
-                            };
-                            MessageList.Add(toolResponseMessage);
+                            });
                             OnDataChanged?.Invoke();
                             await Task.Delay(10);
                         }
+                    }
 
-                        // 超过最大工具调用次数则强制结束
-                        if (toolCallCount >= Config.MaxToolCallTimes)
+                    // 10. 工具结果收集完成后，一次性提交 assistant 与 tool 消息
+                    if (assistantMsg != null)
+                    {
+                        MessageList.Add(assistantMsg);
+                    }
+                    if (toolResponses != null && toolResponses.Count > 0)
+                    {
+                        MessageList.AddRange(toolResponses);
+                    }
+                    assistantCommitted = true;
+                    OnDataChanged?.Invoke();
+
+                    if (toolCalls.Count > 0)
+                    {
+                        // 11. 超过最大工具调用次数则强制结束
+                        if (toolCallCount + 1 >= Math.Max(1, Config.MaxToolCallTimes))
                         {
                             IsRequesting = false;
                             OnErrorOccurred?.Invoke("工具调用次数超过限制，强制结束对话。");
@@ -754,7 +820,7 @@ namespace UnityEditorAIAssistant
                     }
                     else
                     {
-                        // 10. 正常结束
+                        // 12. 正常结束
                         if (Config.EnableStream && streamingPlaceholder != null &&
                             string.IsNullOrEmpty(streamingPlaceholder.content) &&
                             (streamingPlaceholder.tool_calls == null || streamingPlaceholder.tool_calls.Length == 0))
@@ -772,6 +838,21 @@ namespace UnityEditorAIAssistant
             }
             catch (Exception e)
             {
+                if (Config.EnableStream && streamingPlaceholder != null && !assistantCommitted)
+                {
+                    bool hasText = !string.IsNullOrEmpty(streamingPlaceholder.content) ||
+                                   !string.IsNullOrEmpty(streamingPlaceholder.reasoning_content);
+
+                    if (hasText)
+                    {
+                        streamingPlaceholder.tool_calls = null;
+                    }
+                    else
+                    {
+                        MessageList.Remove(streamingPlaceholder);
+                    }
+                }
+
                 IsRequesting = false;
                 if (_cancellationTokenSource != null && _cancellationTokenSource.IsCancellationRequested)
                     Debug.Log(" AI 对话已手动停止。");
@@ -785,13 +866,15 @@ namespace UnityEditorAIAssistant
             finally
             {
                 // 仅在顶层请求结束时处理资源清理与资产刷新
-                if (toolCallCount == 0)
+                if (toolCallCount == 0 && !_disposed)
                 {
                     Utility.ResetConfirmAllFlag();
 
-                    IsRequesting = false;
-                    _cancellationTokenSource?.Dispose();
+                    var requestSource = _cancellationTokenSource;
                     _cancellationTokenSource = null;
+                    requestSource?.Dispose();
+                    IsRequesting = false;
+                    OnDataChanged?.Invoke();
 
                     if (_ReloadAssembliesIsLocked)
                     {
@@ -853,6 +936,77 @@ namespace UnityEditorAIAssistant
             {
                 return $"调用工具 {name} 时发生错误: {e.Message}";
             }
+        }
+
+        /// <summary>
+        /// 过滤不完整的工具调用历史：assistant 消息带 tool_calls 时，必须随后有
+        /// 覆盖每个 tool_call_id 的 tool 消息；否则连同孤立的 tool 消息一起丢弃。
+        /// </summary>
+        private List<Message> SanitizeToolCallHistory(IEnumerable<Message> source)
+        {
+            List<Message> result = new List<Message>();
+            Message pendingAssistant = null;
+            HashSet<string> pendingIds = null;
+            List<Message> pendingToolMessages = null;
+            bool hasInvalidCall = false;
+
+            foreach (var msg in source)
+            {
+                if (msg == null) continue;
+
+                if (msg.role == "tool")
+                {
+                    // 只保留能匹配到当前未完成 assistant tool_calls 的 tool 消息
+                    if (pendingIds != null && !string.IsNullOrEmpty(msg.tool_call_id) && pendingIds.Remove(msg.tool_call_id))
+                    {
+                        pendingToolMessages.Add(msg);
+                    }
+                    continue;
+                }
+
+                // 遇到非 tool 消息时，先结算上一组工具调用
+                if (pendingAssistant != null)
+                {
+                    if (!hasInvalidCall && pendingIds != null && pendingIds.Count == 0)
+                    {
+                        result.Add(pendingAssistant);
+                        result.AddRange(pendingToolMessages);
+                    }
+                    pendingAssistant = null;
+                    pendingIds = null;
+                    pendingToolMessages = null;
+                    hasInvalidCall = false;
+                }
+
+                if (msg.role == "assistant" && msg.tool_calls != null && msg.tool_calls.Length > 0)
+                {
+                    pendingAssistant = msg;
+                    pendingIds = new HashSet<string>();
+                    pendingToolMessages = new List<Message>();
+                    hasInvalidCall = false;
+                    foreach (var call in msg.tool_calls)
+                    {
+                        if (call == null) { hasInvalidCall = true; continue; }
+                        if (string.IsNullOrEmpty(call.id)) hasInvalidCall = true;
+                        else pendingIds.Add(call.id);
+                    }
+                }
+                else
+                {
+                    result.Add(msg);
+                }
+            }
+
+            // 处理到达末尾时仍未结算的工具调用组
+            if (pendingAssistant != null)
+            {
+                if (!hasInvalidCall && pendingIds != null && pendingIds.Count == 0)
+                {
+                    result.Add(pendingAssistant);
+                    result.AddRange(pendingToolMessages);
+                }
+            }
+            return result;
         }
 
         /// <summary>

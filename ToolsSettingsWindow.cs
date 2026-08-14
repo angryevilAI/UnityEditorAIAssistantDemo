@@ -1,11 +1,14 @@
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 using UnityEditorAIAssistant.Localization;
+using System.Collections.Generic;
 
 namespace UnityEditorAIAssistant
 {
     /// <summary>
-    /// 工具设置窗口，用于配置 Web 搜索功能的开关、引擎选择（SearXNG / Tavily）及相关参数。
+    /// 工具设置窗口，用于配置 Web 搜索功能的开关、引擎选择及相关参数。
+    /// 使用纯 UI Toolkit (C#) 构建。
     /// </summary>
     public class ToolsSettingsWindow : EditorWindow
     {
@@ -25,14 +28,13 @@ namespace UnityEditorAIAssistant
         private int _tavilyMaxResults = 5;
         private string _tavilyDepth = "basic";
 
-        // ---- 下拉选项数据 ----
-        private readonly string[] _engineOptions = { "SearXNG", "Tavily" };
-        private readonly string[] _engineValues = { "searxng", "tavily" };
-        private readonly string[] _depthOptions = { "basic", "advanced" };
+        // ---- UI 容器引用 ----
+        private VisualElement _settingsContainer;
+        private VisualElement _searxngContainer;
+        private VisualElement _tavilyContainer;
+        private HelpBox _searxngErrorBox;
+        private HelpBox _tavilyWarningBox;
 
-        /// <summary>
-        /// 打开工具设置窗口（模态对话框）。
-        /// </summary>
         public static void ShowWindow()
         {
             var window = GetWindow<ToolsSettingsWindow>(true, LocalizationManager.Tr("tool_settings_title", "工具设置"), true);
@@ -41,11 +43,9 @@ namespace UnityEditorAIAssistant
             window.ShowUtility();
         }
 
-        /// <summary>
-        /// 窗口启用时从 EditorPrefs 加载已保存的设置。
-        /// </summary>
         private void OnEnable()
         {
+            // 加载配置
             _isWebSearchEnabled = EditorPrefs.GetBool(WebSearchEnableKey, false);
             _engine = EditorPrefs.GetString(WebSearchEngineKey, "searxng");
             _searxngUrl = EditorPrefs.GetString(SearXNGUrlKey, "http://127.0.0.1:8080");
@@ -54,89 +54,158 @@ namespace UnityEditorAIAssistant
             _tavilyDepth = EditorPrefs.GetString(TavilyDepthKey, "basic");
         }
 
-        /// <summary>
-        /// 绘制设置窗口 GUI，包含总开关、引擎选择及各引擎的专属配置项。
-        /// 所有改动即时保存到 EditorPrefs。
-        /// </summary>
-        private void OnGUI()
+        private void CreateGUI()
         {
-            EditorGUILayout.Space(10);
-            EditorGUILayout.LabelField(LocalizationManager.Tr("web_search_settings"), EditorStyles.boldLabel);
+            var root = rootVisualElement;
+            root.style.paddingTop = 10f;
+            root.style.paddingLeft = 10f;
+            root.style.paddingRight = 10f;
+            root.style.paddingBottom = 10f;
 
-            EditorGUILayout.BeginVertical("helpbox");
+            // 标题
+            var titleLabel = new Label(LocalizationManager.Tr("web_search_settings"));
+            titleLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            titleLabel.style.marginBottom = 10f;
+            root.Add(titleLabel);
 
-            EditorGUI.BeginChangeCheck();
+            // 主面板 (HelpBox 风格)
+            var mainPanel = new VisualElement();
+            mainPanel.style.backgroundColor = EditorGUIUtility.isProSkin ? new Color(0.2f, 0.2f, 0.2f) : new Color(0.8f, 0.8f, 0.8f);
+            mainPanel.style.borderTopWidth = 1f;
+            mainPanel.style.borderBottomWidth = 1f;
+            mainPanel.style.borderLeftWidth = 1f;
+            mainPanel.style.borderRightWidth = 1f;
+            mainPanel.style.borderTopColor = Color.gray;
+            mainPanel.style.borderBottomColor = Color.gray;
+            mainPanel.style.borderLeftColor = Color.gray;
+            mainPanel.style.borderRightColor = Color.gray;
+            mainPanel.style.paddingTop = 10f;
+            mainPanel.style.paddingBottom = 10f;
+            mainPanel.style.paddingLeft = 10f;
+            mainPanel.style.paddingRight = 10f;
+            root.Add(mainPanel);
 
-            // 1. 总开关：启用/禁用 Web 搜索
-            _isWebSearchEnabled = EditorGUILayout.ToggleLeft(LocalizationManager.Tr("enable_web_search"), _isWebSearchEnabled, EditorStyles.boldLabel);
-
-            if (_isWebSearchEnabled)
+            // 1. 总开关
+            var enableToggle = new Toggle(LocalizationManager.Tr("enable_web_search")) { value = _isWebSearchEnabled };
+            enableToggle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            enableToggle.RegisterValueChangedCallback(evt =>
             {
-                EditorGUILayout.Space(5);
-                EditorGUI.indentLevel++;
-
-                // 2. 搜索引擎选择（SearXNG / Tavily）
-                int selectedIdx = System.Array.IndexOf(_engineValues, _engine);
-                if (selectedIdx < 0) selectedIdx = 0;
-                selectedIdx = EditorGUILayout.Popup(LocalizationManager.Tr("search_engine"), selectedIdx, _engineOptions);
-                _engine = _engineValues[selectedIdx];
-
-                EditorGUILayout.Space(5);
-
-                // 3. 根据引擎显示不同的配置参数
-                if (_engine == "searxng")
-                {
-                    EditorGUILayout.LabelField(LocalizationManager.Tr("searxng_config"), EditorStyles.miniBoldLabel);
-                    _searxngUrl = EditorGUILayout.TextField(LocalizationManager.Tr("searxng_url"), _searxngUrl);
-                    if (string.IsNullOrWhiteSpace(_searxngUrl))
-                    {
-                        EditorGUILayout.HelpBox(LocalizationManager.Tr("searxng_url_error"), MessageType.Error);
-                    }
-                }
-                else if (_engine == "tavily")
-                {
-                    EditorGUILayout.LabelField(LocalizationManager.Tr("tavily_config"), EditorStyles.miniBoldLabel);
-                    _tavilyApiKey = EditorGUILayout.PasswordField(LocalizationManager.Tr("tavily_api_key"), _tavilyApiKey);
-                    _tavilyMaxResults = EditorGUILayout.IntSlider(LocalizationManager.Tr("tavily_max_results"), _tavilyMaxResults, 1, 10);
-
-                    int depthIdx = System.Array.IndexOf(_depthOptions, _tavilyDepth);
-                    if (depthIdx < 0) depthIdx = 0;
-                    string[] depthLabels = { LocalizationManager.Tr("search_depth_basic"), LocalizationManager.Tr("search_depth_advanced") };
-                    depthIdx = EditorGUILayout.Popup(LocalizationManager.Tr("search_depth"), depthIdx, depthLabels);
-                    _tavilyDepth = _depthOptions[depthIdx];
-
-                    if (string.IsNullOrWhiteSpace(_tavilyApiKey))
-                    {
-                        EditorGUILayout.HelpBox(LocalizationManager.Tr("tavily_key_warning"), MessageType.Warning);
-                    }
-                }
-
-                EditorGUI.indentLevel--;
-            }
-
-            // 检测到任何改动时，立即持久化到 EditorPrefs
-            if (EditorGUI.EndChangeCheck())
-            {
+                _isWebSearchEnabled = evt.newValue;
                 EditorPrefs.SetBool(WebSearchEnableKey, _isWebSearchEnabled);
-                EditorPrefs.SetString(WebSearchEngineKey, _engine);
-                EditorPrefs.SetString(SearXNGUrlKey, _searxngUrl);
-                EditorPrefs.SetString(TavilyApiKeyKey, _tavilyApiKey);
-                EditorPrefs.SetInt(TavilyMaxResultsKey, _tavilyMaxResults);
-                EditorPrefs.SetString(TavilyDepthKey, _tavilyDepth);
-            }
+                UpdateVisibility();
+            });
+            mainPanel.Add(enableToggle);
 
-            EditorGUILayout.EndVertical();
+            // 包裹下方设置的容器（用于控制显隐）
+            _settingsContainer = new VisualElement();
+            _settingsContainer.style.marginLeft = 15f;
+            _settingsContainer.style.marginTop = 10f;
+            mainPanel.Add(_settingsContainer);
 
-            // 底部关闭按钮
-            GUILayout.FlexibleSpace();
-            EditorGUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button(LocalizationManager.Tr("btn_close"), GUILayout.Width(100), GUILayout.Height(30)))
+            // 2. 搜索引擎选择
+            var engineDropdown = new DropdownField(LocalizationManager.Tr("search_engine"), new List<string> { "SearXNG", "Tavily" }, _engine == "tavily" ? 1 : 0);
+            engineDropdown.RegisterValueChangedCallback(evt =>
             {
-                this.Close();
-            }
-            EditorGUILayout.EndHorizontal();
-            EditorGUILayout.Space(5);
+                _engine = evt.newValue.ToLower();
+                EditorPrefs.SetString(WebSearchEngineKey, _engine);
+                UpdateVisibility();
+            });
+            _settingsContainer.Add(engineDropdown);
+
+            // --- SearXNG 配置区 ---
+            _searxngContainer = new VisualElement();
+            _searxngContainer.style.marginTop = 10f;
+            
+            var searxngTitle = new Label(LocalizationManager.Tr("searxng_config"));
+            searxngTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            searxngTitle.style.fontSize = 11f;
+            _searxngContainer.Add(searxngTitle);
+
+            var searxngUrlField = new TextField(LocalizationManager.Tr("searxng_url")) { value = _searxngUrl };
+            _searxngErrorBox = new HelpBox(LocalizationManager.Tr("searxng_url_error"), HelpBoxMessageType.Error);
+            
+            searxngUrlField.RegisterValueChangedCallback(evt =>
+            {
+                _searxngUrl = evt.newValue;
+                EditorPrefs.SetString(SearXNGUrlKey, _searxngUrl);
+                _searxngErrorBox.style.display = string.IsNullOrWhiteSpace(_searxngUrl) ? DisplayStyle.Flex : DisplayStyle.None;
+            });
+            _searxngErrorBox.style.display = string.IsNullOrWhiteSpace(_searxngUrl) ? DisplayStyle.Flex : DisplayStyle.None;
+            
+            _searxngContainer.Add(searxngUrlField);
+            _searxngContainer.Add(_searxngErrorBox);
+            _settingsContainer.Add(_searxngContainer);
+
+            // --- Tavily 配置区 ---
+            _tavilyContainer = new VisualElement();
+            _tavilyContainer.style.marginTop = 10f;
+
+            var tavilyTitle = new Label(LocalizationManager.Tr("tavily_config"));
+            tavilyTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            tavilyTitle.style.fontSize = 11f;
+            _tavilyContainer.Add(tavilyTitle);
+
+            var tavilyKeyField = new TextField(LocalizationManager.Tr("tavily_api_key")) { value = _tavilyApiKey, isPasswordField = true };
+            _tavilyWarningBox = new HelpBox(LocalizationManager.Tr("tavily_key_warning"), HelpBoxMessageType.Warning);
+            
+            tavilyKeyField.RegisterValueChangedCallback(evt =>
+            {
+                _tavilyApiKey = evt.newValue;
+                EditorPrefs.SetString(TavilyApiKeyKey, _tavilyApiKey);
+                _tavilyWarningBox.style.display = string.IsNullOrWhiteSpace(_tavilyApiKey) ? DisplayStyle.Flex : DisplayStyle.None;
+            });
+            _tavilyWarningBox.style.display = string.IsNullOrWhiteSpace(_tavilyApiKey) ? DisplayStyle.Flex : DisplayStyle.None;
+
+            // SliderInt (1-10)
+            var tavilyMaxSlider = new SliderInt(LocalizationManager.Tr("tavily_max_results"), 1, 10) { value = _tavilyMaxResults };
+            tavilyMaxSlider.showInputField = true;
+            tavilyMaxSlider.RegisterValueChangedCallback(evt =>
+            {
+                _tavilyMaxResults = evt.newValue;
+                EditorPrefs.SetInt(TavilyMaxResultsKey, _tavilyMaxResults);
+            });
+
+            var tavilyDepthDropdown = new DropdownField(LocalizationManager.Tr("search_depth"), 
+                new List<string> { LocalizationManager.Tr("search_depth_basic"), LocalizationManager.Tr("search_depth_advanced") }, 
+                _tavilyDepth == "advanced" ? 1 : 0);
+            
+            tavilyDepthDropdown.RegisterValueChangedCallback(evt =>
+            {
+                _tavilyDepth = evt.newValue == LocalizationManager.Tr("search_depth_advanced") ? "advanced" : "basic";
+                EditorPrefs.SetString(TavilyDepthKey, _tavilyDepth);
+            });
+
+            _tavilyContainer.Add(tavilyKeyField);
+            _tavilyContainer.Add(tavilyMaxSlider);
+            _tavilyContainer.Add(tavilyDepthDropdown);
+            _tavilyContainer.Add(_tavilyWarningBox);
+            _settingsContainer.Add(_tavilyContainer);
+
+            // --- 底部关闭按钮 ---
+            var bottomContainer = new VisualElement();
+            bottomContainer.style.flexGrow = 1f;
+            bottomContainer.style.justifyContent = Justify.FlexEnd;
+            bottomContainer.style.flexDirection = FlexDirection.Row;
+            bottomContainer.style.alignItems = Align.FlexEnd;
+
+            var closeBtn = new Button(Close) { text = LocalizationManager.Tr("btn_close") };
+            closeBtn.style.width = 100f;
+            closeBtn.style.height = 30f;
+            bottomContainer.Add(closeBtn);
+            root.Add(bottomContainer);
+
+            // 初始化显隐状态
+            UpdateVisibility();
+        }
+
+        /// <summary>
+        /// 根据当前状态动态切换面板的显示和隐藏
+        /// </summary>
+        private void UpdateVisibility()
+        {
+            _settingsContainer.style.display = _isWebSearchEnabled ? DisplayStyle.Flex : DisplayStyle.None;
+            _searxngContainer.style.display = _engine == "searxng" ? DisplayStyle.Flex : DisplayStyle.None;
+            _tavilyContainer.style.display = _engine == "tavily" ? DisplayStyle.Flex : DisplayStyle.None;
         }
     }
 }

@@ -46,6 +46,8 @@ namespace UnityEditorAIAssistant
             string[] stopSequences = null,
             Action<string, string> onStreamDelta = null)
         {
+            apiUrl = NormalizeApiUrl(apiUrl, APIFormat.ChatCompletions);
+
             // 将空字符串字段统一转为 null，避免 API 报错
             foreach (var msg in messages)
             {
@@ -78,7 +80,9 @@ namespace UnityEditorAIAssistant
                 requestMessage.Headers.Add("Authorization", "Bearer " + apiKey);
                 requestMessage.Content = new StringContent(jsonData, Encoding.UTF8, "application/json");
 
-                HttpResponseMessage httpResponse = await httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                using (HttpResponseMessage httpResponse = await httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+                using (cancellationToken.Register(() => httpResponse.Dispose()))
+                {
                 if (!httpResponse.IsSuccessStatusCode)
                 {
                     string jsonResponse = await httpResponse.Content.ReadAsStringAsync();
@@ -96,20 +100,26 @@ namespace UnityEditorAIAssistant
                     };
                     using (var stream = await httpResponse.Content.ReadAsStreamAsync())
                     using (var reader = new StreamReader(stream))
+                    using (cancellationToken.Register(() => stream.Dispose()))
                     {
                         DateTime lastYieldTime = DateTime.UtcNow;
+                        bool streamCompleted = false;
 
-                        while (!reader.EndOfStream)
+                        while (!streamCompleted)
                         {
                             if (cancellationToken.IsCancellationRequested) throw new OperationCanceledException();
                             string line = await reader.ReadLineAsync();
+                            if (line == null) break;
                             if (string.IsNullOrWhiteSpace(line)) continue;
 
                             // 解析 SSE 数据行："data: {...}"
-                            if (line.StartsWith("data: "))
+                            if (TryGetSseData(line, out string data))
                             {
-                                string data = line.Substring(6).Trim();
-                                if (data == "[DONE]") break;
+                                if (data == "[DONE]")
+                                {
+                                    streamCompleted = true;
+                                    break;
+                                }
 
                                 try
                                 {
@@ -122,7 +132,10 @@ namespace UnityEditorAIAssistant
                                         finalResponse.id = !String.IsNullOrEmpty(chunk.id) ? chunk.id : finalResponse.id;
                                         finalResponse.model = !String.IsNullOrEmpty(chunk.model) ? chunk.model : finalResponse.model;
                                         if (!string.IsNullOrEmpty(chunk.choices[0].finish_reason))
+                                        {
                                             finalResponse.choices[0].finish_reason = chunk.choices[0].finish_reason;
+                                            streamCompleted = true;
+                                        }
 
                                         // 累加内容与思考过程文本
                                         if (!string.IsNullOrEmpty(delta?.content) || !string.IsNullOrEmpty(delta?.reasoning_content))
@@ -177,7 +190,7 @@ namespace UnityEditorAIAssistant
                                         finalResponse.usage = chunk.usage;
                                     }
                                 }
-                                catch (Exception)
+                                catch (JsonException)
                                 {
                                     // 忽略解析失败的 chunk（如不完整的 JSON 片段）
                                 }
@@ -199,6 +212,7 @@ namespace UnityEditorAIAssistant
                     string jsonResponse = await httpResponse.Content.ReadAsStringAsync();
                     return JsonConvert.DeserializeObject<LLMResponse>(jsonResponse);
                 }
+                }
             }
         }
 
@@ -219,6 +233,8 @@ namespace UnityEditorAIAssistant
             CancellationToken cancellationToken,
             Action<string, string> onStreamDelta = null)
         {
+            apiUrl = NormalizeApiUrl(apiUrl, APIFormat.Responses);
+
             string jsonData = JsonConvert.SerializeObject(request, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
 
             using (var requestMessage = new HttpRequestMessage(HttpMethod.Post, apiUrl))
@@ -226,7 +242,9 @@ namespace UnityEditorAIAssistant
                 requestMessage.Headers.Add("Authorization", "Bearer " + apiKey);
                 requestMessage.Content = new StringContent(jsonData, Encoding.UTF8, "application/json");
 
-                HttpResponseMessage httpResponse = await httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                using (HttpResponseMessage httpResponse = await httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+                using (cancellationToken.Register(() => httpResponse.Dispose()))
+                {
                 if (!httpResponse.IsSuccessStatusCode)
                 {
                     string jsonResponse = await httpResponse.Content.ReadAsStringAsync();
@@ -245,20 +263,27 @@ namespace UnityEditorAIAssistant
 
                     using (var stream = await httpResponse.Content.ReadAsStreamAsync())
                     using (var reader = new StreamReader(stream))
+                    using (cancellationToken.Register(() => stream.Dispose()))
                     {
                         DateTime lastYieldTime = DateTime.UtcNow;
+                        bool streamCompleted = false;
 
-                        while (!reader.EndOfStream)
+                        while (!streamCompleted)
                         {
                             if (cancellationToken.IsCancellationRequested) throw new OperationCanceledException();
                             string line = await reader.ReadLineAsync();
+                            if (line == null) break;
                             if (string.IsNullOrWhiteSpace(line)) continue;
 
                             // 兼容 "data: {...}" 前缀；"event: xxx" 行直接忽略
-                            if (line.StartsWith("data: "))
+                            if (TryGetSseData(line, out string data))
                             {
-                                string data = line.Substring(6).Trim();
                                 if (string.IsNullOrEmpty(data)) continue;
+                                if (data == "[DONE]")
+                                {
+                                    streamCompleted = true;
+                                    break;
+                                }
 
                                 try
                                 {
@@ -299,19 +324,22 @@ namespace UnityEditorAIAssistant
                                                 }
                                                 usage = evt.response.usage;
                                             }
+                                            streamCompleted = true;
                                             break;
                                         case "response.failed":
                                             status = "failed";
+                                            streamCompleted = true;
                                             error = evt.response?.error ?? new ResponsesAPIFormatError { message = evt.message ?? "未知错误" };
                                             break;
                                         case "response.incomplete":
                                             status = "incomplete";
+                                            streamCompleted = true;
                                             break;
                                         case "error":
                                             throw new Exception($"Responses API 错误: [{evt.code}] {evt.message}");
                                     }
                                 }
-                                catch (Exception)
+                                catch (JsonException)
                                 {
                                     // 忽略解析失败的 chunk
                                 }
@@ -336,6 +364,11 @@ namespace UnityEditorAIAssistant
                         usage = usage,
                         error = error
                     };
+
+                    if (final.status == "failed")
+                        throw new Exception("Responses API request failed: " + (final.error?.message ?? "Unknown error"));
+                    if (final.status == "incomplete")
+                        throw new Exception("Responses API request ended incompletely");
 
                     // 兜底：若 output 中缺少 message/reasoning 文本项，但增量累积到了内容，则补充输出项
                     if (contentSb.Length > 0 && !HasOutputType(outputItems, "message"))
@@ -372,9 +405,91 @@ namespace UnityEditorAIAssistant
                     if (resp == null) throw new Exception("Responses API 响应解析失败");
                     if (resp.status == "failed")
                         throw new Exception("Responses API 请求失败: " + (resp.error?.message ?? jsonResponse));
+                    if (resp.status == "incomplete")
+                        throw new Exception("Responses API request ended incompletely");
                     return resp;
                 }
+                }
             }
+        }
+
+        /// <summary>
+        /// 根据 API 格式补全端点地址：ChatCompletions 自动补 /v1/chat/completions，Responses 自动补 /v1/responses。
+        /// 已是当前格式端点的地址保持不变；其它已知端点会按当前格式替换；纯 base URL（含 /v1）自动补全；自定义完整端点不修改。
+        /// </summary>
+        /// <param name="apiUrl">用户填写的 API 地址</param>
+        /// <param name="apiFormat">当前使用的 API 格式</param>
+        /// <returns>可用的完整端点地址</returns>
+        public static string NormalizeApiUrl(string apiUrl, APIFormat apiFormat)
+        {
+            if (string.IsNullOrWhiteSpace(apiUrl)) return apiUrl;
+
+            string url = apiUrl.Trim().TrimEnd('/');
+            string expectedEndpoint = apiFormat == APIFormat.Responses ? "/v1/responses" : "/v1/chat/completions";
+
+            if (url.EndsWith(expectedEndpoint, StringComparison.OrdinalIgnoreCase))
+                return url;
+
+            string[] knownEndpoints = { "/chat/completions", "/responses", "/completions" };
+            foreach (string knownEndpoint in knownEndpoints)
+            {
+                if (!url.EndsWith(knownEndpoint, StringComparison.OrdinalIgnoreCase)) continue;
+
+                string baseUrl = url.Substring(0, url.Length - knownEndpoint.Length).TrimEnd('/');
+                if (IsVersionedBaseUrl(baseUrl) || !HasPath(baseUrl))
+                    return baseUrl + GetEndpointSuffix(baseUrl, expectedEndpoint);
+
+                return url;
+            }
+
+            if (IsVersionedBaseUrl(url))
+                return url + GetEndpointSuffix(url, expectedEndpoint);
+
+            if (!HasPath(url))
+                return url + expectedEndpoint;
+
+            return url;
+        }
+
+        private static bool HasPath(string url)
+        {
+            int schemeEnd = url.IndexOf("://", StringComparison.Ordinal);
+            if (schemeEnd < 0) return true;
+            return url.IndexOf('/', schemeEnd + 3) >= 0;
+        }
+
+        private static bool IsVersionedBaseUrl(string url)
+        {
+            int lastSlash = url.LastIndexOf('/');
+            if (lastSlash < 0 || lastSlash == url.Length - 1) return false;
+
+            string segment = url.Substring(lastSlash + 1);
+            if (segment.Length < 2 || !segment.StartsWith("v", StringComparison.OrdinalIgnoreCase)) return false;
+            for (int i = 1; i < segment.Length; i++)
+            {
+                if (!char.IsDigit(segment[i])) return false;
+            }
+            return true;
+        }
+
+        private static string GetEndpointSuffix(string baseUrl, string expectedEndpoint)
+        {
+            if (IsVersionedBaseUrl(baseUrl))
+            {
+                int secondSlash = expectedEndpoint.IndexOf('/', 1);
+                return secondSlash >= 0 ? expectedEndpoint.Substring(secondSlash) : expectedEndpoint;
+            }
+            return expectedEndpoint;
+        }
+
+        private static bool TryGetSseData(string line, out string data)
+        {
+            data = null;
+            if (string.IsNullOrWhiteSpace(line) || !line.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            data = line.Substring(5).Trim();
+            return data.Length > 0;
         }
 
         /// <summary>
