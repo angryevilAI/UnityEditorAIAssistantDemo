@@ -1,261 +1,317 @@
-# UnityEditorAIAssistant 🧠🎮
+# UnityEditorAIAssistant
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Language](https://img.shields.io/badge/Language-C%23-178600)
-![Unity: 2020.3+](https://img.shields.io/badge/Unity-2020.3%2B-000000)
+![Unity](https://img.shields.io/badge/Unity-UI%20Toolkit-000000)
 
-在 Unity Editor 中集成 LLM 的智能对话插件。基于 **Function Calling（工具调用）** 机制，让 AI 直接操控编辑器——创建场景、修改组件、管理资产、编辑动画控制器、控制光照烘焙……一切通过自然语言完成。
+UnityEditorAIAssistant 是一个运行在 Unity Editor 中的 LLM 智能开发助手插件。它基于 Function Calling（工具调用）机制，让 AI 直接操作编辑器：搭建场景、修改组件、管理资产、编辑 Animator Controller、控制光照烘焙、读取 Console、读写脚本文件等，都可以通过自然语言完成。
 
-**支持模型：** 所有 OpenAI API 兼容的模型（DeepSeek、OpenAI、通义千问、Kimi、GLM 等），同时支持 **ChatCompletions** 与 **Responses** 两种 API 格式。
+插件兼容所有 OpenAI API 格式的模型（DeepSeek、OpenAI、通义千问、Kimi、GLM 等），同时支持 ChatCompletions 与 Responses 两种 API 格式。界面使用 UI Toolkit 构建，不再支持 Unity 2020 与旧版 IMGUI 界面。
 
 ---
 
-## ✨ 核心特性
+## 核心特性
 
 | 特性 | 说明 |
 |------|------|
-| **Function Calling** | 63 个内置工具，覆盖游戏对象/组件/资产/动画/光照/编辑器/系统/网络八大领域 |
-| **双 API 格式** | 同时支持 OpenAI ChatCompletions 与新版 Responses API，可下拉切换 |
-| **流式传输** | SSE 逐 token 实时显示 AI 回复与思考过程 |
-| **深度思考** | 支持模型的 reasoning/thinking 能力，思考中自动展开、完成后自动折叠 |
-| **网络搜索** | 支持 SearXNG（自托管）与 Tavily（云服务）双引擎，让 AI 获取实时信息 |
-| **工具自动发现** | `TypeCache` 编译期缓存反射，实现 `IToolProvider` 即可自动注册，零配置 |
-| **工具链自动循环** | AI 可连续调用多个工具（默认上限 10 次），全部执行完再给最终答复 |
-| **对话持久化** | 自动保存会话历史到 `Library/LLM_Context.json`，重启不丢 |
-| **Markdown 渲染** | 代码块可复制、表格展示、标题着色、行内富文本 |
-| **Token 统计** | 实时显示 Prompt/Completion/Cache 用量、缓存命中率与上下文进度条（绿/黄/红三色） |
-| **Undo 支持** | 关键操作（删除、属性修改等）支持 Unity Undo 撤销 |
-| **资产延迟刷新** | 工具链全部执行完毕后才统一 `AssetDatabase.Refresh()`，避免频繁卡顿 |
-| **资产刷新感知** | 编译刷新完成后自动向 AI 发送系统通知，AI 知道环境已更新 |
-| **本地化** | 内置简体中文、美式英文，UI 即时切换 |
-| **取消机制** | 随时点击「停止」中断请求，CancellationToken 安全退出 |
-| **程序集锁** | 请求期间 `LockReloadAssemblies`，防止编译重载打断对话 |
+| Function Calling | 内置 63 个工具，覆盖系统、游戏对象、组件、资产、场景、动画、光照、编辑器、ScriptableObject 等领域 |
+| 双 API 格式 | 支持 OpenAI ChatCompletions 与 Responses API，可在界面中切换 |
+| 流式传输 | SSE 逐 token 实时显示 AI 回复 |
+| 深度思考 | 支持 reasoning/thinking，思考过程可展开查看 |
+| 网络搜索 | 支持 SearXNG 自建实例与 Tavily 云服务 |
+| 工具自动发现 | 通过 TypeCache 自动扫描所有 IToolProvider，实现即自动注册 |
+| 工具链循环 | AI 可连续调用多个工具，默认上限 10 次，全部执行完后再给出最终答复 |
+| 对话持久化 | 会话历史自动保存到 `Library/LLM_Context.json` |
+| Markdown 渲染 | 代码块可复制，支持表格、标题与行内样式 |
+| Token 统计 | 实时显示 Prompt、Completion、Cache 用量与上下文进度条 |
+| Undo 支持 | 删除对象、修改属性等关键操作支持 Unity Undo |
+| 延迟资产刷新 | 工具链结束后统一执行 `AssetDatabase.Refresh()`，避免频繁刷新卡顿 |
+| 刷新感知 | 编译与资产刷新完成后自动向 AI 注入系统通知 |
+| 本地化 | 内置简体中文与美式英文，界面即时切换 |
+| 取消机制 | 可随时点击“停止”中断请求，使用 CancellationToken 安全退出 |
+| 程序集锁 | 请求期间锁定程序集重载，避免编译打断对话 |
+| 内置 MCP Server | 监听 localhost 并提供 tools/list、tools/call 等 MCP 能力 |
 
 ---
 
-## 🚀 快速开始
+## 环境要求
+
+- 支持 UI Toolkit 的 Unity 版本，建议 Unity 2021.3 LTS 或更高版本
+- Newtonsoft.Json 包（`com.unity.nuget.newtonsoft-json`）
+- 可访问 OpenAI 兼容 API 的模型服务
+
+不再支持 Unity 2020，仓库中也不包含旧版 IMGUI 界面代码。
+
+---
+
+## 快速开始
 
 ### 1. 安装依赖
 
-通过 Package Manager 安装 **Newtonsoft.Json**（`com.unity.nuget.newtonsoft-json`）：
+打开 `Window -> Package Manager`，点击 `+`，选择 `Add package by name...`，输入：
 
-`Window → Package Manager → + → Add package by name...` 输入 `com.unity.nuget.newtonsoft-json`
-
-### 2. 导入脚本
-
-将本仓库全部 `.cs` 文件放入 `Assets/Editor/` 下，**保持目录结构不变**：
-
+```text
+com.unity.nuget.newtonsoft-json
 ```
-Assets/Editor/
-├── EditorAssistantWindow.cs          # 主窗口（View）
-├── EditorAssistantPresenter.cs       # Presenter（MVP 协调层）
-├── EditorAssistantCore.cs            # 核心调度（Model）
-├── EditorAssistantNetworkClient.cs   # HTTP/SSE 网络层（双 API 格式）
-├── LLMDataTypes.cs                   # 数据模型（Message/Tool/Config 等）
-├── MarkdownRenderer.cs               # Markdown 富文本渲染器
-├── ToolsSettingsWindow.cs            # 工具设置窗口（搜索配置）
+
+### 2. 导入插件
+
+将本仓库根目录下的 `Core`、`GUI`、`Localization`、`Tool` 四个目录连同其中的 `.meta` 文件，原样复制到项目的 `Assets/Editor/` 目录下，保持目录结构不变。例如：
+
+```text
+Assets/Editor/UnityEditorAIAssistant/
+├── Core/
+├── GUI/
 ├── Localization/
-│   ├── LocalizationManager.cs        # 本地化管理器
-│   ├── zh-CN.json                    # 简体中文
-│   └── en-US.json                    # 美式英文
 └── Tool/
-    ├── ToolRegister.cs               # 注册中心 + IToolProvider 接口
-    ├── Utility.cs                    # 通用工具（路径校验/确认弹窗/ID 转换）
-    ├── SystemTool/                   # 系统与网络工具
-    ├── GameObjectTool/               # 游戏对象工具
-    ├── SceneTool/                    # 场景工具
-    ├── ComponentTool/                # 组件工具
-    ├── EditorTool/                   # 编辑器工具（含 AnimationTool / LightingTool）
-    └── AssetTool/                    # 资产管理工具（含 MaterialTool / PrefabTool / ScriptableObjectTool）
 ```
 
-> 本仓库只包含最新架构（`EditorAssistant*`），不再包含旧版文件，导入后可直接编译使用。
+仓库目录结构如下：
 
-### 3. 打开窗口
+```text
+UnityEditorAIAssistant/
+├── Core/
+│   ├── EditorAssistantCore.cs
+│   ├── EditorAssistantNetworkClient.cs
+│   ├── EditorAssistantPresenter.cs
+│   ├── LLMDataTypes.cs
+│   └── MCPServer.cs
+├── GUI/
+│   ├── EditorAssistantWindow.cs
+│   ├── EditorAssistantWindow.uxml
+│   ├── EditorAssistantWindow.uss
+│   ├── IEditorAssistantView.cs
+│   ├── MarkdownVisualElementBuilder.cs
+│   └── ToolsSettingsWindow.cs
+├── Localization/
+│   ├── LocalizationManager.cs
+│   ├── en-US.json
+│   └── zh-CN.json
+└── Tool/
+    ├── ToolRegister.cs
+    ├── Utility.cs
+    ├── SystemTool/
+    ├── SceneTool/
+    ├── GameObjectTool/
+    ├── ComponentTool/
+    ├── EditorTool/
+    │   ├── AnimationTool/
+    │   └── LightingTool/
+    └── AssetTool/
+        ├── MaterialTool/
+        ├── PrefabTool/
+        └── ScriptableObjectTool/
+```
 
-菜单栏 **Tools → AI 游戏开发助手**
+### 3. 打开主窗口
+
+菜单栏选择：
+
+```text
+Tools -> AI 游戏开发助手
+```
 
 ### 4. 配置 API
 
-在窗口顶部的 **API 设置** 折叠面板中填写：
+在主窗口顶部的 API 设置折叠面板中填写配置：
 
 | 字段 | 说明 |
 |------|------|
-| **API 格式** | `ChatCompletions`（OpenAI 标准）或 `Responses`（OpenAI 新版 API） |
-| **API URL** | LLM API 端点，默认 `https://api.deepseek.com/v1/chat/completions` |
-| **API Key** | 你的 API 密钥（密码框显示） |
-| **模型名称** | 使用的模型名，如 `deepseek-v4-flash`、`gpt-4o` |
-| **上下文长度** | 模型最大上下文 token 数（默认 128000），用于进度条计算 |
+| API 格式 | `Chat Completions`（OpenAI 标准）或 `Responses`（新版 API） |
+| API URL | LLM API 端点，默认 `https://api.deepseek.com/v1/chat/completions` |
+| API Key | API 密钥，以密码框显示 |
+| 模型名称 | 模型名，如 `deepseek-v4-flash`、`gpt-4o` |
+| 上下文长度 | 模型最大上下文 token 数，默认 `128000`，用于进度条计算 |
+
+功能设置折叠面板中提供以下开关：
+
+| 字段 | 说明 |
+|------|------|
+| 流式传输 | 开启后 SSE 逐 token 实时显示回复，默认开启 |
+| 深度思考 | 开启后显示 reasoning 思考过程，默认开启 |
+| 思考强度 | `Low` / `Medium` / `High` / `XHigh` / `Max`，默认 `High` |
+| 最大工具调用次数 | 单轮对话 AI 连续调用工具的上限，默认 `10` |
+| 语言设置 | 简体中文 / 美式英文，即时切换 |
+| 工具设置 | 打开网络搜索与 MCP Server 配置窗口 |
 
 ### 5. 开始对话
 
-在底部输入框输入需求，点击 **发送**。就这么简单。
+在底部输入框输入需求，点击“发送”即可。例如：
+
+```text
+帮我建一个场景：地面用 Plane，上面摆 3 个不同颜色的球体
+```
 
 ---
 
-## 🎮 使用指南
+## 界面说明
 
-### 界面布局
+主窗口布局：
 
+```text
++------------------------------+
+| API 设置（折叠面板）            |
+| 功能设置（折叠面板）            |
++------------------------------+
+| 对话历史                       |
+| [You] 用户消息                |
+| [AI] 回复内容                 |
+| 工具调用结果 [成功] / [失败]    |
++------------------------------+
+| 上下文: 12,345 / 128,000      |
+| [输入框] [发送] [停止] [清空]  |
++------------------------------+
 ```
-┌─────────────────────────────────────────────┐
-│ ▸ API 设置（折叠）                            │
-│ ▸ 功能设置（折叠）                            │
-│ ─────────────────────────────────────────── │
-│ 对话历史                                     │
-│   🧑 你: 帮我建一个场景…                      │
-│   🤖 AI: [思考过程 ▾] [回复内容]              │
-│   🛠 [✅ 成功] CreatePrimitive ▾             │
-│ ─────────────────────────────────────────── │
-│ 上下文: 12,345 / 128,000 tokens (9.6%) ███  │
-│ [输入框…]                                    │
-│ [发送] [清空对话]                             │
-└─────────────────────────────────────────────┘
-```
 
-- **工具调用结果**以折叠卡片显示：绿色 `✅ 成功` / 红色 `❌ 失败`（解析到 JSON 时），点击可展开查看详情
-- **思考过程**在思考时自动展开，完成后自动折叠，可手动展开查看完整 reasoning
-- **上下文进度条**：<70% 绿色，70-90% 黄色，>90% 红色；滚动到底部自动跟随（手动上滚即暂停跟随）
+工具调用结果以折叠卡片显示。工具成功返回时显示“成功”，失败时显示“失败”，可展开查看详细结果。思考过程在 AI 思考时自动展开，完成后自动折叠，也可以手动展开。
 
-### 功能设置
+上下文进度条根据 `ContextLength` 计算使用比例：低于 70% 为绿色，70% 到 90% 为黄色，高于 90% 为红色。聊天区域默认跟随滚动，手动向上滚动后停止跟随。
 
-| 字段 | 说明 |
+### 工具设置窗口
+
+通过主窗口的“工具设置”按钮打开，包含网络搜索与 MCP Server 两组配置。
+
+网络搜索：
+
+| 配置 | 说明 |
 |------|------|
-| **流式传输** | 开启后 SSE 逐 token 实时显示回复 |
-| **深度思考** | 开启后显示模型的 reasoning_content（思考过程） |
-| **思考强度** | Low / Medium / High / XHigh / Max，影响推理投入 |
-| **最大工具调用次数** | 单轮对话 AI 连续调工具的上限（默认 10） |
-| **语言** | zh-CN / en-US 即时切换 |
-| **工具设置** | 打开 Web 搜索配置窗口 |
+| 开启网络搜索 | 总开关，必须开启后 AI 才能调用 `WebSearch` |
+| 搜索引擎 | 在 SearXNG 与 Tavily 之间切换 |
+| SearXNG | 填写自建实例 URL，默认 `http://127.0.0.1:8080` |
+| Tavily | 填写 API Key，配置最大结果数（1 到 10）与搜索深度（basic / advanced） |
 
-### 网络搜索配置
+MCP Server：
 
-点击「工具设置」打开配置窗口：
-
-- **总开关**：启用后才允许 AI 调用 `WebSearch`
-- **SearXNG**（默认）：填写自建实例 URL（默认 `http://127.0.0.1:8080`）
-- **Tavily**：填写 API Key，配置最大结果数（1-10）与搜索深度（basic/advanced）
-
-### 使用示例
-
-```
-🎯 "帮我建一个场景：地面用 Plane，上面摆 3 个不同颜色的球体"
-🎯 "给玩家添加 Rigidbody，质量设为 10"
-🎯 "生成一个移动脚本放在 Assets/Scripts/ 下，用 WASD 控制"
-🎯 "帮我把 Console 报错读出来分析一下"
-🎯 "搜索一下 Unity 6 的新特性"
-🎯 "创建一个 Blend Tree，用速度控制 Idle→Walk→Run 的混合"
-🎯 "把场景里所有灯光改为暖色调，然后烘焙光照"
-🎯 "在 Assets 里按名字搜索 Player 相关的资产"
-```
-
-### ⚠️ 使用注意事项
-
-1. **涉及引擎操作必须调工具**：系统提示词要求 AI 操控引擎时调用工具，不要只给文字步骤
-2. **写文件后等刷新**：`WriteFiles` 等工具完成后 AI 会停止对话，等 Unity 编译 + 资产刷新完成（此时窗口会自动收到系统通知继续）
-3. **不要手动操作 Unity**：请求进行中输入框禁用，等待期间避免手动改动场景（可能造成状态错乱）
-4. **Markdown 限制**：由于渲染器限制，表格内不能有多行代码块；标题最多三级
+| 配置 | 说明 |
+|------|------|
+| 启用 MCP 服务器 | 开关 MCP Server 生命周期 |
+| MCP 服务器端口 | 默认 `8080`，修改后自动应用 |
+| 自动批准 MCP 服务器操作 | 开启后 MCP 工具调用不再逐条弹确认框 |
 
 ---
 
-## 🛠️ 工具清单（63 个）
+## 内置 MCP Server
+
+插件内置了基于 `HttpListener` 的 MCP Server，默认监听：
+
+```text
+http://127.0.0.1:8080/
+```
+
+支持能力：
+
+| 项目 | 说明 |
+|------|------|
+| 协议版本 | `2024-11-05`、`2025-03-26`、`2025-06-18` |
+| 方法 | `initialize`、`tools/list`、`tools/call` |
+| SSE | 支持 SSE 会话，见 `Mcp-Session-Id` |
+| CORS | 已启用跨域响应头 |
+| 会话管理 | 会话 30 分钟无活动后清理，SSE 每 15 秒发送心跳 |
+| 工具执行 | `tools/call` 在主线程执行，可调用插件已注册的全部工具 |
+| 自动批准 | 开启后工具调用不再弹确认框，否则由 Unity 弹窗确认 |
+
+MCP Server 会在程序集重载前自动停止，避免 Domain Reload 后端口被旧实例占用。端口被占用时会输出警告，可通过更换端口或关闭占用进程解决。
+
+---
+
+## 工具清单（63 个）
 
 ### 系统工具（3）
 
 | 工具名 | 功能 |
 |--------|------|
 | `WebSearch` | 通过 SearXNG / Tavily 搜索引擎获取实时信息 |
-| `WebFetch` | 访问网页并获取内容（类似 curl） |
-| `GetLocalTime` | 获取计算机本地时间（日期、时间、星期等） |
+| `WebFetch` | 访问网页并获取内容 |
+| `GetLocalTime` | 获取计算机本地日期、时间、星期等信息 |
 
 ### 游戏对象工具（10）
 
 | 工具名 | 功能 |
 |--------|------|
-| `GetAllGameObjectsInfo` | 获取场景中所有游戏对象信息（name/transform/layer/tag/active/is_static/components/parent） |
-| `GetSelectedGameObjectsInfo` | 获取选中游戏对象信息 |
+| `GetAllGameObjectsInfo` | 获取场景中所有游戏对象信息 |
+| `GetSelectedGameObjectsInfo` | 获取当前选中游戏对象信息 |
 | `GetGameObjectDetailInfo` | 按 ID 获取指定游戏对象的详细信息 |
-| `GetIdsByName` | 通过名称获取游戏对象 ID（支持重名，返回多个） |
+| `GetIdsByName` | 按名称查找游戏对象 ID，支持重名 |
 | `GetSceneViewVisibleGameObjects` | 获取 Scene 视口内可见的含渲染器对象 |
 | `GetGameViewVisibleGameObjects` | 获取 Game 视口内可见的含渲染器对象 |
-| `CreateGameObject` | 创建空白游戏对象 |
-| `CreatePrimitive` | 创建基础几何体（Cube/Sphere/Cylinder/Capsule/Plane/Quad） |
-| `AlterGameObject` | 修改对象属性（位置/旋转/缩放/父级/激活/标签/层级） |
-| `DeleteGameObjects` | 批量删除（确认弹窗 + Undo） |
+| `CreateGameObject` | 创建只有 Transform 组件的空对象 |
+| `CreatePrimitive` | 创建 Cube、Sphere、Cylinder、Capsule、Plane、Quad |
+| `AlterGameObject` | 修改位置、旋转、缩放、父级、激活、标签、层级 |
+| `DeleteGameObjects` | 批量删除游戏对象，带确认弹窗与 Undo |
 
 ### 组件工具（5）
 
 | 工具名 | 功能 |
 |--------|------|
-| `AddComponent` | 添加组件（自动搜索所有程序集） |
-| `RemoveComponent` | 删除组件（弹窗确认 + Undo） |
-| `GetComponentInfo` | 反射读取组件字段/属性/方法签名及当前值 |
-| `SetComponentProperty` | 智能修改属性（自动解析 int/float/bool/Enum/Vector/Color） |
-| `SetComponentReference` | 设置组件引用（场景对象或 Project 资产） |
+| `AddComponent` | 为游戏对象添加组件，自动搜索程序集 |
+| `RemoveComponent` | 删除组件，带确认弹窗与 Undo |
+| `GetComponentInfo` | 通过反射读取组件字段、属性、方法签名与当前值 |
+| `SetComponentProperty` | 智能修改组件属性，支持常用类型自动解析 |
+| `SetComponentReference` | 设置组件引用，支持场景对象与 Project 资产 |
 
-### 场景 / 编辑器工具（3）
+### 场景与编辑器工具（3）
 
 | 工具名 | 功能 |
 |--------|------|
-| `OpenScene` | 打开现有的游戏场景 |
-| `GetConsoleMessages` | 读取编辑器控制台日志（支持筛选 error） |
-| `HighlightAsset` | 在 Project 面板高亮并选中指定文件/文件夹 |
+| `OpenScene` | 打开现有游戏场景 |
+| `GetConsoleMessages` | 读取编辑器 Console 日志，支持筛选 error |
+| `HighlightAsset` | 在 Project 面板高亮并选中文件或文件夹 |
 
-### 🎬 动画控制器工具（19）
+### 动画控制器工具（19）
 
 | 工具名 | 功能 |
 |--------|------|
 | `CreateAnimatorController` | 创建 Animator Controller 文件 |
-| `GetAnimatorControllerInfo` | 获取层/参数/状态/过渡完整数据 |
+| `GetAnimatorControllerInfo` | 获取层、参数、状态与过渡完整数据 |
 | `AddAnimatorLayer` | 添加动画层 |
-| `SetAnimatorLayerProperties` | 修改图层属性（weight/blending/mask/IK Pass） |
-| `DeleteAnimatorLayer` | 删除图层（不能删 Base Layer） |
+| `SetAnimatorLayerProperties` | 修改图层 weight、blending、mask、IK Pass 等属性 |
+| `DeleteAnimatorLayer` | 删除动画层，Base Layer 不可删除 |
 | `AddSubStateMachine` | 添加子状态机 |
 | `DeleteSubStateMachine` | 删除子状态机 |
 | `RenameAnimatorNode` | 重命名状态或子状态机 |
 | `SetDefaultState` | 设置状态机默认状态 |
-| `AddAnimationToAnimator` | 添加动画状态（绑定动画片段） |
+| `AddAnimationToAnimator` | 添加动画状态并绑定动画片段 |
 | `DeleteAnimatorState` | 删除状态 |
-| `SetAnimatorStateProperties` | 修改状态属性（speed/animation/mirror/tag） |
+| `SetAnimatorStateProperties` | 修改状态 speed、animation、mirror、tag |
 | `SetAnimatorStatePosition` | 设置状态在 Animator 窗口中的位置 |
-| `AddAnimatorTransition` | 添加过渡（normal/anyState/entry） |
+| `AddAnimatorTransition` | 添加 normal / anyState / entry 过渡 |
 | `DeleteAnimatorTransition` | 删除过渡 |
-| `SetAnimatorTransitionProperties` | 修改过渡属性（exit time/duration/conditions） |
-| `AnimatorParameter` | 参数管理（add/remove/set，Float/Int/Bool/Trigger） |
-| `CreateBlendTree` | 创建 Blend Tree（1D/2D SimpleDirectional/2D Freeform） |
-| `SetBlendTreeProperties` | 修改 Blend Tree 属性/子动画 |
+| `SetAnimatorTransitionProperties` | 修改 exit time、duration、conditions 等 |
+| `AnimatorParameter` | 参数管理，支持 add / remove / set |
+| `CreateBlendTree` | 创建 1D 或 2D Blend Tree |
+| `SetBlendTreeProperties` | 修改 Blend Tree 属性与子动画 |
 
-### ☀️ 光照工具（6）
+### 光照工具（6）
 
 | 工具名 | 功能 |
 |--------|------|
-| `GetLightingStatus` | 获取光照烘焙状态（是否烘焙中、进度） |
+| `GetLightingStatus` | 获取光照烘焙状态与进度 |
 | `BakeLighting` | 开始异步烘焙场景光照 |
 | `CancelLightingBake` | 取消正在进行的烘焙 |
-| `ClearLightingData` | 清除当前场景所有光照贴图数据 |
+| `ClearLightingData` | 清除当前场景光照贴图数据 |
 | `OpenLightingWindow` | 打开 Lighting 窗口 |
-| `SetLightingSetting` | 修改光照设置（分辨率/图集/采样/烘焙器/弹射次数等） |
+| `SetLightingSetting` | 修改贴图分辨率、图集、采样、烘焙器、弹射次数等 |
 
-### 📦 资产管理工具（14）
+### 资产管理工具（14）
 
 | 工具名 | 功能 |
 |--------|------|
 | `GetSelectedAssetInfo` | 获取 Project 面板选中资产信息 |
-| `GetAllAssetsInDirectory` | 递归列出指定目录下所有资产 |
-| `SearchAssetsByName` | 按名称搜索资产（支持同名，返回全部） |
+| `GetAllAssetsInDirectory` | 递归列出目录下所有资产 |
+| `SearchAssetsByName` | 按名称搜索资产 |
 | `RenameAsset` | 重命名资产 |
-| `ReadFiles` | 异步批量读取文件（支持编码/读取方式） |
-| `WriteFiles` | 异步批量写入/修改文件（overwrite/replace 模式） |
+| `ReadFiles` | 异步批量读取文件 |
+| `WriteFiles` | 异步批量写入或修改文件，支持 overwrite / replace |
 | `CreateDirectories` | 批量创建文件夹 |
 | `MoveAssets` | 批量移动资产 |
 | `MoveDirectories` | 批量移动文件夹 |
-| `DeleteAssets` | 批量删除资产 |
+| `DeleteAssets` | 批量删除资产，带确认弹窗 |
 | `CreateMaterial` | 创建材质 |
-| `AlterMaterial` | 修改材质（shader/颜色/纹理/向量属性） |
+| `AlterMaterial` | 修改材质 shader、颜色、纹理与向量属性 |
 | `GetMaterialInfo` | 获取材质完整信息 |
 | `CreatePrefabs` | 将场景对象保存为预制体 |
 
-### 🧩 ScriptableObject 工具（3）
+### ScriptableObject 工具（3）
 
 | 工具名 | 功能 |
 |--------|------|
@@ -265,121 +321,86 @@ Assets/Editor/
 
 ---
 
-## 🏗️ 架构设计
+## 架构设计
 
-### 整体流程
+插件采用 MVP 结构：View 负责 UI，Presenter 负责协调，Core 负责对话与工具调度。
 
-```
+请求流程：
+
+```text
 用户输入
-  ↓
-EditorAssistantWindow (View / EditorWindow)
-  └─ OnGUI()
-       ↓
-EditorAssistantPresenter (Presenter)
-  └─ SendMessageToLLM()
-       ↓
-EditorAssistantCore (Model / 核心调度)
-  ├─ MessageList 追加用户消息
-  └─ 按 Config.ApiFormat 分发：
-  │   ├─ ChatCompletions → GetChatCompletionsFormatLLMResponseAsync()
-  │   └─ Responses      → GetResponsesFormatLLMResponsesAsync()
-       ↓
-EditorAssistantNetworkClient ──HTTP/SSE──→ LLM API
-  ├─ ChatCompletions 格式：POST /chat/completions
-  └─ Responses 格式：POST /responses
-       ↓
-  解析响应 → 提取 tool_calls / reasoning / content
-├─ tool_calls? → ExecuteToolCallAsync()
-│     ↓
-│   _toolFunctionMap[name] → 执行工具函数
-│     ↓
-│   工具结果 → 追加为 tool 角色消息
-│     ↓
-│   递归下一轮请求（直到 finish_reason=stop 或达到次数上限）
-│
-└─ 正常结束 → 解锁程序集 + 统一 AssetDatabase.Refresh()
-     ↓
-  （刷新完成 → 窗口自动注入系统通知 → AI 感知环境已更新）
+  -> EditorAssistantWindow（View）
+  -> EditorAssistantPresenter（Presenter）
+  -> EditorAssistantCore（模型与调度）
+       -> 按 APIFormat 分发
+            -> ChatCompletions / Responses
+       -> EditorAssistantNetworkClient 发起 HTTP/SSE 请求
+  -> 解析 tool_calls / reasoning / content
+  -> 有工具调用则执行工具并追加结果，继续下一轮请求
+  -> 全部结束后 AssetDatabase.Refresh()
+  -> 刷新完成通过系统通知告知 AI
 ```
 
-### 目录职责
+目录职责：
 
-| 层 | 文件 | 职责 |
+| 层 | 位置 | 职责 |
 |----|------|------|
-| **View** | `EditorAssistantWindow.cs` | EditorWindow UI：设置面板、对话渲染、Token 统计、输入框 |
-| **Presenter** | `EditorAssistantPresenter.cs` | View 与 Model 的桥接，暴露只读接口，转发事件 |
-| **Model** | `EditorAssistantCore.cs` | 对话管理、工具注册表、工具调用循环、Token 统计、持久化 |
-| **Network** | `EditorAssistantNetworkClient.cs` | HttpClient 复用、SSE 流式解析、双 API 格式序列化 |
-| **Data** | `LLMDataTypes.cs` | Message/Tool/ToolArguments/ToolProperty/Usage 等全部模型 |
-| **Render** | `MarkdownRenderer.cs` | Markdown → 富文本渲染，代码块可复制 |
-| **Registry** | `Tool/ToolRegister.cs` | 注册中心 + IToolProvider 接口 + TypeCache 自动发现 |
+| View | `GUI/EditorAssistantWindow.cs` 等 | EditorWindow UI、对话渲染、Token 统计、输入交互 |
+| Presenter | `Core/EditorAssistantPresenter.cs` | 桥接 View 与 Model，暴露只读接口 |
+| Model | `Core/EditorAssistantCore.cs` | 对话管理、工具注册、工具循环、持久化、Token 统计 |
+| Network | `Core/EditorAssistantNetworkClient.cs` | HttpClient、SSE 解析、双 API 序列化 |
+| Data | `Core/LLMDataTypes.cs` | Message、Tool、ToolArguments、Usage 等数据模型 |
+| Render | `GUI/MarkdownVisualElementBuilder.cs` | Markdown 到 VisualElement 的渲染 |
+| Registry | `Tool/ToolRegister.cs` | IToolProvider 接口与 TypeCache 自动发现 |
+| MCP | `Core/MCPServer.cs` | HTTP MCP Server 实现 |
 
-### 关键设计要点
+关键设计：
 
-- **MVP 架构**：View ↔ Presenter ↔ Model 清晰分层，UI 与逻辑解耦
-- **TypeCache 自动发现**：Unity 编译期缓存反射，启动自动注册所有 `IToolProvider` 实现，加新工具无需改任何现有代码
-- **双 API 格式**：`LLMConfig.ApiFormat` 切换 ChatCompletions / Responses，网络层自动适配请求与解析
-- **工具链自动循环**：支持 AI 连续调用多个工具，全部执行完后再给最终答复
-- **统一刷新策略**：`_pendingAssetRefresh` 标记 → 工具链结束后一次 `AssetDatabase.Refresh()`，刷新完成后通过 SessionState 通知窗口注入系统消息
-- **Domain Reload 安全**：`OnEnable` 重建 Presenter 与 Model，状态自动恢复
-- **取消令牌**：`CancellationTokenSource` 安全中断，不残留请求
-- **安全防护**：文件操作限定项目根目录内（`IsPathInProject` 校验）；删除操作弹确认框（支持"本轮全部确认"）；资产路径防穿越
+- MVP 分层，UI 与逻辑解耦
+- `TypeCache` 编译期缓存反射，新增工具无需修改现有注册代码
+- 双 API 格式由 `LLMConfig.ApiFormat` 切换，网络层自动适配
+- 工具链循环执行，达到 `MaxToolCallTimes` 后停止
+- 资产刷新合并到工具链结束后执行
+- Domain Reload 时窗口重建 Presenter 与 Model，MCP Server 在程序集重载前自动停止
+- 请求期间锁定程序集重载，取消时使用 CancellationToken
+- 文件操作限定项目目录内，删除与移动等操作弹确认框
 
 ---
 
-## 🔌 如何添加自定义工具
+## 添加自定义工具
 
-工具系统由 **`IToolProvider` 接口 + `TypeCache` 自动发现** 驱动：只要实现接口，Unity 启动时自动扫描并注册，**不需要修改任何现有代码**。
+实现 `IToolProvider` 接口即可被自动发现，不需要修改插件现有代码。
 
-### 三步添加一个工具
-
-#### ① 新建工具类文件
-
-在 `Assets/Editor/` 下任意位置（建议放在 `Tool/` 对应子目录）新建 C# 文件：
+### 注册同步工具
 
 ```csharp
-using UnityEngine;
-using UnityEditor;
+using System;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEditorAIAssistant.Tools;
 
-namespace UnityEditorAIAssistant.Tools
+public partial class MyTool : IToolProvider
 {
-    // 实现 IToolProvider 接口即可被自动发现
-    public partial class MyTool : IToolProvider
+    public void RegisterTools(ToolRegister toolRegister)
     {
-        public void RegisterTools(ToolRegister toolRegister)
-        {
-            // ② 在这里注册工具（见下文）
-        }
+        toolRegister.AddSyncTool(
+            "GetUnityVersion",
+            "获取当前 Unity 编辑器的版本号",
+            null,
+            GetUnityVersion
+        );
+    }
+
+    private string GetUnityVersion(string args)
+    {
+        return Utility.Success(UnityEngine.Application.unityVersion);
     }
 }
 ```
 
-> 类名不一定要叫 `MyTool`，也可以是 `MyCustomTools`；`partial class` 便于按功能拆文件组织。
+同步工具签名固定为 `string Method(string args)`，`args` 是 LLM 生成的参数 JSON 字符串。
 
-#### ② 在 `RegisterTools` 中注册
-
-**注册同步工具**（快速、不阻塞）：
-
-```csharp
-public void RegisterTools(ToolRegister toolRegister)
-{
-    toolRegister.AddSyncTool(
-        "GetUnityVersion",                    // 工具名（AI 调用时使用的名字，唯一）
-        "获取当前 Unity 编辑器的版本号",       // 功能描述（AI 决定何时调用它的依据）
-        null,                                 // 参数定义（无参数传 null）
-        GetUnityVersion                       // 实现方法（string 参数，string 返回值）
-    );
-}
-
-private string GetUnityVersion(string args)
-{
-    return Utility.Success(UnityEngine.Application.unityVersion);
-}
-```
-
-**注册带参数的同步工具**：
+### 注册带参数的工具
 
 ```csharp
 toolRegister.AddSyncTool("CreateSphere",
@@ -390,14 +411,14 @@ toolRegister.AddSyncTool("CreateSphere",
         {
             { "name", new ToolProperty(ToolType.String, "球体名称，默认 Sphere") },
             { "radius", new ToolProperty(ToolType.Number, "球体半径，默认 0.5") },
-            { "position", new ToolProperty(ToolType.String, "世界坐标 [x, y, z]，默认 [0, 0, 0]") }
+            { "position", new ToolProperty(ToolType.String, "世界坐标 [x, y, z]") }
         },
-        required = new string[] { "name" }    // 必填参数（可选）
+        required = new[] { "name" }
     },
     CreateSphere);
 ```
 
-**注册异步工具**（网络请求 / 文件 I/O 必须用异步，避免卡死编辑器）：
+### 注册异步工具
 
 ```csharp
 toolRegister.AddAsyncTool("DownloadTexture",
@@ -407,165 +428,98 @@ toolRegister.AddAsyncTool("DownloadTexture",
         properties = new Dictionary<string, ToolProperty>
         {
             { "url", new ToolProperty(ToolType.String, "图片下载地址") },
-            { "save_path", new ToolProperty(ToolType.String, "保存路径，如 Assets/Textures/xx.png") }
+            { "save_path", new ToolProperty(ToolType.String, "保存路径") }
         },
-        required = new string[] { "url", "save_path" }
+        required = new[] { "url", "save_path" }
     },
     DownloadTextureAsync);
-```
 
-#### ③ 实现工具函数
-
-**同步工具**：签名固定为 `string 方法名(string args)`，`args` 是 LLM 生成的参数 JSON 字符串：
-
-```csharp
-private string CreateSphere(string args)
+private async System.Threading.Tasks.Task<string> DownloadTextureAsync(string args)
 {
-    try
-    {
-        var j = JObject.Parse(args);
-        string name = j["name"]?.ToString() ?? "Sphere";
+    var j = JObject.Parse(args);
+    string url = j["url"].ToString();
+    string savePath = j["save_path"].ToString();
 
-        // 创建球体...
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        go.name = name;
-
-        // 返回结构化结果（LLM 会读取并据此决策）
-        return Utility.Success($"已创建球体 {name}，ID={Utility.GetGameObjectId(go)}");
-    }
-    catch (Exception e)
+    using (var client = new System.Net.Http.HttpClient())
     {
-        // 失败返回原因而非抛异常——LLM 需要知道发生了什么
-        return Utility.Fail($"创建球体失败: {e.Message}");
+        var bytes = await client.GetByteArrayAsync(url);
+        System.IO.File.WriteAllBytes(Utility.GetSafeAbsolutePath(savePath), bytes);
     }
+
+    AssetTool.AssetModificationTracker.MarkAssetModified();
+    return Utility.Success($"纹理已下载到 {savePath}");
 }
 ```
 
-**异步工具**：签名固定为 `async Task<string> 方法名(string args)`：
+网络请求与文件 I/O 应使用异步工具，避免阻塞编辑器线程。
 
-```csharp
-private async Task<string> DownloadTextureAsync(string args)
-{
-    try
-    {
-        var j = JObject.Parse(args);
-        string url = j["url"].ToString();
-        string savePath = j["save_path"].ToString();
+### 参数定义
 
-        using (var client = new HttpClient())
-        {
-            var bytes = await client.GetByteArrayAsync(url);
-            File.WriteAllBytes(Utility.GetSafeAbsolutePath(savePath), bytes);
-        }
+`ToolArguments` 是工具参数的 JSON Schema 顶层，固定为 `object` 类型。
 
-        // 标记资产已修改 → 本轮工具链结束后自动 AssetDatabase.Refresh()
-        AssetTool.AssetModificationTracker.MarkAssetModified();
-
-        return Utility.Success($"纹理已下载到 {savePath}");
-    }
-    catch (Exception e)
-    {
-        return Utility.Fail($"下载失败: {e.Message}");
-    }
-}
-```
-
-完成！重启编辑器（或等脚本编译完成）后，AI 就能调用你的新工具了。
-
----
-
-### 📐 参数定义详解
-
-**`ToolArguments`** — 工具参数集合：
+`ToolProperty` 字段：
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `type` | `string` | 固定 `"object"`（JSON Schema 顶层） |
-| `properties` | `Dictionary<string, ToolProperty>` | 参数名 → 参数定义 |
-| `required` | `string[]` | 必填参数名列表（可选，但强烈建议） |
+| `type` | `string` | `string`、`number`、`integer`、`boolean`、`array`、`object` |
+| `description` | `string` | 参数含义、格式与示例，LLM 依赖它理解参数 |
+| `enum` | `string[]` | 可选，限制可选值 |
+| `items` | `ToolProperty` | `array` 类型必填，元素定义 |
+| `properties` | `Dictionary` | `object` 类型必填，嵌套子属性 |
+| `required` | `string[]` | 仅 `object` 类型可用 |
 
-**`ToolProperty`** — 单个参数定义：
+构造函数内置校验：`array` 不传 `items`、`object` 不传 `properties`、非 object 设置 `required` 都会抛异常。
 
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `type` | `string` | `string` / `number` / `integer` / `boolean` / `array` / `object` |
-| `description` | `string` | **【核心】参数含义描述**——LLM 完全依赖它理解参数，写清格式、默认值、示例 |
-| `enum` | `string[]` | （可选）枚举限制，AI 只能从这些值中选 |
-| `items` | `ToolProperty` | （`array` 必填）数组元素定义 |
-| `properties` | `Dictionary<string, ToolProperty>` | （`object` 必填）嵌套子属性定义 |
-| `required` | `string[]` | （仅 `object`）子属性必填列表 |
+### 自定义工具建议
 
-**构造函数重载：**
-
-```csharp
-// 基础类型
-new ToolProperty(ToolType.String, "文件名")
-
-// 带枚举限制
-new ToolProperty(ToolType.String, "渲染管线", new[] { "Standard", "URP", "HDRP" })
-
-// 数组类型 — 必须传 items
-new ToolProperty(ToolType.Array, "文件列表",
-    items: new ToolProperty(ToolType.String, "文件相对路径"))
-
-// 嵌套对象 — 必须传 properties（可再套 required）
-new ToolProperty(ToolType.Object, "写入操作",
-    properties: new Dictionary<string, ToolProperty>
-    {
-        { "file_path", new ToolProperty(ToolType.String, "文件相对路径") },
-        { "content",   new ToolProperty(ToolType.String, "文件内容") }
-    },
-    required: new[] { "file_path", "content" })
-```
-
-> 构造函数内置防呆校验：`array` 不传 `items`、`object` 不传 `properties`、非 object 设 `required` 都会直接抛异常。
+1. 纯计算与编辑器 API 操作使用同步工具，网络、文件 I/O、耗时操作使用异步工具
+2. `description` 决定 AI 是否调用该工具，应写清适用场景、参数格式、默认值与失败原因
+3. 必填参数放在 `required` 中，避免工具内部大量判空
+4. 成功返回 `Utility.Success(content)`，失败返回 `Utility.Fail(reason)`
+5. 失败返回原因而不是直接抛异常，AI 可以根据原因自我修正
+6. 修改资产后调用 `AssetTool.AssetModificationTracker.MarkAssetModified()`，统一延迟刷新
+7. 破坏性操作使用 `Utility.ShowConfirmDialog` 弹确认框
+8. 文件路径使用 `Utility.GetSafeAbsolutePath` 或先做 `Utility.IsPathInProject` 校验
+9. 场景对象 ID 使用 `Utility.GetGameObjectId` / `Utility.IdToObject`，自动兼容不同 Unity 版本
 
 ---
 
-### 💡 工具开发最佳实践
-
-1. **同步 vs 异步**：纯计算、编辑器 API 操作用 `AddSyncTool`；网络请求、文件读写、耗时操作用 `AddAsyncTool`
-2. **`description` 决定 AI 会不会用你的工具**——写清楚：什么场景调用、每个参数的含义、格式与示例、可能的失败原因
-3. **必填参数必须加 `required`**，否则 AI 可能选择性忽略，导致工具内部到处判空
-4. **返回结构化 JSON**：成功用 `Utility.Success(content)`，失败用 `Utility.Fail(reason)`——UI 会据此显示绿色/红色卡片，LLM 也能清晰判断结果
-5. **失败返回原因而不是抛异常**：异常会被上层捕获转为错误串，但显式返回原因能让 AI 理解并自我修正
-6. **修改资产要标记刷新**：文件写入/资产变更后调用 `AssetTool.AssetModificationTracker.MarkAssetModified()`，工具链结束后统一刷新，避免频繁 Refresh 卡顿
-7. **破坏性操作弹确认框**：用 `Utility.ShowConfirmDialog(title, message, okText, cancelText)`，支持用户勾选"本轮全部确认"
-8. **路径安全**：读写文件用 `Utility.GetSafeAbsolutePath(relativePath)` 或先 `Utility.IsPathInProject()` 校验，防止越出项目根目录
-9. **同步工具内可直接调用 Unity API**（`AssetDatabase`、`Selection`、`EditorSceneManager` 等），但耗时操作务必异步化
-10. **对象 ID 兼容 Unity 6**：场景对象 ID 用 `Utility.GetGameObjectId(go)` / `Utility.IdToObject(id)`，自动适配新旧 API
-
----
-
-## ❓ 常见问题
-
-**Q：从旧版升级后编译报错或出现两个「AI 游戏开发助手」菜单？**
-旧版（`UnityEditorAIAssistantWindow.cs`、`LLMEditorAssistant.cs`、`LLMEditorAssistantPresenter.cs`、`LLMNetworkClient.cs`）与新架构存在同名类、同名菜单冲突。请删除这四个旧文件后重新编译；当前仓库已不再包含旧版文件。
+## 常见问题
 
 **Q：AI 不会调用某个工具怎么办？**
-检查该工具 `description` 是否写清了适用场景；参数描述是否给了格式示例。LLM 完全靠描述理解工具。
 
-**Q：WebSearch 报 "Web search is not enabled"？**
-需要在「工具设置」窗口中启用 Web 搜索总开关并配置 SearXNG 地址或 Tavily Key。
+检查该工具的 `description` 是否写清了适用场景与参数示例。LLM 完全依靠描述理解工具，描述模糊时可能选出错误工具或直接跳过。
+
+**Q：WebSearch 提示 Web search is not enabled？**
+
+在“工具设置”窗口中开启网络搜索总开关，并配置 SearXNG 地址或 Tavily API Key。
+
+**Q：MCP Server 提示端口已被占用？**
+
+关闭占用端口的进程，或将 MCP Server 端口改为其他值。程序集重载前插件会自动停止 MCP Server，因此正常编译后不应遗留旧实例。
 
 **Q：提示工具调用次数超限？**
-`MaxToolCallTimes` 默认 10 次，复杂任务可调大，但要留意 token 消耗。
 
-**Q：请求卡住 / 想中断？**
-点击红色「停止」按钮，CancellationToken 会安全取消在途请求。
+`MaxToolCallTimes` 默认 10，复杂任务可调大，同时注意 token 消耗。
+
+**Q：请求卡住或想中断？**
+
+点击“停止”按钮，CancellationToken 会安全取消在途请求。
 
 **Q：支持哪些模型？**
-所有 OpenAI API 兼容格式的模型（ChatCompletions 或 Responses）。切换只需改 API URL、模型名和 API 格式。
+
+所有 OpenAI API 兼容格式的模型都可用。只需修改 API 格式、API URL、API Key 与模型名称。
 
 **Q：对话历史存在哪里？**
-`Library/LLM_Context.json`（项目 Library 目录，不入版本库）。
+
+`Library/LLM_Context.json`，位于项目 Library 目录，不会进入版本库。
+
+**Q：Unity 2020 可以使用吗？**
+
+不支持。当前版本基于 UI Toolkit 构建，已移除 IMGUI 旧版界面；Unity 2020 项目请使用历史提交中的旧版本。
 
 ---
 
-## 📄 许可证
+## 许可证
 
-MIT License — 详见 [LICENSE](LICENSE)
-
----
-
-*Made with ❤️ by evilAI · MIT License*
+MIT License，详见 [LICENSE](LICENSE)。
