@@ -2,11 +2,11 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Language](https://img.shields.io/badge/Language-C%23-178600)
-![Unity](https://img.shields.io/badge/Unity-UI%20Toolkit-000000)
+![Unity](https://img.shields.io/badge/Unity-Unity2022.3+-000000)
 
-UnityEditorAIAssistant 是一个运行在 Unity Editor 中的 LLM 智能开发助手插件。它基于 Function Calling（工具调用）机制，让 AI 直接操作编辑器：搭建场景、修改组件、管理资产、编辑 Animator Controller、控制光照烘焙、读取 Console、读写脚本文件等，都可以通过自然语言完成。
+UnityEditorAIAssistant 是一个运行在 Unity Editor 中的 LLM 智能开发助手插件。它基于 Function Calling（工具调用）机制，能让让 AI 直接操作编辑器。
 
-插件兼容所有 OpenAI API 格式的模型（DeepSeek、OpenAI、通义千问、Kimi、GLM 等），同时支持 ChatCompletions 与 Responses 两种 API 格式。界面使用 UI Toolkit 构建，不再支持 Unity 2020 与旧版 IMGUI 界面。
+插件兼容 OpenAI API 格式的模型，同时支持 ChatCompletions 与 Responses 两种 API 格式。
 
 ---
 
@@ -36,11 +36,9 @@ UnityEditorAIAssistant 是一个运行在 Unity Editor 中的 LLM 智能开发�
 
 ## 环境要求
 
-- 支持 UI Toolkit 的 Unity 版本，建议 Unity 2021.3 LTS 或更高版本
+- 支持 UI Toolkit 的 Unity 版本，建议 Unity 2021.3 LTS 或更高版本(目前只在unity2020和unity6上测试过)
 - Newtonsoft.Json 包（`com.unity.nuget.newtonsoft-json`）
 - 可访问 OpenAI 兼容 API 的模型服务
-
-不再支持 Unity 2020，仓库中也不包含旧版 IMGUI 界面代码。
 
 ---
 
@@ -56,7 +54,7 @@ com.unity.nuget.newtonsoft-json
 
 ### 2. 导入插件
 
-将本仓库根目录下的 `Core`、`GUI`、`Localization`、`Tool` 四个目录连同其中的 `.meta` 文件，原样复制到项目的 `Assets/Editor/` 目录下，保持目录结构不变。例如：
+将本仓库的文件原样复制到项目的 `Assets/Editor/` 目录下，保持目录结构不变。例如：
 
 ```text
 Assets/Editor/UnityEditorAIAssistant/
@@ -119,9 +117,9 @@ Tools -> AI 游戏开发助手
 |------|------|
 | API 格式 | `Chat Completions`（OpenAI 标准）或 `Responses`（新版 API） |
 | API URL | LLM API 端点，默认 `https://api.deepseek.com/v1/chat/completions` |
-| API Key | API 密钥，以密码框显示 |
-| 模型名称 | 模型名，如 `deepseek-v4-flash`、`gpt-4o` |
-| 上下文长度 | 模型最大上下文 token 数，默认 `128000`，用于进度条计算 |
+| API Key | API 密钥 |
+| 模型名称 | 模型名，如 `deepseek-v4-flash`` |
+| 上下文长度 | 模型最大上下文 token 数，默认 `128000` |
 
 功能设置折叠面板中提供以下开关：
 
@@ -131,7 +129,7 @@ Tools -> AI 游戏开发助手
 | 深度思考 | 开启后显示 reasoning 思考过程，默认开启 |
 | 思考强度 | `Low` / `Medium` / `High` / `XHigh` / `Max`，默认 `High` |
 | 最大工具调用次数 | 单轮对话 AI 连续调用工具的上限，默认 `10` |
-| 语言设置 | 简体中文 / 美式英文，即时切换 |
+| 语言设置 | 简体中文 / 美式英文 |
 | 工具设置 | 打开网络搜索与 MCP Server 配置窗口 |
 
 ### 5. 开始对话
@@ -144,28 +142,6 @@ Tools -> AI 游戏开发助手
 
 ---
 
-## 界面说明
-
-主窗口布局：
-
-```text
-+------------------------------+
-| API 设置（折叠面板）            |
-| 功能设置（折叠面板）            |
-+------------------------------+
-| 对话历史                       |
-| [You] 用户消息                |
-| [AI] 回复内容                 |
-| 工具调用结果 [成功] / [失败]    |
-+------------------------------+
-| 上下文: 12,345 / 128,000      |
-| [输入框] [发送] [停止] [清空]  |
-+------------------------------+
-```
-
-工具调用结果以折叠卡片显示。工具成功返回时显示“成功”，失败时显示“失败”，可展开查看详细结果。思考过程在 AI 思考时自动展开，完成后自动折叠，也可以手动展开。
-
-上下文进度条根据 `ContextLength` 计算使用比例：低于 70% 为绿色，70% 到 90% 为黄色，高于 90% 为红色。聊天区域默认跟随滚动，手动向上滚动后停止跟随。
 
 ### 工具设置窗口
 
@@ -186,7 +162,7 @@ MCP Server：
 |------|------|
 | 启用 MCP 服务器 | 开关 MCP Server 生命周期 |
 | MCP 服务器端口 | 默认 `8080`，修改后自动应用 |
-| 自动批准 MCP 服务器操作 | 开启后 MCP 工具调用不再逐条弹确认框 |
+| 自动批准 MCP 服务器操作 | 开启后 MCP 工具调用不再需要在Unity中确认 |
 
 ---
 
@@ -514,12 +490,8 @@ private async System.Threading.Tasks.Task<string> DownloadTextureAsync(string ar
 
 `Library/LLM_Context.json`，位于项目 Library 目录，不会进入版本库。
 
-**Q：Unity 2020 可以使用吗？**
-
-不支持。当前版本基于 UI Toolkit 构建，已移除 IMGUI 旧版界面；Unity 2020 项目请使用历史提交中的旧版本。
-
 ---
 
 ## 许可证
 
-MIT License，详见 [LICENSE](LICENSE)。
+MIT License。
