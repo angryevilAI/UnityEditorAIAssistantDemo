@@ -1,0 +1,61 @@
+<ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="True">
+    <Style src="project://database/Assets/Editor/UnityEditorAIAssistant/GUI/EditorAssistantWindow.uss?fileID=7433441132597879392&amp;guid=87cef6d7e57ca3546b65da9ac6194b67&amp;type=3#EditorAssistantWindow" />
+    
+    <!-- API 设置折叠面板 -->
+    <ui:Foldout text="API 设置" name="ApiSettings" value="true" toggle-on-label-click="true" class="settings-container">
+        <ui:DropdownField label="API 格式" name="ApiFormatField" class="aligned-field" />
+        <ui:TextField label="API URL" name="ApiUrlField" class="aligned-field" />
+        <ui:TextField label="API Key" name="ApiKeyField" password="true" class="aligned-field" />
+        <ui:VisualElement class="aligned-field model-name-row">
+            <ui:Label name="ModelNameLabel" text="模型名称" class="model-name-label" />
+            <ui:TextField name="ModelNameField" class="model-name-input" />
+        </ui:VisualElement>
+        <ui:IntegerField label="上下文长度" name="ContextLengthField" class="aligned-field" />
+    </ui:Foldout>
+
+    <!-- 功能设置折叠面板 -->
+    <ui:Foldout text="功能设置" name="FunctionSettings" value="true" class="settings-container">
+        <ui:Toggle label="启用流式传输" name="StreamToggle" class="aligned-field" />
+        <ui:Toggle label="启用深度思考" name="ThinkingToggle" class="aligned-field" />
+        <ui:DropdownField label="思考强度" name="EffortField" class="aligned-field" />
+        <ui:IntegerField label="最大工具调用次数" name="MaxToolCallsField" class="aligned-field" />
+        <ui:VisualElement name="ActionRow" class="action-row">
+            <ui:DropdownField label="语言设置" name="LocaleField" class="aligned-field locale-field" />
+            <ui:Button text="工具设置" name="ToolSettingsButton" class="tool-settings-btn" />
+        </ui:VisualElement>
+    </ui:Foldout>
+
+    <!-- 错误提示条（默认隐藏） -->
+    <ui:VisualElement name="ErrorBanner" class="error-banner">
+        <ui:Label name="ErrorLabel" class="error-label" />
+        <ui:Button text="X" name="ErrorCloseButton" class="error-close-btn" />
+    </ui:VisualElement>
+
+    <!-- 聊天记录区域 -->
+    <ui:Label text="对话历史" name="ChatHeader" class="chat-header" />
+    <ui:ScrollView name="ChatScroll" class="chat-scroll">
+        <ui:VisualElement name="MessagesContainer" />
+    </ui:ScrollView>
+
+    <!-- 底部控制与输入区 -->
+    <ui:VisualElement name="ButtonPanel" class="bottom-panel">
+        <ui:VisualElement name="StatsRow" class="stats-row">
+            <ui:Label text="暂无上下文信息，快发送一条消息吧！" name="ContextLabel" class="context-label" />
+            <ui:Label name="TokenStatsLabel" class="token-stats-label" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="ProgressTrack" class="progress-track">
+            <ui:VisualElement name="ProgressFill" class="progress-fill" />
+        </ui:VisualElement>
+
+        <ui:TextField name="InputField" multiline="true" class="chat-input" />
+
+        <ui:VisualElement name="ButtonRow" class="button-row">
+            <ui:Button text="发送 (Send)" name="SendButton" class="btn-send" />
+            <ui:Button text="停止 (Stop)" name="StopButton" class="btn-stop" />
+            <ui:Button text="清空对话" name="ClearButton" class="btn-clear" />
+        </ui:VisualElement>
+
+        <ui:HelpBox name="RequestHint" message-type="Info" text="正在处理请求..." class="request-hint" />
+    </ui:VisualElement>
+</ui:UXML>

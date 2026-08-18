@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditorAIAssistant.Localization;
@@ -272,11 +274,84 @@ namespace UnityEditorAIAssistant
 
         private static string ParseInline(string text)
         {
-            if (string.IsNullOrEmpty(text)) return text;
-            text = Regex.Replace(text, @"\`([^\`\n]+)\`", "<color=#FF00FF>$1</color>");
-            text = Regex.Replace(text, @"\*\*(.*?)\*\*", "<b>$1</b>");
-            text = Regex.Replace(text, @"\*(.*?)\*", "<i>$1</i>");
-            return text;
+            if (string.IsNullOrWhiteSpace(text)) return text ?? "";
+
+            // 1. 将原文本中裸露的 HTML/XML 符号替换为全角字符，防止与 TextCore 标签冲突
+            text = text.Replace("&", "＆")
+                       .Replace("<", "＜")
+                       .Replace(">", "＞");
+
+            // 2. 依次按严格规则解析替换 Markdown 行内标记
+            // 粗斜体 ***text***
+            text = Regex.Replace(text, @"\*\*\*([^\*\r\n]+)\*\*\*", "<b><i>$1</i></b>");
+            
+            // 行内代码 `code`
+            text = Regex.Replace(text, @"`([^`\r\n]+)`", "<color=#FF00FF>$1</color>");
+
+            // 粗体 **text**
+            text = Regex.Replace(text, @"\*\*([^\*\r\n]+)\*\*", "<b>$1</b>");
+
+            // 斜体 *text* （使用负向断言避免破坏残留的 *）
+            text = Regex.Replace(text, @"(?<!\*)\*([^\*\r\n]+)\*(?!\*)", "<i>$1</i>");
+
+            // 3. 标签安全性校验与自动闭合，杜绝流式输出未闭合导致的 TextCore 越界
+            return SanitizeRichText(text);
+        }
+
+        /// <summary>
+        /// 校验并自动修复富文本标签。若标签存在错乱或未对称闭合，进行自动补全或剥离。
+        /// </summary>
+        private static string SanitizeRichText(string input)
+        {
+            if (string.IsNullOrEmpty(input)) return input;
+
+            var tagStack = new Stack<string>();
+            var tagRegex = new Regex(@"<\/?([a-zA-Z0-9]+)(=[^>]*)?>");
+            var matches = tagRegex.Matches(input);
+
+            bool hasError = false;
+
+            foreach (Match match in matches)
+            {
+                string fullTag = match.Value;
+                string tagName = match.Groups[1].Value.ToLower();
+
+                if (fullTag.StartsWith("</"))
+                {
+                    if (tagStack.Count> 0 && tagStack.Peek() == tagName)
+                    {
+                        tagStack.Pop();
+                    }
+                    else
+                    {
+                        hasError = true;
+                        break;
+                    }
+                }
+                else
+                {
+                    tagStack.Push(tagName);
+                }
+            }
+
+            // 若流式输出中存在未闭合的标签，自动补齐闭合标签
+            if (!hasError && tagStack.Count > 0)
+            {
+                var sb = new StringBuilder(input);
+                while (tagStack.Count > 0)
+                {
+                    sb.Append($"</{tagStack.Pop()}>");
+                }
+                return sb.ToString();
+            }
+
+            // 若标签产生非法嵌套/错乱，剥离全部标签退化为纯文本
+            if (hasError)
+            {
+                return tagRegex.Replace(input, "");
+            }
+
+            return input;
         }
     }
 }

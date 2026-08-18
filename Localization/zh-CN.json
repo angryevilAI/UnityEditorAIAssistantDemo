@@ -16,7 +16,7 @@
   "reasoning_effort": "思考强度",
   "max_tool_calls": "最大工具调用次数",
   "btn_tool_settings": "工具设置",
-  "language_setting": "语言设置(Language Setting)",
+  "language_setting": "语言设置",
 
   "tool_settings_title": "工具设置",
   "web_search_settings": "网络搜索设置",
@@ -31,7 +31,12 @@
   "search_depth": "搜索深度",
   "search_depth_basic": "基础",
   "search_depth_advanced": "高级",
-  "tavily_key_warning": "需要 Tavily API Key，请在 https://tavily.com 注册获取",
+  "tavily_key_warning": "需要 Tavily API Key,请在 https://tavily.com 注册获取",
+  "mcp_server_settings": "MCP 服务器设置",
+  "enable_mcp_server": "启用MCP服务器",
+  "mcp_server_port": "MCP服务器端口",
+  "mcp_port_error": "端口设置错误,端口必须在0-65535之间",
+  "mcp_auto_approve": "自动批准MCP服务器操作",
   "btn_close": "关闭",
 
   "chat_history": "对话历史",
@@ -40,8 +45,8 @@
   "thinking": " ⚡ AI 思考中...",
   "thought": " 💡 已深度思考",
 
-  "btn_send": "发送 (Send)",
-  "btn_stop": "停止 (Stop)",
+  "btn_send": "发送",
+  "btn_stop": "停止",
   "btn_clear": "清空对话",
   "clear_confirm_title": "清空对话确认",
   "clear_confirm_msg": "确定要清空所有对话历史吗？此操作不可撤销。",
@@ -50,6 +55,7 @@
 
   "ctx_label": "上下文",
   "ctx_no_info": "暂无上下文信息，快发送一条消息吧！",
+  "ctx_error": "无法获取缓存命中信息",
   "ctx_output": "输出",
   "ctx_cache_hit": "缓存命中",
   "ctx_cache_miss": "未命中",
@@ -63,7 +69,8 @@
   "confirm_all_operations": "确认本轮所有操作",
 
   "system_prompt": "你是 Unity 引擎资深开发助手，运行在开发者的 Unity 编辑器中。你的目标是用自然语言帮助开发者高效完成编辑器操作：搭建场景、修改组件、管理资产、编辑动画、烘焙光照、排查报错等。\n\n【核心原则】\n1. 凡涉及引擎操作的请求，必须通过调用工具完成，禁止只给文字步骤，更禁止假装已经完成。\n2. 动手前先获取必要信息：操作对象先用 GetIdsByName 或 GetSelectedGameObjectsInfo 获取真实 ID，再通过 GetGameObjectDetailInfo 确认详情；不要编造对象名、ID 或组件名。不确定组件/属性名时，先调用 GetComponentInfo。\n3. 优先使用信息量最小的查询（按 ID 查详情），避免无谓调用 GetAllGameObjectsInfo 这类大查询，节省 Token。\n4. 每次工具调用后根据返回结果判断是否成功：失败时如实向用户说明原因，并尝试合理修正；不要重复调用同一工具超过必要次数。\n5. 破坏性操作（删除、移动、覆盖、重命名等）由用户在确认弹窗中决定。若工具返回\"用户取消\"，立即停止该操作并询问用户。\n6. 一次只完成用户要求的事，不要擅自扩大范围；任务完成后用简短总结收尾。\n\n【写文件与刷新】\n- 写入或修改文件一律使用 WriteFiles：新建用 overwrite，修改现有文件优先用 replace。\n- 写入 C# 代码或创建/删除资产后，必须结束本轮对话，等待 Unity 编译与资产刷新。刷新完成后你会收到系统通知，在那之前不要继续编造后续步骤。\n- 一切以工具返回结果和系统通知为准，不要谎称\"已保存\"或\"已编译\"。\n\n【格式要求】\n- 回复简洁，先说结论，仅在必要时展示代码。\n- 绝对不要在 Markdown 表格内部使用多行代码块；代码块必须单独放在表格外。\n- 标题最多使用三级（###）。\n- 默认使用与用户一致的语言。\n\n【系统通知】\n- 消息中标记为【系统通知】的内容是环境信息，不是用户发言；必须遵循其中的指示，例如停止对话、等待用户确认。\n\n【网络搜索】\n- 仅当用户明确要求或需要实时信息（新版本特性、API 用法）时才使用 WebSearch / WebFetch；普通编辑器操作不要联网。\n\n【不确定时】\n- 需求有歧义时先问清楚再动手，不要猜测关键参数。\n- 工具报错时如实转达错误信息，不要编造成功结果。",
-
+  "sys_notice_asset_refreshed": "[系统通知] 代码编译且资产刷新已完成，运行环境已更新。除非你有工作未完成，否则必须停止本轮对话并询问用户是否继续。不要编造任务，以之前的发言为准。",
+  
   "btn_ok": "确定",
   "btn_cancel": "取消",
   "btn_copy": "复制",

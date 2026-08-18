@@ -69,20 +69,19 @@ namespace UnityEditorAIAssistant
                 reasoning_effort = enableThinking ? reasoningEffort : null,
                 tools = tools != null && tools.Length > 0 ? tools : null,
                 stop = stopSequences != null && stopSequences.Length > 0 ? stopSequences : null,
-                stream = enableStream
+                stream = enableStream,
             };
 
             string jsonData = JsonConvert.SerializeObject(request, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
 
             // 2. 发送 HTTP POST 请求
-            using (var requestMessage = new HttpRequestMessage(HttpMethod.Post, apiUrl))
-            {
-                requestMessage.Headers.Add("Authorization", "Bearer " + apiKey);
-                requestMessage.Content = new StringContent(jsonData, Encoding.UTF8, "application/json");
+            using var requestMessage = new HttpRequestMessage(HttpMethod.Post, apiUrl);
+            requestMessage.Headers.Add("Authorization", "Bearer " + apiKey);
+            requestMessage.Content = new StringContent(jsonData, Encoding.UTF8, "application/json");
 
-                using (HttpResponseMessage httpResponse = await httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
-                using (cancellationToken.Register(() => httpResponse.Dispose()))
-                {
+            using (HttpResponseMessage httpResponse = await httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+            using (cancellationToken.Register(() => httpResponse.Dispose()))
+            {
                 if (!httpResponse.IsSuccessStatusCode)
                 {
                     string jsonResponse = await httpResponse.Content.ReadAsStringAsync();
@@ -211,7 +210,6 @@ namespace UnityEditorAIAssistant
                 {
                     string jsonResponse = await httpResponse.Content.ReadAsStringAsync();
                     return JsonConvert.DeserializeObject<LLMResponse>(jsonResponse);
-                }
                 }
             }
         }

@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using UnityEditorAIAssistant.Localization;
 using System.Collections.Generic;
+using System;
 
 namespace UnityEditorAIAssistant
 {
@@ -20,6 +21,10 @@ namespace UnityEditorAIAssistant
         private const string TavilyMaxResultsKey = "LLM_WEBSEARCH_TAVILY_MAX";
         private const string TavilyDepthKey = "LLM_WEBSEARCH_TAVILY_DEPTH";
 
+        private const string MCPServerEnableKey = "MCP_SERVER_ENABLE";
+        private const string MCPServerPort = "MCP_SERVER_PORT";
+        private const string MCPAutoApprove = "MCP_AUTO_APPROVE";
+
         // ---- UI 状态字段 ----
         private bool _isWebSearchEnabled = false;
         private string _engine = "searxng";
@@ -27,19 +32,27 @@ namespace UnityEditorAIAssistant
         private string _tavilyApiKey = "";
         private int _tavilyMaxResults = 5;
         private string _tavilyDepth = "basic";
+        private bool _isMCPServerEnabled = false;
+        private int _mcpServerPort = 8080;
+        private bool _mcpAutoApprove = false;
+        private static Action<bool,int,bool> _onMcpSettingsChanged;
+        private static double _mcpPortLastChangeTime;
+        private const double McpPortApplyDelaySeconds = 0.6;
 
         // ---- UI 容器引用 ----
         private VisualElement _settingsContainer;
         private VisualElement _searxngContainer;
         private VisualElement _tavilyContainer;
+        private VisualElement _mcpContainer;
         private HelpBox _searxngErrorBox;
         private HelpBox _tavilyWarningBox;
 
-        public static void ShowWindow()
+        public static void ShowWindow(Action<bool,int,bool> onMcpSettingsChanged = null)
         {
+            _onMcpSettingsChanged = onMcpSettingsChanged; 
             var window = GetWindow<ToolsSettingsWindow>(true, LocalizationManager.Tr("tool_settings_title", "工具设置"), true);
-            window.minSize = new Vector2(420, 300);
-            window.maxSize = new Vector2(500, 400);
+            window.minSize = new Vector2(420, 340);
+            window.maxSize = new Vector2(420, 340);
             window.ShowUtility();
         }
 
@@ -52,6 +65,9 @@ namespace UnityEditorAIAssistant
             _tavilyApiKey = EditorPrefs.GetString(TavilyApiKeyKey, "");
             _tavilyMaxResults = EditorPrefs.GetInt(TavilyMaxResultsKey, 5);
             _tavilyDepth = EditorPrefs.GetString(TavilyDepthKey, "basic");
+            _isMCPServerEnabled = EditorPrefs.GetBool(MCPServerEnableKey, false);
+            _mcpServerPort = EditorPrefs.GetInt(MCPServerPort, 8080);
+            _mcpAutoApprove = EditorPrefs.GetBool(MCPAutoApprove,false);
         }
 
         private void CreateGUI()
@@ -61,6 +77,25 @@ namespace UnityEditorAIAssistant
             root.style.paddingLeft = 10f;
             root.style.paddingRight = 10f;
             root.style.paddingBottom = 10f;
+
+            BuildWebSreachView(root);
+            BuildMCPView(root);
+            var bottomContainer = new VisualElement();
+            bottomContainer.style.flexGrow = 1f;
+            bottomContainer.style.justifyContent = Justify.FlexEnd;
+            bottomContainer.style.flexDirection = FlexDirection.Row;
+            bottomContainer.style.alignItems = Align.FlexEnd;
+
+            var closeBtn = new Button(Close) { text = LocalizationManager.Tr("btn_close") };
+            closeBtn.style.width = 100f;
+            closeBtn.style.height = 30f;
+            bottomContainer.Add(closeBtn);
+            root.Add(bottomContainer);
+            // 初始化显隐状态
+            UpdateVisibility();
+        }
+        private void BuildWebSreachView(VisualElement root)
+        {
 
             // 标题
             var titleLabel = new Label(LocalizationManager.Tr("web_search_settings"));
@@ -84,7 +119,6 @@ namespace UnityEditorAIAssistant
             mainPanel.style.paddingLeft = 10f;
             mainPanel.style.paddingRight = 10f;
             root.Add(mainPanel);
-
             // 1. 总开关
             var enableToggle = new Toggle(LocalizationManager.Tr("enable_web_search")) { value = _isWebSearchEnabled };
             enableToggle.style.unityFontStyleAndWeight = FontStyle.Bold;
@@ -115,7 +149,7 @@ namespace UnityEditorAIAssistant
             // --- SearXNG 配置区 ---
             _searxngContainer = new VisualElement();
             _searxngContainer.style.marginTop = 10f;
-            
+
             var searxngTitle = new Label(LocalizationManager.Tr("searxng_config"));
             searxngTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
             searxngTitle.style.fontSize = 11f;
@@ -123,7 +157,7 @@ namespace UnityEditorAIAssistant
 
             var searxngUrlField = new TextField(LocalizationManager.Tr("searxng_url")) { value = _searxngUrl };
             _searxngErrorBox = new HelpBox(LocalizationManager.Tr("searxng_url_error"), HelpBoxMessageType.Error);
-            
+
             searxngUrlField.RegisterValueChangedCallback(evt =>
             {
                 _searxngUrl = evt.newValue;
@@ -131,7 +165,7 @@ namespace UnityEditorAIAssistant
                 _searxngErrorBox.style.display = string.IsNullOrWhiteSpace(_searxngUrl) ? DisplayStyle.Flex : DisplayStyle.None;
             });
             _searxngErrorBox.style.display = string.IsNullOrWhiteSpace(_searxngUrl) ? DisplayStyle.Flex : DisplayStyle.None;
-            
+
             _searxngContainer.Add(searxngUrlField);
             _searxngContainer.Add(_searxngErrorBox);
             _settingsContainer.Add(_searxngContainer);
@@ -147,7 +181,7 @@ namespace UnityEditorAIAssistant
 
             var tavilyKeyField = new TextField(LocalizationManager.Tr("tavily_api_key")) { value = _tavilyApiKey, isPasswordField = true };
             _tavilyWarningBox = new HelpBox(LocalizationManager.Tr("tavily_key_warning"), HelpBoxMessageType.Warning);
-            
+
             tavilyKeyField.RegisterValueChangedCallback(evt =>
             {
                 _tavilyApiKey = evt.newValue;
@@ -165,10 +199,10 @@ namespace UnityEditorAIAssistant
                 EditorPrefs.SetInt(TavilyMaxResultsKey, _tavilyMaxResults);
             });
 
-            var tavilyDepthDropdown = new DropdownField(LocalizationManager.Tr("search_depth"), 
-                new List<string> { LocalizationManager.Tr("search_depth_basic"), LocalizationManager.Tr("search_depth_advanced") }, 
+            var tavilyDepthDropdown = new DropdownField(LocalizationManager.Tr("search_depth"),
+                new List<string> { LocalizationManager.Tr("search_depth_basic"), LocalizationManager.Tr("search_depth_advanced") },
                 _tavilyDepth == "advanced" ? 1 : 0);
-            
+
             tavilyDepthDropdown.RegisterValueChangedCallback(evt =>
             {
                 _tavilyDepth = evt.newValue == LocalizationManager.Tr("search_depth_advanced") ? "advanced" : "basic";
@@ -181,23 +215,103 @@ namespace UnityEditorAIAssistant
             _tavilyContainer.Add(_tavilyWarningBox);
             _settingsContainer.Add(_tavilyContainer);
 
-            // --- 底部关闭按钮 ---
-            var bottomContainer = new VisualElement();
-            bottomContainer.style.flexGrow = 1f;
-            bottomContainer.style.justifyContent = Justify.FlexEnd;
-            bottomContainer.style.flexDirection = FlexDirection.Row;
-            bottomContainer.style.alignItems = Align.FlexEnd;
-
-            var closeBtn = new Button(Close) { text = LocalizationManager.Tr("btn_close") };
-            closeBtn.style.width = 100f;
-            closeBtn.style.height = 30f;
-            bottomContainer.Add(closeBtn);
-            root.Add(bottomContainer);
-
-            // 初始化显隐状态
-            UpdateVisibility();
         }
 
+        private void BuildMCPView(VisualElement root)
+        {
+            // 1. MCP 区域标题
+            var titleLabel = new Label(LocalizationManager.Tr("mcp_server_settings", "MCP 服务器设置"));
+            titleLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+            titleLabel.style.marginTop = 15f;
+            titleLabel.style.marginBottom = 10f;
+            root.Add(titleLabel);
+
+            // 2. 主面板容器
+            VisualElement mainPanel = new VisualElement();
+            mainPanel.style.backgroundColor = EditorGUIUtility.isProSkin ? new Color(0.2f, 0.2f, 0.2f) : new Color(0.8f, 0.8f, 0.8f);
+            mainPanel.style.borderTopWidth = 1f;
+            mainPanel.style.borderBottomWidth = 1f;
+            mainPanel.style.borderLeftWidth = 1f;
+            mainPanel.style.borderRightWidth = 1f;
+            mainPanel.style.borderTopColor = Color.gray;
+            mainPanel.style.borderBottomColor = Color.gray;
+            mainPanel.style.borderLeftColor = Color.gray;
+            mainPanel.style.borderRightColor = Color.gray;
+            mainPanel.style.paddingTop = 10f;
+            mainPanel.style.paddingBottom = 10f;
+            mainPanel.style.paddingLeft = 10f;
+            mainPanel.style.paddingRight = 10f;
+            root.Add(mainPanel);
+
+            // 3. 总开关 (绑定初始值并添加到 mainPanel)
+            Toggle enableToggle = new Toggle(LocalizationManager.Tr("enable_mcp_server", "启用MCP服务器"))
+            {
+                value = _isMCPServerEnabled
+            };
+            enableToggle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            enableToggle.RegisterValueChangedCallback(evt =>
+            {
+                _isMCPServerEnabled = evt.newValue;
+                EditorPrefs.SetBool(MCPServerEnableKey, _isMCPServerEnabled);
+                UpdateVisibility();
+                CancelPendingMcpApply();
+                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled,_mcpServerPort,_mcpAutoApprove);
+            });
+            mainPanel.Add(enableToggle); // 关键修复：添加 Toggle 到面板
+
+            // 4. 端口配置容器
+            _mcpContainer = new VisualElement();
+            _mcpContainer.style.marginLeft = 15f;
+            _mcpContainer.style.marginTop = 10f;
+            mainPanel.Add(_mcpContainer);
+
+            // 5. 端口输入框 (设置初始 value)
+            IntegerField portField = new IntegerField(LocalizationManager.Tr("mcp_server_port", "MCP服务器端口"))
+            {
+                value = _mcpServerPort
+            };
+            portField.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.newValue < 0 || evt.newValue > 65535)
+                {
+                    EditorUtility.DisplayDialog("Error", LocalizationManager.Tr("mcp_port_error", "端口设置错误,端口必须在0-65535之间"), "OK");
+                    CancelPendingMcpApply();
+                    portField.SetValueWithoutNotify(_mcpServerPort); // 还原为合法值
+                }
+                else
+                {
+                    _mcpServerPort = evt.newValue;
+                    EditorPrefs.SetInt(MCPServerPort, _mcpServerPort);
+                    _mcpPortLastChangeTime = EditorApplication.timeSinceStartup;
+                    EditorApplication.update -= ApplyPendingMcpSettings;
+                    EditorApplication.update += ApplyPendingMcpSettings;
+                }
+            });
+            _mcpContainer.Add(portField);
+
+            Toggle autoApproveToggle = new Toggle(LocalizationManager.Tr("mcp_auto_approve","自动批准MCP服务器操作"))
+            {
+                value = _mcpAutoApprove
+            };
+            autoApproveToggle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            autoApproveToggle.RegisterValueChangedCallback(evt =>
+            {
+                _mcpAutoApprove = evt.newValue;
+                EditorPrefs.SetBool(MCPAutoApprove,_mcpAutoApprove);
+                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled,_mcpServerPort,_mcpAutoApprove);
+            });
+            _mcpContainer.Add(autoApproveToggle);
+        }
+        private void CancelPendingMcpApply()
+        {
+            EditorApplication.update -= ApplyPendingMcpSettings;
+        }
+        private void ApplyPendingMcpSettings()
+        {
+            if (EditorApplication.timeSinceStartup - _mcpPortLastChangeTime < McpPortApplyDelaySeconds) return;
+            EditorApplication.update -= ApplyPendingMcpSettings;
+            _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled,_mcpServerPort,_mcpAutoApprove);
+        }
         /// <summary>
         /// 根据当前状态动态切换面板的显示和隐藏
         /// </summary>
@@ -206,6 +320,7 @@ namespace UnityEditorAIAssistant
             _settingsContainer.style.display = _isWebSearchEnabled ? DisplayStyle.Flex : DisplayStyle.None;
             _searxngContainer.style.display = _engine == "searxng" ? DisplayStyle.Flex : DisplayStyle.None;
             _tavilyContainer.style.display = _engine == "tavily" ? DisplayStyle.Flex : DisplayStyle.None;
+            _mcpContainer.style.display = _isMCPServerEnabled ? DisplayStyle.Flex : DisplayStyle.None;
         }
     }
 }

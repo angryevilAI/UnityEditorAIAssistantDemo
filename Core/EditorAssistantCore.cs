@@ -65,6 +65,7 @@ namespace UnityEditorAIAssistant
         // 用于流式接收时拼接内容块，减少字符串分配
         private StringBuilder _streamingContentBuilder = new StringBuilder();
         private StringBuilder _streamingReasoningBuilder = new StringBuilder();
+        private MCPServer _mcpServer;
 
         // 对话历史持久化文件路径
         private string _contextFilePath => Path.Combine(Application.dataPath, "../Library/LLM_Context.json");
@@ -91,40 +92,14 @@ namespace UnityEditorAIAssistant
             _systemMessageList.Add(new Message
             {
                 role = "system",
-                content = LocalizationManager.Tr("system_prompt",
-                    @"你是 Unity 引擎资深开发助手，运行在开发者的 Unity 编辑器中。你的目标是用自然语言帮助开发者高效完成编辑器操作：搭建场景、修改组件、管理资产、编辑动画、烘焙光照、排查报错等。
-
-【核心原则】
-1. 凡涉及引擎操作的请求，必须通过调用工具完成，禁止只给文字步骤，更禁止假装已经完成。
-2. 动手前先获取必要信息：操作对象先用 GetIdsByName 或 GetSelectedGameObjectsInfo 获取真实 ID，再通过 GetGameObjectDetailInfo 确认详情；不要编造对象名、ID 或组件名。不确定组件/属性名时，先调用 GetComponentInfo。
-3. 优先使用信息量最小的查询（按 ID 查详情），避免无谓调用 GetAllGameObjectsInfo 这类大查询，节省 Token。
-4. 每次工具调用后根据返回结果判断是否成功：失败时如实向用户说明原因，并尝试合理修正；不要重复调用同一工具超过必要次数。
-5. 破坏性操作（删除、移动、覆盖、重命名等）由用户在确认弹窗中决定。若工具返回""用户取消""，立即停止该操作并询问用户。
-6. 一次只完成用户要求的事，不要擅自扩大范围；任务完成后用简短总结收尾。
-
-【写文件与刷新】
-- 写入或修改文件一律使用 WriteFiles：新建用 overwrite，修改现有文件优先用 replace。
-- 写入 C# 代码或创建/删除资产后，必须结束本轮对话，等待 Unity 编译与资产刷新。刷新完成后你会收到系统通知，在那之前不要继续编造后续步骤。
-- 一切以工具返回结果和系统通知为准，不要谎称""已保存""或""已编译""。
-
-【格式要求】
-- 回复简洁，先说结论，仅在必要时展示代码。
-- 绝对不要在 Markdown 表格内部使用多行代码块；代码块必须单独放在表格外。
-- 标题最多使用三级（###）。
-- 默认使用与用户一致的语言。
-
-【系统通知】
-- 消息中标记为【系统通知】的内容是环境信息，不是用户发言；必须遵循其中的指示，例如停止对话、等待用户确认。
-
-【网络搜索】
-- 仅当用户明确要求或需要实时信息（新版本特性、API 用法）时才使用 WebSearch / WebFetch；普通编辑器操作不要联网。
-
-【不确定时】
-- 需求有歧义时先问清楚再动手，不要猜测关键参数。
-- 工具报错时如实转达错误信息，不要编造成功结果。")
+                content = LocalizationManager.Tr("system_prompt", "")
             });
             var toolRegister = new ToolRegister();
             toolRegister.RegisterEditorTools(this);
+            _mcpServer = new MCPServer(
+                () => toolList,
+                (toolName) => GetToolFunction(toolName)
+                );
         }
 
 
@@ -148,6 +123,8 @@ namespace UnityEditorAIAssistant
                 EditorApplication.UnlockReloadAssemblies();
                 _ReloadAssembliesIsLocked = false;
             }
+            _mcpServer?.Dispose();
+            _mcpServer = null;
         }
 
         /// <summary>
@@ -155,12 +132,14 @@ namespace UnityEditorAIAssistant
         /// </summary>
         private void LoadSettings()
         {
+            string savedModelName = EditorPrefs.GetString("LLM_MODEL_NAME", Config.ModelName);
+
             Config = new LLMConfig
             {
                 ApiFormat = (APIFormat)EditorPrefs.GetInt("LLM_API_FORMAT", (int)Config.ApiFormat),
                 ApiUrl = EditorPrefs.GetString("LLM_API_URL", Config.ApiUrl),
                 ApiKey = EditorPrefs.GetString("LLM_API_KEY", Config.ApiKey),
-                ModelName = EditorPrefs.GetString("LLM_MODEL_NAME", Config.ModelName),
+                ModelName = savedModelName,
                 EnableThinking = EditorPrefs.GetBool("LLM_ENABLE_THINKING", Config.EnableThinking),
                 EnableStream = EditorPrefs.GetBool("LLM_ENABLE_STREAM", Config.EnableStream),
                 ReasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)Config.ReasoningEffort),
@@ -281,9 +260,8 @@ namespace UnityEditorAIAssistant
 
             Message message = new Message { role = role, content = content };
             MessageList.Add(message);
-            OnDataChanged?.Invoke();
-
             IsRequesting = true;
+            OnDataChanged?.Invoke();
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
             // 启动异步请求，不等待
@@ -332,6 +310,18 @@ namespace UnityEditorAIAssistant
         {
             if (useThreadPool) return RegisterTool(toolName, description, parameters, (input) => Task.Run(() => function(input)));
             else return RegisterTool(toolName, description, parameters, (input) => Task.FromResult(function(input)));
+        }
+
+        public void ApplyMCPServerSettings(bool isEnabled, int port,bool autoApprove)
+        {
+            if (isEnabled)
+            {
+                _mcpServer.Start(port,autoApprove);
+            }
+            else
+            {
+                _mcpServer.Stop();
+            }
         }
 
         /// <summary>
@@ -710,6 +700,9 @@ namespace UnityEditorAIAssistant
                         lastCacheHitTokens = cached;
                         lastCacheMissTokens = Math.Max(0, response.usage.input_tokens - cached);
                         lastTotalTokens = response.usage.total_tokens;
+                        // 兜底：网关未返回 total_tokens 时用 prompt + completion 补齐
+                        if (lastTotalTokens <= 0)
+                            lastTotalTokens = lastPromptTokens + lastCompletionTokens;
                     }
 
                     // 7. 从原生 output 提取文本与工具调用
