@@ -4,11 +4,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
+
 
 namespace UnityEditorAIAssistant
 {
@@ -29,23 +31,37 @@ namespace UnityEditorAIAssistant
         private readonly Func<List<Tool>> _getToolsFunc;
         private readonly Func<string, Func<string, Task<string>>> _getToolFunc;
         private static MCPServer _instanceToStopOnReload;
+        private static readonly ConcurrentDictionary<int, MCPServer> _activeServersByPort = new ConcurrentDictionary<int, MCPServer>();
+        private readonly ConcurrentDictionary<HttpListenerContext, byte> _activeContexts = new ConcurrentDictionary<HttpListenerContext, byte>();
+        private CancellationTokenSource _shutdownCts = new CancellationTokenSource();
         public bool IsRunning => _isRunning;
         public MCPServer(Func<List<Tool>> getToolsFunc, Func<string, Func<string, Task<string>>> getToolFunc)
         {
             _getToolsFunc = getToolsFunc;
             _getToolFunc = getToolFunc;
-            EditorApplication.update += OnEditorUpdate;
-            _instanceToStopOnReload = this;
-            AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
         }
         private static void OnBeforeAssemblyReload()
         {
             AssemblyReloadEvents.beforeAssemblyReload -= OnBeforeAssemblyReload;
-            var server = _instanceToStopOnReload;
+            var servers = new List<MCPServer>(_activeServersByPort.Values);
+            _activeServersByPort.Clear();
+            foreach (var server in servers)
+            {
+                try
+                {
+                    server.Stop();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[MCP Server] 停止失败: {ex.Message}");
+                }
+                EditorApplication.update -= server.OnEditorUpdate;
+            }
+            var fallbackServer = _instanceToStopOnReload;
             _instanceToStopOnReload = null;
-            if (server == null) return;
-            server.Stop();
-            EditorApplication.update -= server.OnEditorUpdate;
+            if (fallbackServer == null) return;
+            fallbackServer.Stop();
+            EditorApplication.update -= fallbackServer.OnEditorUpdate;
         }
         private void OnEditorUpdate()
         {
@@ -57,12 +73,19 @@ namespace UnityEditorAIAssistant
         }
         public void Start(int port,bool autoApprove)
         {
+            if (_activeServersByPort.TryRemove(port, out var existingServer) &&
+                existingServer != null &&
+                !ReferenceEquals(existingServer, this))
+            {
+                existingServer.Stop();
+            }
+
             if (_listener != null && _listener.IsListening)
             {
                 _isRunning = true;
                 if (_port == port)
                 {
-                    if(_autoApprove!=autoApprove)
+                    if (_autoApprove != autoApprove)
                     {
                         _autoApprove = autoApprove;
                     }
@@ -75,16 +98,22 @@ namespace UnityEditorAIAssistant
             }
 
             if (_isRunning && _port == port) return;
-            Stop();
+            Dispose();
 
             try
             {
                 _port = port;
                 _autoApprove = autoApprove;
+                _shutdownCts?.Dispose();
+                _shutdownCts = new CancellationTokenSource();
                 _listener = new HttpListener();
                 _listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
                 _listener.Start();
                 _isRunning = true;
+                _activeServersByPort[port] = this;
+                EditorApplication.update += OnEditorUpdate;
+                _instanceToStopOnReload = this;
+                AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
                 Debug.Log($"<color=#4CAF50>[MCP Server]</color> 启动成功，监听端口: {_port}");
                 Task.Run(ListenLoopAsync);
             }
@@ -111,33 +140,66 @@ namespace UnityEditorAIAssistant
         {
             if (!_isRunning && _listener == null) return;
             _isRunning = false;
+            _shutdownCts?.Cancel();
             var listener = _listener;
             _listener = null;
             try
             {
                 listener?.Stop();
             }
-            catch { }
+            catch(Exception e)
+            {
+                Debug.LogError(e.StackTrace);
+            }
             try
             {
                 listener?.Close();
             }
-            catch { }
+            catch(Exception e)
+            {
+                Debug.LogError(e.StackTrace);
+            }
+            foreach (var context in _activeContexts.Keys)
+            {
+                try
+                {
+                    context.Response.Abort();
+                }
+                catch
+                {
+                }
+                _activeContexts.TryRemove(context, out _);
+            }
             _sessions.Clear();
+            if (_activeServersByPort.TryGetValue(_port, out var registered) &&
+                ReferenceEquals(registered, this))
+            {
+                _activeServersByPort.TryRemove(_port, out _);
+            }
+            if (_instanceToStopOnReload == this)
+            {
+                _instanceToStopOnReload = null;
+            }
+            EditorApplication.update -= OnEditorUpdate;
+            AssemblyReloadEvents.beforeAssemblyReload -= OnBeforeAssemblyReload;
             Debug.Log("<color=#FF9800>[MCP Server]</color> 已停止。");
         }
         private async Task ListenLoopAsync()
         {
-            while (_isRunning && _listener != null && _listener.IsListening)
+            var listener = _listener;
+            while (_isRunning && listener != null && listener.IsListening)
             {
                 try
                 {
-                    var context = await _listener.GetContextAsync();
-                    _ = ProcessHttpContextAsync(context);
+                    var context = await listener.GetContextAsync();
+                    _activeContexts.TryAdd(context, 0);
+                    _ = ProcessHttpContextAsync(context).ContinueWith(
+                        ignored => _activeContexts.TryRemove(context, out _),
+                        TaskScheduler.Default);
                 }
                 catch (Exception ex)
                 {
-                    if (_isRunning)
+                    if (_isRunning && ReferenceEquals(listener, _listener))
                     {
                         Debug.LogError($"[MCP Server] 监听循环异常: {ex.Message}");
                         await Task.Delay(500);
@@ -315,7 +377,7 @@ namespace UnityEditorAIAssistant
                     byte[] heartbeat = Encoding.UTF8.GetBytes(": ping\n\n");
                     await res.OutputStream.WriteAsync(heartbeat, 0, heartbeat.Length);
                     await res.OutputStream.FlushAsync();
-                    await Task.Delay(15000);
+                    await Task.Delay(15000, _shutdownCts.Token);
                 }
             }
             catch { }

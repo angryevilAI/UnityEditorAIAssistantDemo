@@ -61,7 +61,7 @@ namespace UnityEditorAIAssistant
         {
             if (string.IsNullOrWhiteSpace(text)) return;
             LastError = null;
-            _model.SendMessageToLLM("user", text.Trim());
+            _model.SendMessageToLLM("user",text);
         }
 
         public void CancelRequest() => _model.CancelRequest();
@@ -170,11 +170,11 @@ namespace UnityEditorAIAssistant
                 }
                 else if (msg.role == "assistant")
                 {
-                    vm.Content = msg.content;
+                    vm.Content = (string)msg.content;
                     vm.ReasoningContent = msg.reasoning_content;
                     vm.HasReasoning = !string.IsNullOrEmpty(msg.reasoning_content);
                     vm.IsReasoningNow = _model.IsRequesting
-                        && string.IsNullOrEmpty(msg.content)
+                        && string.IsNullOrEmpty((string)msg.content)
                         && isLast
                         && _model.Config != null
                         && _model.Config.EnableThinking;
@@ -213,15 +213,15 @@ namespace UnityEditorAIAssistant
         }
         private void ParseToolMessage(Message msg, MessageItemViewModel vm)
         {
-            string displayContent = msg.content ?? "";
+            string displayContent = (string)(msg.content ?? "");
             bool isSuccess = false;
             bool isParsedJson = false;
 
-            if (!string.IsNullOrEmpty(msg.content))
+            if (!string.IsNullOrEmpty((string)msg.content))
             {
                 try
                 {
-                    var resultJson = JObject.Parse(msg.content);
+                    var resultJson = JObject.Parse((string)msg.content);
                     if (resultJson["state"] != null)
                     {
                         isSuccess = resultJson["state"].ToString() == "success";
@@ -239,7 +239,7 @@ namespace UnityEditorAIAssistant
 
             vm.ToolKey = toolKey;
             vm.ToolExpanded = _toolResultFoldoutStates[toolKey];
-            vm.ToolBody = isParsedJson ? displayContent : msg.content;
+            vm.ToolBody = (string)(isParsedJson ? displayContent : msg.content);
 
             if (isParsedJson)
             {

@@ -100,7 +100,7 @@ namespace UnityEditorAIAssistant
     public class Message
     {
         public string role;
-        public string content;
+        public object content; //为了支持向模型发送图片，选择用object而不是string。
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string reasoning_content;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]

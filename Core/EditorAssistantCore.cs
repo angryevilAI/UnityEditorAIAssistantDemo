@@ -11,6 +11,7 @@ using Newtonsoft.Json.Linq;
 using UnityEditorAIAssistant.Localization;
 using UnityEditorAIAssistant.Tools;
 
+
 namespace UnityEditorAIAssistant
 {
     /// <summary>
@@ -254,7 +255,7 @@ namespace UnityEditorAIAssistant
         /// </summary>
         /// <param name="role">消息角色（user/assistant/system）</param>
         /// <param name="content">消息文本内容</param>
-        public void SendMessageToLLM(string role, string content)
+        public void SendMessageToLLM(string role, object content)
         {
             if (_disposed || IsRequesting) return;
 
@@ -350,7 +351,7 @@ namespace UnityEditorAIAssistant
                 List<Message> requestMessages = new List<Message>();
                 foreach (var msg in SanitizeToolCallHistory(messages))
                 {
-                    if (msg.role == "assistant" && string.IsNullOrEmpty(msg.content) &&
+                    if (msg.role == "assistant" && string.IsNullOrEmpty((string)msg.content) &&
                         (msg.tool_calls == null || msg.tool_calls.Length == 0))
                         continue;
                     requestMessages.Add(new Message
@@ -473,12 +474,12 @@ namespace UnityEditorAIAssistant
                             // 正常结束
                             // 流式模式下，如果占位消息内容仍为空且无 tool_calls，则从 MessageList 中移除，防止被持久化
                             if (Config.EnableStream && streamingPlaceholder != null &&
-                                string.IsNullOrEmpty(streamingPlaceholder.content) &&
+                                string.IsNullOrEmpty((string)streamingPlaceholder.content) &&
                                 (streamingPlaceholder.tool_calls == null || streamingPlaceholder.tool_calls.Length == 0))
                             {
                                 MessageList.Remove(streamingPlaceholder);
                             }
-                            OnResponseCompleted?.Invoke(choice.message.content ?? "");
+                            OnResponseCompleted?.Invoke((string)(choice.message.content ?? ""));
                             OnDataChanged?.Invoke();
                             SaveSettings();
                         }
@@ -508,7 +509,7 @@ namespace UnityEditorAIAssistant
             {
                 if (Config.EnableStream && streamingPlaceholder != null && !assistantCommitted)
                 {
-                    bool hasText = !string.IsNullOrEmpty(streamingPlaceholder.content) ||
+                    bool hasText = !string.IsNullOrEmpty((string)streamingPlaceholder.content) ||
                                    !string.IsNullOrEmpty(streamingPlaceholder.reasoning_content);
 
                     if (hasText)
@@ -593,17 +594,17 @@ namespace UnityEditorAIAssistant
                             {
                                 type = "message",
                                 role = "user",
-                                content = msg.content
+                                content = (string)msg.content
                             });
                             break;
                         case "assistant":
-                            if (!string.IsNullOrEmpty(msg.content))
+                            if (!string.IsNullOrEmpty((string)msg.content))
                             {
                                 items.Add(new ResponsesAPIFormatInputItem
                                 {
                                     type = "message",
                                     role = "assistant",
-                                    content = msg.content
+                                    content = (string)msg.content
                                 });
                             }
                             if (msg.tool_calls != null && msg.tool_calls.Length > 0)
@@ -625,7 +626,7 @@ namespace UnityEditorAIAssistant
                             {
                                 type = "function_call_output",
                                 call_id = msg.tool_call_id,
-                                output = msg.content
+                                output = (string)msg.content
                             });
                             break;
                     }
@@ -650,7 +651,7 @@ namespace UnityEditorAIAssistant
                 {
                     model = Config.ModelName,
                     input = items.ToArray(),
-                    instructions = _systemMessageList.Count > 0 ? _systemMessageList[0].content : null,
+                    instructions = (string)(_systemMessageList.Count > 0 ? _systemMessageList[0].content : null),
                     reasoning = new ResponsesAPIFormatReasoning { effort = Config.EnableThinking ? Config.ReasoningEffort.ToString().ToLower() : "none" },
                     stream = Config.EnableStream,
                     tools = tools.Count > 0 ? tools.ToArray() : null
@@ -758,7 +759,7 @@ namespace UnityEditorAIAssistant
                     {
                         // 流式：更新占位消息的工具调用字段
                         streamingPlaceholder.tool_calls = toolCalls.Count > 0 ? toolCalls.ToArray() : null;
-                        if (string.IsNullOrEmpty(streamingPlaceholder.content) && contentSb.Length > 0)
+                        if (string.IsNullOrEmpty((string)streamingPlaceholder.content) && contentSb.Length > 0)
                             streamingPlaceholder.content = contentSb.ToString();
                         if (string.IsNullOrEmpty(streamingPlaceholder.reasoning_content) && reasoningSb.Length > 0)
                             streamingPlaceholder.reasoning_content = reasoningSb.ToString();
@@ -815,14 +816,14 @@ namespace UnityEditorAIAssistant
                     {
                         // 12. 正常结束
                         if (Config.EnableStream && streamingPlaceholder != null &&
-                            string.IsNullOrEmpty(streamingPlaceholder.content) &&
+                            string.IsNullOrEmpty((string)streamingPlaceholder.content) &&
                             (streamingPlaceholder.tool_calls == null || streamingPlaceholder.tool_calls.Length == 0))
                         {
                             MessageList.Remove(streamingPlaceholder);
                         }
-                        string finalContent = Config.EnableStream && streamingPlaceholder != null
+                        string finalContent = (string)(Config.EnableStream && streamingPlaceholder != null
                             ? (streamingPlaceholder.content ?? "")
-                            : contentSb.ToString();
+                            : contentSb.ToString());
                         OnResponseCompleted?.Invoke(finalContent);
                         OnDataChanged?.Invoke();
                         SaveSettings();
@@ -833,7 +834,7 @@ namespace UnityEditorAIAssistant
             {
                 if (Config.EnableStream && streamingPlaceholder != null && !assistantCommitted)
                 {
-                    bool hasText = !string.IsNullOrEmpty(streamingPlaceholder.content) ||
+                    bool hasText = !string.IsNullOrEmpty((string)streamingPlaceholder.content) ||
                                    !string.IsNullOrEmpty(streamingPlaceholder.reasoning_content);
 
                     if (hasText)
