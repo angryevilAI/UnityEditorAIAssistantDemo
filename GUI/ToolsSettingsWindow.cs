@@ -35,7 +35,7 @@ namespace UnityEditorAIAssistant
         private bool _isMCPServerEnabled = false;
         private int _mcpServerPort = 8080;
         private bool _mcpAutoApprove = false;
-        private static Action<bool,int,bool> _onMcpSettingsChanged;
+        private static Action<bool, int, bool> _onMcpSettingsChanged;
         private static double _mcpPortLastChangeTime;
         private const double McpPortApplyDelaySeconds = 0.6;
 
@@ -47,13 +47,22 @@ namespace UnityEditorAIAssistant
         private HelpBox _searxngErrorBox;
         private HelpBox _tavilyWarningBox;
 
-        public static void ShowWindow(Action<bool,int,bool> onMcpSettingsChanged = null)
+        private static ToolsSettingsWindow _window;
+
+        public static void ShowWindow(Action<bool, int, bool> onMcpSettingsChanged = null)
         {
-            _onMcpSettingsChanged = onMcpSettingsChanged; 
-            var window = GetWindow<ToolsSettingsWindow>(true, LocalizationManager.Tr("tool_settings_title", "工具设置"), true);
-            window.minSize = new Vector2(420, 340);
-            window.maxSize = new Vector2(420, 340);
-            window.ShowUtility();
+            if (_window == null)
+            {
+                _onMcpSettingsChanged = onMcpSettingsChanged;
+                _window = GetWindow<ToolsSettingsWindow>(true, LocalizationManager.Tr("tool_settings_title", "工具设置"), true);
+                _window.minSize = new Vector2(420, 340);
+                _window.maxSize = new Vector2(420, 340);
+            }
+            _window.ShowUtility();
+        }
+        public static void CloseWindow()
+        {
+            _window?.Close();
         }
 
         private void OnEnable()
@@ -67,7 +76,7 @@ namespace UnityEditorAIAssistant
             _tavilyDepth = EditorPrefs.GetString(TavilyDepthKey, "basic");
             _isMCPServerEnabled = EditorPrefs.GetBool(MCPServerEnableKey, false);
             _mcpServerPort = EditorPrefs.GetInt(MCPServerPort, 8080);
-            _mcpAutoApprove = EditorPrefs.GetBool(MCPAutoApprove,false);
+            _mcpAutoApprove = EditorPrefs.GetBool(MCPAutoApprove, false);
         }
 
         private void CreateGUI()
@@ -255,7 +264,7 @@ namespace UnityEditorAIAssistant
                 EditorPrefs.SetBool(MCPServerEnableKey, _isMCPServerEnabled);
                 UpdateVisibility();
                 CancelPendingMcpApply();
-                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled,_mcpServerPort,_mcpAutoApprove);
+                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled, _mcpServerPort, _mcpAutoApprove);
             });
             mainPanel.Add(enableToggle); // 关键修复：添加 Toggle 到面板
 
@@ -289,7 +298,7 @@ namespace UnityEditorAIAssistant
             });
             _mcpContainer.Add(portField);
 
-            Toggle autoApproveToggle = new Toggle(LocalizationManager.Tr("mcp_auto_approve","自动批准MCP服务器操作"))
+            Toggle autoApproveToggle = new Toggle(LocalizationManager.Tr("mcp_auto_approve", "自动批准MCP服务器操作"))
             {
                 value = _mcpAutoApprove
             };
@@ -297,8 +306,8 @@ namespace UnityEditorAIAssistant
             autoApproveToggle.RegisterValueChangedCallback(evt =>
             {
                 _mcpAutoApprove = evt.newValue;
-                EditorPrefs.SetBool(MCPAutoApprove,_mcpAutoApprove);
-                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled,_mcpServerPort,_mcpAutoApprove);
+                EditorPrefs.SetBool(MCPAutoApprove, _mcpAutoApprove);
+                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled, _mcpServerPort, _mcpAutoApprove);
             });
             _mcpContainer.Add(autoApproveToggle);
         }
@@ -310,7 +319,7 @@ namespace UnityEditorAIAssistant
         {
             if (EditorApplication.timeSinceStartup - _mcpPortLastChangeTime < McpPortApplyDelaySeconds) return;
             EditorApplication.update -= ApplyPendingMcpSettings;
-            _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled,_mcpServerPort,_mcpAutoApprove);
+            _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled, _mcpServerPort, _mcpAutoApprove);
         }
         /// <summary>
         /// 根据当前状态动态切换面板的显示和隐藏

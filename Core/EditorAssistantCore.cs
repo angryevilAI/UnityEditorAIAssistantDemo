@@ -97,10 +97,7 @@ namespace UnityEditorAIAssistant
             });
             var toolRegister = new ToolRegister();
             toolRegister.RegisterEditorTools(this);
-            _mcpServer = new MCPServer(
-                () => toolList,
-                (toolName) => GetToolFunction(toolName)
-                );
+            _mcpServer = new MCPServer(toolList, _toolFunctionMap);
         }
 
 
@@ -313,15 +310,33 @@ namespace UnityEditorAIAssistant
             else return RegisterTool(toolName, description, parameters, (input) => Task.FromResult(function(input)));
         }
 
-        public void ApplyMCPServerSettings(bool isEnabled, int port,bool autoApprove)
+        public void ApplyMCPServerSettings(bool isEnabled, int port, bool autoApprove)
         {
-            if (isEnabled)
+            try
             {
-                _mcpServer.Start(port,autoApprove);
+                if (isEnabled)
+                {
+                    //_mcpServer.Start(port,autoApprove);
+                    if (_mcpServer != null && _mcpServer.IsRunning)
+                    {
+                        _mcpServer?.Dispose();
+                    }
+                    _mcpServer?.Start(port, autoApprove);
+                }
+                else
+                {
+                    //_mcpServer.Stop();
+                    _mcpServer?.Dispose();
+                }
             }
-            else
+            catch(MCPServerException)
             {
-                _mcpServer.Stop();
+                
+            }
+            catch(Exception e)
+            {
+                Debug.LogError($"MCP服务器初始化失败:{e.Message}\n{e.StackTrace}");
+                _mcpServer?.Dispose();
             }
         }
 

@@ -68,19 +68,28 @@ namespace UnityEditorAIAssistant
 
         private void OnEnable()
         {
-            var model = new EditorAssistantCore();
-            _presenter = new EditorAssistantPresenter(this, model);
-            _presenter.UpdateMCPServerState(EditorPrefs.GetBool("MCP_SERVER_ENABLE", false), EditorPrefs.GetInt("MCP_SERVER_PORT", 8080), EditorPrefs.GetBool("MCP_AUTO_APPROVE", false));
-            _uiConfig = _presenter.GetConfig();
-            _showApiSettings = EditorPrefs.GetBool("LLM_SHOW_API_SETTINGS", true);
-            _showFunctionSettings = EditorPrefs.GetBool("LLM_SHOW_FUNC_SETTINGS", true);
-            RefreshLocaleOptions();
-
-            if (SessionState.GetBool("ASSET_REFRESH", false))
+            try
             {
-                SessionState.EraseBool("ASSET_REFRESH");
-                _presenter.SendUserMessage(
-                    LocalizationManager.Tr("sys_notice_asset_refreshed", "[系统通知] 代码编译且资产刷新已完成，运行环境已更新。除非你有工作未完成，否则必须停止本轮对话并询问用户是否继续。不要编造任务，以之前的发言为准。"));
+                var model = new EditorAssistantCore();
+                _presenter = new EditorAssistantPresenter(this, model);
+                _uiConfig = _presenter.GetConfig();
+                _showApiSettings = EditorPrefs.GetBool("LLM_SHOW_API_SETTINGS", true);
+                _showFunctionSettings = EditorPrefs.GetBool("LLM_SHOW_FUNC_SETTINGS", true);
+                RefreshLocaleOptions();
+
+                if (SessionState.GetBool("ASSET_REFRESH", false))
+                {
+                    SessionState.EraseBool("ASSET_REFRESH");
+                    _presenter.SendUserMessage(
+                        LocalizationManager.Tr("sys_notice_asset_refreshed", "[系统通知] 代码编译且资产刷新已完成，运行环境已更新。除非你有工作未完成，否则必须停止本轮对话并询问用户是否继续。不要编造任务，以之前的发言为准。"));
+                }
+                _presenter.UpdateMCPServerState(EditorPrefs.GetBool("MCP_SERVER_ENABLE", false), EditorPrefs.GetInt("MCP_SERVER_PORT",10492), EditorPrefs.GetBool("MCP_AUTO_APPROVE", false));
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"GUI初始化时发生错误:{e.Message}\n{e.StackTrace}");
+                _presenter?.Dispose();
+                _presenter = null;
             }
         }
 
@@ -93,73 +102,91 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetBool("LLM_SHOW_FUNC_SETTINGS", func);
             _presenter?.Dispose();
             _presenter = null;
+            ToolsSettingsWindow.CloseWindow();
         }
 
         private void CreateGUI()
         {
-            rootVisualElement.Clear();
-
-            if (_visualTree == null)
+            try
             {
-                var script = MonoScript.FromScriptableObject(this);
-                string scriptPath = AssetDatabase.GetAssetPath(script);
-                string scriptDir = System.IO.Path.GetDirectoryName(scriptPath);
-                string uxmlPath = System.IO.Path.Combine(scriptDir, "EditorAssistantWindow.uxml");
-                _visualTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(uxmlPath);
+                rootVisualElement.Clear();
+
+                if (_visualTree == null)
+                {
+                    var script = MonoScript.FromScriptableObject(this);
+                    string scriptPath = AssetDatabase.GetAssetPath(script);
+                    string scriptDir = System.IO.Path.GetDirectoryName(scriptPath);
+                    string uxmlPath = System.IO.Path.Combine(scriptDir, "EditorAssistantWindow.uxml");
+                    _visualTree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(uxmlPath);
+                }
+
+                if (_visualTree != null)
+                {
+                    _visualTree.CloneTree(rootVisualElement);
+                }
+                else
+                {
+                    rootVisualElement.Add(new HelpBox("Cannot find 'EditorAssistantWindow.uxml'. Please ensure 'EditorAssistantWindow.uxml' and 'EditorAssistantWindow.cs' are in the same folder, or assign the reference in the Inspector.\n" +
+                    "无法找到文件 'EditorAssistantWindow.uxml'，请确保 'EditorAssistantWindow.uxml'和'EditorAssistantWindow.cs'在同一个文件夹下或在检查器中引用它",
+                    HelpBoxMessageType.Error));
+                    return;
+                }
+
+                if (_presenter == null || _uiConfig == null)
+                {
+                    rootVisualElement.Add(new HelpBox("初始化失败，请先检查上方错误信息。", HelpBoxMessageType.Error));
+                    return;
+                }
+
+                // 控件绑定
+                _apiFoldout = rootVisualElement.Q<Foldout>("ApiSettings");
+                _apiFormatField = rootVisualElement.Q<DropdownField>("ApiFormatField");
+                _apiUrlField = rootVisualElement.Q<TextField>("ApiUrlField");
+                _apiKeyField = rootVisualElement.Q<TextField>("ApiKeyField");
+                _modelNameField = rootVisualElement.Q<TextField>("ModelNameField");
+                _modelNameLabel = rootVisualElement.Q<Label>("ModelNameLabel");
+                _contextLengthField = rootVisualElement.Q<IntegerField>("ContextLengthField");
+
+                _functionFoldout = rootVisualElement.Q<Foldout>("FunctionSettings");
+                _streamToggle = rootVisualElement.Q<Toggle>("StreamToggle");
+                _thinkingToggle = rootVisualElement.Q<Toggle>("ThinkingToggle");
+                _effortField = rootVisualElement.Q<DropdownField>("EffortField");
+                _maxToolCallsField = rootVisualElement.Q<IntegerField>("MaxToolCallsField");
+                _localeField = rootVisualElement.Q<DropdownField>("LocaleField");
+                _toolSettingsButton = rootVisualElement.Q<Button>("ToolSettingsButton");
+
+                _errorBanner = rootVisualElement.Q<VisualElement>("ErrorBanner");
+                _errorLabel = rootVisualElement.Q<Label>("ErrorLabel");
+                var errorCloseButton = rootVisualElement.Q<Button>("ErrorCloseButton");
+
+                _chatScroll = rootVisualElement.Q<ScrollView>("ChatScroll");
+                _messagesContainer = rootVisualElement.Q<VisualElement>("MessagesContainer");
+
+                _contextLabel = rootVisualElement.Q<Label>("ContextLabel");
+                _tokenStatsLabel = rootVisualElement.Q<Label>("TokenStatsLabel");
+                _progressTrack = rootVisualElement.Q<VisualElement>("ProgressTrack");
+                _progressFill = rootVisualElement.Q<VisualElement>("ProgressFill");
+                _inputField = rootVisualElement.Q<TextField>("InputField");
+                _sendButton = rootVisualElement.Q<Button>("SendButton");
+                _stopButton = rootVisualElement.Q<Button>("StopButton");
+                _clearButton = rootVisualElement.Q<Button>("ClearButton");
+                _requestHint = rootVisualElement.Q<HelpBox>("RequestHint");
+
+                InitControlBindings(errorCloseButton);
+
+                RefreshAllTexts();
+
+                _uiReady = true;
+                _presenter.RefreshView();
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"创建GUI时发生错误:{e.Message}\n {e.StackTrace}");
+                _presenter?.Dispose();
+                _presenter = null;
+
             }
 
-            if (_visualTree != null)
-            {
-                _visualTree.CloneTree(rootVisualElement);
-            }
-            else
-            {
-                rootVisualElement.Add(new HelpBox("Cannot find 'EditorAssistantWindow.uxml'. Please ensure 'EditorAssistantWindow.uxml' and 'EditorAssistantWindow.cs' are in the same folder, or assign the reference in the Inspector.\n" +
-                "无法找到文件 'EditorAssistantWindow.uxml'，请确保 'EditorAssistantWindow.uxml'和'EditorAssistantWindow.cs'在同一个文件夹下或在检查器中引用它",
-                HelpBoxMessageType.Error));
-                return;
-            }
-
-            // 控件绑定
-            _apiFoldout = rootVisualElement.Q<Foldout>("ApiSettings");
-            _apiFormatField = rootVisualElement.Q<DropdownField>("ApiFormatField");
-            _apiUrlField = rootVisualElement.Q<TextField>("ApiUrlField");
-            _apiKeyField = rootVisualElement.Q<TextField>("ApiKeyField");
-            _modelNameField = rootVisualElement.Q<TextField>("ModelNameField");
-            _modelNameLabel = rootVisualElement.Q<Label>("ModelNameLabel");
-            _contextLengthField = rootVisualElement.Q<IntegerField>("ContextLengthField");
-
-            _functionFoldout = rootVisualElement.Q<Foldout>("FunctionSettings");
-            _streamToggle = rootVisualElement.Q<Toggle>("StreamToggle");
-            _thinkingToggle = rootVisualElement.Q<Toggle>("ThinkingToggle");
-            _effortField = rootVisualElement.Q<DropdownField>("EffortField");
-            _maxToolCallsField = rootVisualElement.Q<IntegerField>("MaxToolCallsField");
-            _localeField = rootVisualElement.Q<DropdownField>("LocaleField");
-            _toolSettingsButton = rootVisualElement.Q<Button>("ToolSettingsButton");
-
-            _errorBanner = rootVisualElement.Q<VisualElement>("ErrorBanner");
-            _errorLabel = rootVisualElement.Q<Label>("ErrorLabel");
-            var errorCloseButton = rootVisualElement.Q<Button>("ErrorCloseButton");
-
-            _chatScroll = rootVisualElement.Q<ScrollView>("ChatScroll");
-            _messagesContainer = rootVisualElement.Q<VisualElement>("MessagesContainer");
-
-            _contextLabel = rootVisualElement.Q<Label>("ContextLabel");
-            _tokenStatsLabel = rootVisualElement.Q<Label>("TokenStatsLabel");
-            _progressTrack = rootVisualElement.Q<VisualElement>("ProgressTrack");
-            _progressFill = rootVisualElement.Q<VisualElement>("ProgressFill");
-            _inputField = rootVisualElement.Q<TextField>("InputField");
-            _sendButton = rootVisualElement.Q<Button>("SendButton");
-            _stopButton = rootVisualElement.Q<Button>("StopButton");
-            _clearButton = rootVisualElement.Q<Button>("ClearButton");
-            _requestHint = rootVisualElement.Q<HelpBox>("RequestHint");
-
-            InitControlBindings(errorCloseButton);
-
-            RefreshAllTexts();
-
-            _uiReady = true;
-            _presenter.RefreshView();
         }
 
         private void InitControlBindings(Button errorCloseButton)
