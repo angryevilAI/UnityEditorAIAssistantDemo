@@ -77,7 +77,7 @@ namespace UnityEditorAIAssistant.Tools
                 string confirmMessage = LocalizationManager.Tr("dialog_animator_set_default_msg") + "\n\n" +
                     LocalizationManager.TrFormat("dialog_animator_set_default_detail", controllerPath, layerName, smDisplayName, oldDefault, stateName);
 
-                bool confirmed = Utility.ShowConfirmDialog(
+                bool confirmed = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_set_default_title"),
                     confirmMessage,
                     LocalizationManager.Tr("btn_ok"),
@@ -89,7 +89,7 @@ namespace UnityEditorAIAssistant.Tools
                 targetSM.defaultState = targetState;
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 string resultMsg = $"Successfully set default state!\n" +
                     $" Controller: {controllerPath}\n" +

@@ -19,7 +19,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 string name = argsJson["name"].ToString();
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_gameobject_create_title"),
                     LocalizationManager.TrFormat("dialog_gameobject_create_msg", name) + "\n\n" +
                     LocalizationManager.Tr("dialog_ask_execute"),

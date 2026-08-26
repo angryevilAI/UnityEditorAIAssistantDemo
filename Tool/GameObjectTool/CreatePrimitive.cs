@@ -96,7 +96,7 @@ namespace UnityEditorAIAssistant.Tools
                     }
                 }
             }
-            bool confirm = Utility.ShowConfirmDialog(
+            bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                 LocalizationManager.Tr("dialog_gameobject_create_primitive_title"),
                 LocalizationManager.TrFormat("dialog_gameobject_create_primitive_msg", name, type) + "\n\n" +
                 LocalizationManager.Tr("dialog_ask_execute"),

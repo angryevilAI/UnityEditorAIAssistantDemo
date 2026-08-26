@@ -6,8 +6,10 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class ScriptableObjectTool : IToolProvider
     {
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
+            _toolEnvironment = toolRegister.ToolEnvironment;
             toolRegister.AddSyncTool("GetScriptableObjectInfo",
             "获取 ScriptableObject 资产的序列化字段信息，包括所有字段名、类型和当前值。",
             new ToolArguments

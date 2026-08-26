@@ -40,7 +40,7 @@ namespace UnityEditorAIAssistant.Tools
                 confirmMsg.AppendLine();
                 confirmMsg.Append(LocalizationManager.Tr("dialog_ask_execute"));
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_asset_move_dirs_title"),
                     confirmMsg.ToString(),
                     LocalizationManager.Tr("btn_ok"),
@@ -137,7 +137,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (successCount > 0)
                 {
-                    AssetModificationTracker.MarkAssetModified();
+                    _toolEnvironment.NotifyAssetModified();
                 }
 
                 return Utility.Success($"Batch folder move completed: {successCount} succeeded, {failCount} failed.\n{resultBuilder.ToString()}");

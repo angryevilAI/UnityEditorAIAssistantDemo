@@ -111,7 +111,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (string.IsNullOrEmpty(changes))
                     return Utility.Fail("No properties specified to modify.");
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_set_transition_props_title"),
                     LocalizationManager.TrFormat("dialog_animator_set_transition_props_msg", fromState, targetDesc) + "\n" + changes,
                     LocalizationManager.Tr("btn_ok"),
@@ -119,7 +119,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("User cancelled modifying the transition properties.");
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Modified transition properties:{changes}");
             }
             catch (System.Exception e) { return Utility.Fail($"Error modifying transition properties: {e.Message}"); }

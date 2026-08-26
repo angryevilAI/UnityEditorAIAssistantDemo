@@ -12,6 +12,7 @@ namespace UnityEditorAIAssistant.Tools
     }
     public class ToolRegister
     {
+        public IToolEnvironment ToolEnvironment { get; private set; }
         private class AsyncToolArgument
         {
             public string toolName;
@@ -51,17 +52,18 @@ namespace UnityEditorAIAssistant.Tools
                 }
             }
         }
-        public void RegisterEditorTools(EditorAssistantCore window)
+        public void RegisterEditorTools(EditorAssistantCore core)
         {
+            ToolEnvironment = core;
             ClearTools();
             AutoRegisterAll();
             foreach (var tool in _asyncFunctionList)
             {
-                window.RegisterTool(tool.toolName, tool.description, tool.parameters, tool.function);
+                core.RegisterTool(tool.toolName, tool.description, tool.parameters, tool.function);
             }
             foreach (var tool in _syncFunctionList)
             {
-                window.RegisterTool(tool.toolName, tool.description, tool.parameters, tool.function);
+                core.RegisterTool(tool.toolName, tool.description, tool.parameters, tool.function);
             }
         }
         public void ClearTools()

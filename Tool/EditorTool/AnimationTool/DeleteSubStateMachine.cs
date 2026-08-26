@@ -35,7 +35,7 @@ namespace UnityEditorAIAssistant.Tools
                 foreach (var sub in parentSM.stateMachines) { if (sub.stateMachine.name == name) { targetSM = sub.stateMachine; break; } }
                 if (targetSM == null) return Utility.Fail($"Cannot find sub-state machine '{name}' in '{parentSM.name}'");
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_delete_subsm_title"),
                     LocalizationManager.TrFormat("dialog_animator_delete_subsm_msg", name, controllerPath, layerName, parentSM.name),
                     LocalizationManager.Tr("btn_ok"),
@@ -45,7 +45,7 @@ namespace UnityEditorAIAssistant.Tools
                 parentSM.RemoveStateMachine(targetSM);
                 Object.DestroyImmediate(targetSM, true);
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Deleted sub-state machine '{name}'");
             }
             catch (System.Exception e) { return Utility.Fail($"Error deleting sub-state machine: {e.Message}"); }

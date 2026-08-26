@@ -150,7 +150,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (string.IsNullOrEmpty(changes))
                     return Utility.Fail("No properties specified to modify.");
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_set_blendtree_title"),
                     LocalizationManager.TrFormat("dialog_animator_set_blendtree_msg", stateName) + "\n" + changes,
                     LocalizationManager.Tr("btn_ok"),
@@ -158,7 +158,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("User cancelled modifying the Blend Tree.");
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Modified Blend Tree:{changes}");
             }
             catch (System.Exception e) { return Utility.Fail($"Error modifying Blend Tree: {e.Message}"); }

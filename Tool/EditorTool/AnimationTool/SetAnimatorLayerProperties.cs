@@ -125,7 +125,7 @@ namespace UnityEditorAIAssistant.Tools
                 string confirmMessage = LocalizationManager.TrFormat("dialog_animator_set_layer_props_msg", layerName) + "\n\n" +
                     LocalizationManager.TrFormat("dialog_animator_set_layer_props_detail", controllerPath, layerName, changesSummary);
 
-                bool confirmed = Utility.ShowConfirmDialog(
+                bool confirmed = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_set_layer_props_title"),
                     confirmMessage,
                     LocalizationManager.Tr("btn_ok"),
@@ -138,7 +138,7 @@ namespace UnityEditorAIAssistant.Tools
                 controller.layers = layers;
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 string resultMsg = $"Successfully modified layer properties!\n" +
                     $" Controller: {controllerPath}\n" +

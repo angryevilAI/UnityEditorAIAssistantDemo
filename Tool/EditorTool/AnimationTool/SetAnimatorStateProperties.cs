@@ -100,7 +100,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (string.IsNullOrEmpty(changes)) return Utility.Fail("No properties specified to modify.");
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_set_state_props_title"),
                     LocalizationManager.TrFormat("dialog_animator_set_state_props_msg", stateName) + "\n" + changes,
                     LocalizationManager.Tr("btn_ok"),
@@ -108,7 +108,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("User cancelled modifying the state properties.");
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Modified state '{stateName}':{changes}");
             }
             catch (System.Exception e) { return Utility.Fail($"Error modifying state properties: {e.Message}"); }

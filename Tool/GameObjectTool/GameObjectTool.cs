@@ -14,8 +14,10 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class GameObjectTool : IToolProvider
     {
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
+            _toolEnvironment = toolRegister.ToolEnvironment;
             toolRegister.AddSyncTool("GetAllGameObjectsInfo", "获取所有游戏对象的信息,如非必要不要使用该工具，可以先使用按照名字查询的工具", new ToolArguments(), GetAllGameObjectsInfo);
 
             toolRegister.AddSyncTool("GetSelectedGameObjectsInfo", "获取当前用户选中游戏对象的信息", new ToolArguments(), GetSelectedGameObjectsInfo);

@@ -35,7 +35,7 @@ namespace UnityEditorAIAssistant.Tools
                 foreach (var s in sm.states) { if (s.state.name == stateName) { targetState = s.state; break; } }
                 if (targetState == null) return Utility.Fail($"Cannot find state '{stateName}' in '{sm.name}'");
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_delete_state_title"),
                     LocalizationManager.TrFormat("dialog_animator_delete_state_msg", stateName, controllerPath, layerName, sm.name),
                     LocalizationManager.Tr("btn_ok"),
@@ -44,7 +44,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 sm.RemoveState(targetState);
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Deleted state '{stateName}'");
             }
             catch (System.Exception e) { return Utility.Fail($"Error deleting state: {e.Message}"); }

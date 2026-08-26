@@ -42,7 +42,7 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     if (states[i].state.name == stateName)
                     {
-                        if (!Utility.ShowConfirmDialog(
+                        if (!Utility.ShowConfirmDialog(_toolEnvironment,
                             LocalizationManager.Tr("dialog_animator_set_state_pos_title"),
                             LocalizationManager.TrFormat("dialog_animator_set_state_pos_msg", stateName, posX, posY),
                             LocalizationManager.Tr("btn_ok"),
@@ -57,7 +57,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (!found) return Utility.Fail($"Cannot find state '{stateName}' in '{sm.name}'");
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Set state '{stateName}' position to ({posX}, {posY})");
             }
             catch (System.Exception e) { return Utility.Fail($"Error setting state position: {e.Message}"); }

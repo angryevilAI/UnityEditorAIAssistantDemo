@@ -58,7 +58,7 @@ namespace UnityEditorAIAssistant.Tools
                         return Utility.Fail($"Cannot find state '{toState}'");
                 }
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_add_transition_title"),
                     LocalizationManager.TrFormat("dialog_animator_add_transition_msg", typeLabel, targetDesc),
                     LocalizationManager.Tr("btn_ok"),
@@ -98,7 +98,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Added {typeLabel}{targetDesc} transition");
             }
             catch (System.Exception e) { return Utility.Fail($"Error adding transition: {e.Message}"); }

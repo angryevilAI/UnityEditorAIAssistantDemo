@@ -96,7 +96,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (is2D) changes += $" / {blendTree.blendParameterY}";
                 if (childCount > 0) changes += $"\n  Children: {childCount}";
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_create_blendtree_title"),
                     LocalizationManager.TrFormat("dialog_animator_create_blendtree_msg", stateName) + "\n" + changes,
                     LocalizationManager.Tr("btn_ok"),
@@ -107,7 +107,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Created Blend Tree on state '{stateName}':{changes}");
             }
             catch (System.Exception e) { return Utility.Fail($"Error creating Blend Tree: {e.Message}"); }

@@ -77,7 +77,7 @@ namespace UnityEditorAIAssistant.Tools
                 string confirmMessage = LocalizationManager.Tr("dialog_animator_add_anim_msg") + "\n\n" +
                     LocalizationManager.TrFormat("dialog_animator_add_anim_detail", controllerPath, layerName, targetDesc, stateName, animationClipPath, speed);
 
-                bool confirmed = Utility.ShowConfirmDialog(
+                bool confirmed = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_add_anim_title"),
                     confirmMessage,
                     LocalizationManager.Tr("btn_ok"),
@@ -94,7 +94,7 @@ namespace UnityEditorAIAssistant.Tools
                     parentSM.defaultState = newState;
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 string resultMsg = $"Successfully added animation state!\n" +
                     $" Controller: {controllerPath}\n" +

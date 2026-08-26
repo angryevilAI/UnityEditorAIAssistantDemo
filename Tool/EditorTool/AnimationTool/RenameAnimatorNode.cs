@@ -41,7 +41,7 @@ namespace UnityEditorAIAssistant.Tools
 
                     foreach (var s in sm.states) { if (s.state.name == newName) return Utility.Fail($"A state named '{newName}' already exists"); }
 
-                    if (!Utility.ShowConfirmDialog(
+                    if (!Utility.ShowConfirmDialog(_toolEnvironment,
                         LocalizationManager.Tr("dialog_animator_rename_state_title"),
                         LocalizationManager.TrFormat("dialog_animator_rename_state_msg", oldName, newName),
                         LocalizationManager.Tr("btn_ok"),
@@ -58,7 +58,7 @@ namespace UnityEditorAIAssistant.Tools
 
                     foreach (var sub in sm.stateMachines) { if (sub.stateMachine.name == newName) return Utility.Fail($"A sub-state machine named '{newName}' already exists"); }
 
-                    if (!Utility.ShowConfirmDialog(
+                    if (!Utility.ShowConfirmDialog(_toolEnvironment,
                         LocalizationManager.Tr("dialog_animator_rename_subsm_title"),
                         LocalizationManager.TrFormat("dialog_animator_rename_subsm_msg", oldName, newName),
                         LocalizationManager.Tr("btn_ok"),
@@ -73,7 +73,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Renamed {nodeType} '{oldName}' to '{newName}'");
             }
             catch (System.Exception e) { return Utility.Fail($"Error renaming: {e.Message}"); }

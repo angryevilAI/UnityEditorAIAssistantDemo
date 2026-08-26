@@ -6,8 +6,10 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class ComponentTool:IToolProvider
     {
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
+            _toolEnvironment = toolRegister.ToolEnvironment;
             toolRegister.AddSyncTool("AddComponent", "为指定游戏对象添加组件", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>

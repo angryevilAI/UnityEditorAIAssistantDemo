@@ -6,8 +6,10 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class SceneTool:IToolProvider
     {
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
+            _toolEnvironment = toolRegister.ToolEnvironment;
             toolRegister.AddSyncTool("OpenScene","打开一个现有的游戏场景。",new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>

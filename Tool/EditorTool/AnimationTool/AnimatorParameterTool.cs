@@ -34,7 +34,7 @@ namespace UnityEditorAIAssistant.Tools
                     AnimatorControllerParameterType type;
                     switch (typeStr) { case "Float": type = AnimatorControllerParameterType.Float; break; case "Int": type = AnimatorControllerParameterType.Int; break; case "Bool": type = AnimatorControllerParameterType.Bool; break; case "Trigger": type = AnimatorControllerParameterType.Trigger; break; default: return Utility.Fail($"Unknown type '{typeStr}'"); }
 
-                    if (!Utility.ShowConfirmDialog(
+                    if (!Utility.ShowConfirmDialog(_toolEnvironment,
                         LocalizationManager.Tr("dialog_animator_add_param_title"),
                         LocalizationManager.TrFormat("dialog_animator_add_param_msg", name, typeStr),
                         LocalizationManager.Tr("btn_ok"),
@@ -74,7 +74,7 @@ namespace UnityEditorAIAssistant.Tools
                     }
 
                     EditorUtility.SetDirty(controller);
-                    AssetTool.AssetModificationTracker.MarkAssetModified();
+                    _toolEnvironment.NotifyAssetModified();
                     return Utility.Success($"Added parameter '{name}' ({typeStr})");
                 }
                 else if (action == "remove")
@@ -83,7 +83,7 @@ namespace UnityEditorAIAssistant.Tools
                     foreach (var p in controller.parameters) { if (p.name == name) { found = true; break; } }
                     if (!found) return Utility.Fail($"Cannot find parameter '{name}'");
 
-                    if (!Utility.ShowConfirmDialog(
+                    if (!Utility.ShowConfirmDialog(_toolEnvironment,
                         LocalizationManager.Tr("dialog_animator_delete_param_title"),
                         LocalizationManager.TrFormat("dialog_animator_delete_param_msg", name),
                         LocalizationManager.Tr("btn_ok"),
@@ -92,7 +92,7 @@ namespace UnityEditorAIAssistant.Tools
                     foreach (var p in controller.parameters) { if (p.name == name) { controller.RemoveParameter(p); break; } }
 
                     EditorUtility.SetDirty(controller);
-                    AssetTool.AssetModificationTracker.MarkAssetModified();
+                    _toolEnvironment.NotifyAssetModified();
                     return Utility.Success($"Deleted parameter '{name}'");
                 }
                 else // set
@@ -139,14 +139,14 @@ namespace UnityEditorAIAssistant.Tools
 
                     if (string.IsNullOrEmpty(changes)) return Utility.Fail("No properties specified to modify.");
 
-                    if (!Utility.ShowConfirmDialog(
+                    if (!Utility.ShowConfirmDialog(_toolEnvironment,
                         LocalizationManager.Tr("dialog_animator_set_param_title"),
                         LocalizationManager.TrFormat("dialog_animator_set_param_msg", name) + changes,
                         LocalizationManager.Tr("btn_ok"),
                         LocalizationManager.Tr("btn_cancel"))) { serialized.Update(); return Utility.Fail("User cancelled modifying the parameter."); }
 
                     serialized.ApplyModifiedProperties();
-                    AssetTool.AssetModificationTracker.MarkAssetModified();
+                    _toolEnvironment.NotifyAssetModified();
                     return Utility.Success($"Modified parameter:{changes}");
                 }
             }

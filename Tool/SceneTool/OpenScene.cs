@@ -36,7 +36,7 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     return Utility.Fail("User cancelled scene loading due to unsaved changes.");
                 }
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_scene_open_scene_title"),
                     LocalizationManager.TrFormat("dialog_scene_open_scene_msg",scenePath),
                     LocalizationManager.Tr("btn_ok"),

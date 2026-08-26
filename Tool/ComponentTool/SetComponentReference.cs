@@ -66,7 +66,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 string targetDesc = targetIsAsset ? LocalizationManager.TrFormat("desc_asset", targetPath) : LocalizationManager.TrFormat("desc_scene_obj", targetPath);
                 string refDesc = refIsAsset ? LocalizationManager.TrFormat("desc_asset", refPath) : LocalizationManager.TrFormat("desc_scene_obj", refPath);
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_component_set_reference_title"),
                     LocalizationManager.Tr("dialog_component_set_reference_msg") + "\n\n" +
                     LocalizationManager.TrFormat("dialog_component_set_reference_target", targetDesc) + "\n" +

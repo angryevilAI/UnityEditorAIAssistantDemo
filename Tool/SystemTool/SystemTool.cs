@@ -6,16 +6,19 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class SystemTool:IToolProvider
     {
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
-            toolRegister.AddAsyncTool("WebSearch","通过SearXNG搜索引擎获取信息",new ToolArguments
+            _toolEnvironment = toolRegister.ToolEnvironment;
+            toolRegister.AddAsyncTool("WebSearch","通过SearXNG/Tavily搜索引擎获取信息，支持图片搜索",new ToolArguments
             {
                 properties=new Dictionary<string,ToolProperty>
                 {
                     {"query", new ToolProperty(ToolType.String,"主要的搜索查询字符串")},
-                    {"categories",new ToolProperty(ToolType.String,"搜索内容类别，如 general、news、social_media等，默认 general")},
+                    {"categories",new ToolProperty(ToolType.String,"搜索内容类别，如 general、news、social_media、images（图片搜索）等，默认 general")},
                     {"language",new ToolProperty(ToolType.String,"搜索结果的语言，如 zh-CN、en等，默认 zh-CN")},
-                    {"pageno",new ToolProperty(ToolType.Integer,"要返回的结果页码，默认为1")}
+                    {"pageno",new ToolProperty(ToolType.Integer,"要返回的结果页码，默认为1")},
+                    {"include_images",new ToolProperty(ToolType.Boolean,"仅 Tavily 引擎生效：是否同时返回图片结果，默认 false")}
                 },
                 required = new string [] {"query"}
             },WebSearch);

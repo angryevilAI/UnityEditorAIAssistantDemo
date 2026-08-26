@@ -39,7 +39,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 string assetType = AssetDatabase.IsValidFolder(assetPath) ? LocalizationManager.Tr("type_folder") : LocalizationManager.Tr("type_file");
                 string oldName = Path.GetFileName(assetPath);
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_asset_rename_title"),
                     LocalizationManager.TrFormat("dialog_asset_rename_msg", assetType) + "\n\n" +
                     LocalizationManager.TrFormat("dialog_asset_rename_detail", oldName, newName, assetPath) + "\n\n" +
@@ -60,7 +60,7 @@ namespace UnityEditorAIAssistant.Tools
                 string extension = Path.GetExtension(assetPath);
                 string newPath = $"{parentDir}/{newName}{extension}";
 
-                AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Successfully renamed {assetType}: {oldName} -> {newName} (New path: {newPath})");
             }
             catch (Exception e)

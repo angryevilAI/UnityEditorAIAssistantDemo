@@ -40,7 +40,7 @@ namespace UnityEditorAIAssistant.Tools
                     gameObjectList.Add(gameObject);
                 }
                 string namesString = string.Join(", ", gameObjectList.Select(t => t.name));
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_gameobject_delete_go_title"),
                     LocalizationManager.TrFormat("dialog_gameobject_delete_go_msg", namesString) + "\n\n" +
                     LocalizationManager.Tr("dialog_gameobject_delete_go_ask"),

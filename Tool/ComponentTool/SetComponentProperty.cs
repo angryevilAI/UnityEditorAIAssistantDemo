@@ -43,7 +43,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
                 Type targetType = propInfo != null ? propInfo.PropertyType : fieldInfo.FieldType;
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_component_set_property_title"),
                     LocalizationManager.TrFormat("dialog_component_set_property_msg", gameObject.name, componentName, propertyName) + "\n  Value: " + valueStr + "\n\n" +
                     LocalizationManager.Tr("dialog_ask_execute"),

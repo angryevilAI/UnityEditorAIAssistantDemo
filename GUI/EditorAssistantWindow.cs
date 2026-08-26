@@ -43,6 +43,7 @@ namespace UnityEditorAIAssistant
         private TextField _modelNameField;
         private Label _modelNameLabel;
         private IntegerField _contextLengthField;
+        private Toggle _supportImageToggle;
         private Toggle _streamToggle;
         private Toggle _thinkingToggle;
         private DropdownField _effortField;
@@ -83,7 +84,7 @@ namespace UnityEditorAIAssistant
                     _presenter.SendUserMessage(
                         LocalizationManager.Tr("sys_notice_asset_refreshed", "[系统通知] 代码编译且资产刷新已完成，运行环境已更新。除非你有工作未完成，否则必须停止本轮对话并询问用户是否继续。不要编造任务，以之前的发言为准。"));
                 }
-                _presenter.UpdateMCPServerState(EditorPrefs.GetBool("MCP_SERVER_ENABLE", false), EditorPrefs.GetInt("MCP_SERVER_PORT",10492), EditorPrefs.GetBool("MCP_AUTO_APPROVE", false));
+                _presenter.UpdateMCPServerState(EditorPrefs.GetBool("MCP_SERVER_ENABLE", false), EditorPrefs.GetInt("MCP_SERVER_PORT", 10492), EditorPrefs.GetBool("MCP_AUTO_APPROVE", false));
             }
             catch (Exception e)
             {
@@ -146,6 +147,7 @@ namespace UnityEditorAIAssistant
                 _modelNameField = rootVisualElement.Q<TextField>("ModelNameField");
                 _modelNameLabel = rootVisualElement.Q<Label>("ModelNameLabel");
                 _contextLengthField = rootVisualElement.Q<IntegerField>("ContextLengthField");
+                _supportImageToggle = rootVisualElement.Q<Toggle>("SupportImageToggle");
 
                 _functionFoldout = rootVisualElement.Q<Foldout>("FunctionSettings");
                 _streamToggle = rootVisualElement.Q<Toggle>("StreamToggle");
@@ -198,6 +200,7 @@ namespace UnityEditorAIAssistant
             _apiKeyField.value = _uiConfig.ApiKey;
             _modelNameField.SetValueWithoutNotify(_uiConfig.ModelName);
             _contextLengthField.value = _uiConfig.ContextLength;
+            _supportImageToggle.value = _uiConfig.EnableImageInput;
 
             _functionFoldout.value = _showFunctionSettings;
             _streamToggle.value = _uiConfig.EnableStream;
@@ -228,6 +231,7 @@ namespace UnityEditorAIAssistant
                 _presenter.ApplyConfig(_uiConfig);
             });
             _contextLengthField.RegisterValueChangedCallback(evt => { _uiConfig.ContextLength = Mathf.Max(1, evt.newValue); _presenter.ApplyConfig(_uiConfig); });
+            _supportImageToggle.RegisterValueChangedCallback(evt => { _uiConfig.EnableImageInput = evt.newValue; _presenter.ApplyConfig(_uiConfig); });
 
             _functionFoldout.RegisterValueChangedCallback(evt => _showFunctionSettings = evt.newValue);
             _streamToggle.RegisterValueChangedCallback(evt => { _uiConfig.EnableStream = evt.newValue; _presenter.ApplyConfig(_uiConfig); });

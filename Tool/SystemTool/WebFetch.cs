@@ -11,7 +11,7 @@ namespace UnityEditorAIAssistant.Tools
     {
         public async Task<string> WebFetch(string args)
         {
-            bool canUseWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE", false);
+            bool canUseWebSearch = _toolEnvironment.Config.EnableWebSearch;
             if(!canUseWebSearch)
             {
                 return Utility.Fail("Web search is not enabled.");

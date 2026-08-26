@@ -9,16 +9,20 @@ namespace UnityEditorAIAssistant.Tools
 {
     public static class Utility
     {
-        public static bool ConfirmAllRemaining { get; set; } = false;
-
-        public static void ResetConfirmAllFlag()
+        /// <summary>
+        /// 弹出确认框。auto-approve 状态（“本回合全部确认”）由注入的 IToolEnvironment 提供，
+        /// Utility 自身不持有任何状态。
+        /// </summary>
+        /// <param name="env">当前工具环境（提供 ConfirmAllRemaining 审批状态）</param>
+        /// <param name="title">对话框标题</param>
+        /// <param name="message">对话框内容</param>
+        /// <param name="okText">确认按钮文案</param>
+        /// <param name="cancelText">取消按钮文案</param>
+        /// <param name="allText">“本轮全部确认”按钮文案（默认取本地化文案）</param>
+        public static bool ShowConfirmDialog(IToolEnvironment env, string title, string message, string okText, string cancelText, string allText = null)
         {
-            ConfirmAllRemaining = false;
-        }
-
-        public static bool ShowConfirmDialog(string title, string message, string okText, string cancelText, string allText = null)
-        {
-            if (ConfirmAllRemaining)
+            if (env == null) return false;
+            if (env.ConfirmAllRemaining)
                 return true;
 
             if (string.IsNullOrEmpty(allText))
@@ -29,7 +33,7 @@ namespace UnityEditorAIAssistant.Tools
                 return true;
             else if (result == 2)
             {
-                ConfirmAllRemaining = true;
+                env.ConfirmAllRemaining = true;
                 return true;
             }
             else

@@ -40,7 +40,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (!typeof(ScriptableObject).IsAssignableFrom(targetType))
                     return Utility.Fail($"'{typeName}' is not a ScriptableObject. Only ScriptableObject types can be created.");
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     "AI Operation Confirmation - Create ScriptableObject",
                     $"Are you sure you want to create a ScriptableObject?\n\nType: {typeName}\nPath: {savePath}",
                     LocalizationManager.Tr("btn_ok"),
@@ -56,7 +56,7 @@ namespace UnityEditorAIAssistant.Tools
                 AssetDatabase.CreateAsset(instance, savePath);
                 AssetDatabase.SaveAssets();
 
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 return Utility.Success($"ScriptableObject created successfully!\nType: {typeName}\nPath: {savePath}");
             }

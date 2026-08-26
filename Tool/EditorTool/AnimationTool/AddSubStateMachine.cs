@@ -69,7 +69,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (!string.IsNullOrEmpty(defaultStateName))
                     confirmMessage += LocalizationManager.TrFormat("dialog_animator_add_subsm_default", defaultStateName);
 
-                bool confirmed = Utility.ShowConfirmDialog(
+                bool confirmed = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_add_subsm_title"),
                     confirmMessage,
                     LocalizationManager.Tr("btn_ok"),
@@ -96,7 +96,7 @@ namespace UnityEditorAIAssistant.Tools
                 }
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 string resultMsg = $"Successfully added sub-state machine!\n" +
                     $" Controller: {controllerPath}\n" +

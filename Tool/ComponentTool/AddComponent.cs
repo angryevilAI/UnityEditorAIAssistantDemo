@@ -34,7 +34,7 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     return Utility.Fail("Component type does not exist.");
                 }
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_component_add_title"),
                     LocalizationManager.TrFormat("dialog_component_add_msg", gameObject.name, componentType) + "\n\n" +
                     LocalizationManager.Tr("dialog_ask_execute"),

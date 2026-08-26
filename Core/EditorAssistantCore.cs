@@ -10,6 +10,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEditorAIAssistant.Localization;
 using UnityEditorAIAssistant.Tools;
+using Cysharp.Threading.Tasks;
 
 
 namespace UnityEditorAIAssistant
@@ -17,12 +18,21 @@ namespace UnityEditorAIAssistant
     /// <summary>
     /// 编辑器 AI 助手的核心模型类，负责与 LLM 通信、管理对话上下文、注册工具函数以及处理响应。
     /// </summary>
-    public class EditorAssistantCore
+    public class EditorAssistantCore : IToolEnvironment , IToolConfig
     {
         /// <summary>
         /// LLM 配置对象（API URL、模型名称等）。
         /// </summary>
         public LLMConfig Config { get; private set; } = new LLMConfig();
+
+        bool IToolConfig.EnableImageInput => Config.EnableImageInput;
+        bool IToolConfig.EnableWebSearch  => Config.EnableWebSearch;
+        IToolConfig IToolEnvironment.Config => this;
+        bool IToolEnvironment.ConfirmAllRemaining { get => _confirmAllRemaining; set => _confirmAllRemaining = value; }
+        void IToolEnvironment.NotifyAssetModified() => _pendingAssetRefresh = true;
+
+        // 本轮请求内的“本回合全部自动确认”标记：请求开始清零、顶部请求结束后复位
+        private bool _confirmAllRemaining = false;
 
         // 标记在请求处理过程中是否有资产被修改，需要在请求完成后刷新资产数据库
         private bool _pendingAssetRefresh = false;
@@ -76,7 +86,7 @@ namespace UnityEditorAIAssistant
         private bool _disposed = false;
 
         /// <summary>
-        /// 构造函数：加载保存的配置，初始化系统消息，订阅资产修改事件并注册内置工具。
+        /// 构造函数：加载保存的配置，初始化系统消息并注册内置工具。
         /// </summary>
         public EditorAssistantCore()
         {
@@ -85,10 +95,8 @@ namespace UnityEditorAIAssistant
             _pendingAssetRefresh = false;
 
             // 初始化时重置"确认本轮所有操作"标记
-            Utility.ResetConfirmAllFlag();
+            _confirmAllRemaining = false;
 
-            // 监听资产修改，以便在 LLM 操作后自动刷新
-            AssetTool.AssetModificationTracker.OnAssetModified += OnAssetModified;
             _systemMessageList.Clear();
             _systemMessageList.Add(new Message
             {
@@ -97,7 +105,7 @@ namespace UnityEditorAIAssistant
             });
             var toolRegister = new ToolRegister();
             toolRegister.RegisterEditorTools(this);
-            _mcpServer = new MCPServer(toolList, _toolFunctionMap);
+            _mcpServer = new MCPServer(toolList, _toolFunctionMap, this);
         }
 
 
@@ -107,7 +115,6 @@ namespace UnityEditorAIAssistant
         public void Dispose()
         {
             _disposed = true;
-            AssetTool.AssetModificationTracker.OnAssetModified -= OnAssetModified;
             if (_cancellationTokenSource != null)
             {
                 _cancellationTokenSource.Cancel();
@@ -140,6 +147,8 @@ namespace UnityEditorAIAssistant
                 ModelName = savedModelName,
                 EnableThinking = EditorPrefs.GetBool("LLM_ENABLE_THINKING", Config.EnableThinking),
                 EnableStream = EditorPrefs.GetBool("LLM_ENABLE_STREAM", Config.EnableStream),
+                EnableImageInput = EditorPrefs.GetBool("LLM_ENABLE_IMAGE_INPUT",Config.EnableImageInput),
+                EnableWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE",  false),
                 ReasoningEffort = (ReasoningEffort)EditorPrefs.GetInt("LLM_REASONING_EFFORT", (int)Config.ReasoningEffort),
                 MaxToolCallTimes = EditorPrefs.GetInt("LLM_MAX_TOOL_CALL_TIMES", Config.MaxToolCallTimes),
                 ContextLength = EditorPrefs.GetInt("LLM_CONTEXT_LENGTH", Config.ContextLength)
@@ -177,6 +186,8 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetString("LLM_MODEL_NAME", Config.ModelName);
             EditorPrefs.SetBool("LLM_ENABLE_THINKING", Config.EnableThinking);
             EditorPrefs.SetBool("LLM_ENABLE_STREAM", Config.EnableStream);
+            EditorPrefs.SetBool("LLM_ENABLE_IMAGE_INPUT",Config.EnableImageInput);
+            EditorPrefs.SetBool("LLM_WEBSEARCH_ENABLE",  Config.EnableWebSearch);
             EditorPrefs.SetInt("LLM_REASONING_EFFORT", (int)Config.ReasoningEffort);
             EditorPrefs.SetInt("LLM_MAX_TOOL_CALL_TIMES", Config.MaxToolCallTimes);
             EditorPrefs.SetInt("LLM_CONTEXT_LENGTH", Config.ContextLength);
@@ -256,6 +267,9 @@ namespace UnityEditorAIAssistant
         {
             if (_disposed || IsRequesting) return;
 
+            // 每次发起请求前先从 EditorPrefs 刷新开关配置，保证设置面板改动即时生效
+            RefreshToggleConfigFromPrefs();
+
             Message message = new Message { role = role, content = content };
             MessageList.Add(message);
             IsRequesting = true;
@@ -269,6 +283,16 @@ namespace UnityEditorAIAssistant
             {
                 _ = GetResponsesFormatLLMResponsesAsync(MessageList.ToArray());
             }
+        }
+
+        /// <summary>
+        /// 仅重读“开关类”配置（不重读历史/URL/Key），用于让设置面板改动的开关在下次请求前生效。
+        /// </summary>
+        private void RefreshToggleConfigFromPrefs()
+        {
+            if (Config == null) return;
+            Config.EnableImageInput = EditorPrefs.GetBool("LLM_ENABLE_IMAGE_INPUT", Config.EnableImageInput);
+            Config.EnableWebSearch  = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE",  Config.EnableWebSearch);
         }
 
         /// <summary>
@@ -317,10 +341,8 @@ namespace UnityEditorAIAssistant
                 if (isEnabled)
                 {
                     //_mcpServer.Start(port,autoApprove);
-                    if (_mcpServer != null && _mcpServer.IsRunning)
-                    {
-                        _mcpServer?.Dispose();
-                    }
+                    // 无条件先释放：Dispose 已幂等，能清理启动中途失败的孤儿监听器
+                    _mcpServer?.Dispose();
                     _mcpServer?.Start(port, autoApprove);
                 }
                 else
@@ -554,7 +576,7 @@ namespace UnityEditorAIAssistant
                 // 仅在顶层请求结束时处理资源清理与资产刷新
                 if (toolCallCount == 0 && !_disposed)
                 {
-                    Utility.ResetConfirmAllFlag();
+                    _confirmAllRemaining = false;
 
                     var requestSource = _cancellationTokenSource;
                     _cancellationTokenSource = null;
@@ -877,7 +899,7 @@ namespace UnityEditorAIAssistant
                 // 仅在顶层请求结束时处理资源清理与资产刷新
                 if (toolCallCount == 0 && !_disposed)
                 {
-                    Utility.ResetConfirmAllFlag();
+                    _confirmAllRemaining = false;
 
                     var requestSource = _cancellationTokenSource;
                     _cancellationTokenSource = null;
@@ -1016,14 +1038,6 @@ namespace UnityEditorAIAssistant
                 }
             }
             return result;
-        }
-
-        /// <summary>
-        /// 资产修改回调：标记需要在请求结束后刷新资产。
-        /// </summary>
-        private void OnAssetModified()
-        {
-            _pendingAssetRefresh = true;
         }
     }
 }

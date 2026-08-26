@@ -42,8 +42,8 @@
   "chat_history": "Chat History",
   "label_you": "[You]",
   "label_ai": "[AI]",
-  "thinking": " ⚡ AI Thinking...",
-  "thought": " 💡 Deep Thought",
+  "thinking": "  AI Thinking...",
+  "thought": "  Deep Thought",
 
   "btn_send": "Send",
   "btn_stop": "Stop",

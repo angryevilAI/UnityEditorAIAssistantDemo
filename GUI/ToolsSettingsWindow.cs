@@ -10,6 +10,7 @@ namespace UnityEditorAIAssistant
     /// <summary>
     /// 工具设置窗口，用于配置 Web 搜索功能的开关、引擎选择及相关参数。
     /// 使用纯 UI Toolkit (C#) 构建。
+    /// 交互约定：所有控件只修改内存草稿，点击「确认」后一次性写入 EditorPrefs 并应用 MCP 服务器设置。
     /// </summary>
     public class ToolsSettingsWindow : EditorWindow
     {
@@ -25,7 +26,7 @@ namespace UnityEditorAIAssistant
         private const string MCPServerPort = "MCP_SERVER_PORT";
         private const string MCPAutoApprove = "MCP_AUTO_APPROVE";
 
-        // ---- UI 状态字段 ----
+        // ---- UI 状态字段（内存草稿，确认按钮提交后才写入 EditorPrefs）----
         private bool _isWebSearchEnabled = false;
         private string _engine = "searxng";
         private string _searxngUrl = "";
@@ -36,8 +37,6 @@ namespace UnityEditorAIAssistant
         private int _mcpServerPort = 8080;
         private bool _mcpAutoApprove = false;
         private static Action<bool, int, bool> _onMcpSettingsChanged;
-        private static double _mcpPortLastChangeTime;
-        private const double McpPortApplyDelaySeconds = 0.6;
 
         // ---- UI 容器引用 ----
         private VisualElement _settingsContainer;
@@ -67,7 +66,7 @@ namespace UnityEditorAIAssistant
 
         private void OnEnable()
         {
-            // 加载配置
+            // 加载配置（作为本次编辑的草稿）
             _isWebSearchEnabled = EditorPrefs.GetBool(WebSearchEnableKey, false);
             _engine = EditorPrefs.GetString(WebSearchEngineKey, "searxng");
             _searxngUrl = EditorPrefs.GetString(SearXNGUrlKey, "http://127.0.0.1:8080");
@@ -95,6 +94,17 @@ namespace UnityEditorAIAssistant
             bottomContainer.style.flexDirection = FlexDirection.Row;
             bottomContainer.style.alignItems = Align.FlexEnd;
 
+            // 确认按钮：一次性写入所有设置并应用 MCP 配置，然后关闭窗口
+            var saveBtn = new Button(() =>
+            {
+                SaveSettings();
+                Close();
+            }) { text = LocalizationManager.Tr("btn_ok", "确认") };
+            saveBtn.style.width = 100f;
+            saveBtn.style.height = 30f;
+            bottomContainer.Add(saveBtn);
+
+            // 关闭按钮：不保存，丢弃本次草稿
             var closeBtn = new Button(Close) { text = LocalizationManager.Tr("btn_close") };
             closeBtn.style.width = 100f;
             closeBtn.style.height = 30f;
@@ -103,6 +113,27 @@ namespace UnityEditorAIAssistant
             // 初始化显隐状态
             UpdateVisibility();
         }
+
+        /// <summary>
+        /// 将内存草稿一次性写入 EditorPrefs，并立即应用 MCP 服务器设置。
+        /// 仅在用户点击「确认」时调用。
+        /// </summary>
+        private void SaveSettings()
+        {
+            EditorPrefs.SetBool(WebSearchEnableKey, _isWebSearchEnabled);
+            EditorPrefs.SetString(WebSearchEngineKey, _engine);
+            EditorPrefs.SetString(SearXNGUrlKey, _searxngUrl);
+            EditorPrefs.SetString(TavilyApiKeyKey, _tavilyApiKey);
+            EditorPrefs.SetInt(TavilyMaxResultsKey, _tavilyMaxResults);
+            EditorPrefs.SetString(TavilyDepthKey, _tavilyDepth);
+
+            EditorPrefs.SetBool(MCPServerEnableKey, _isMCPServerEnabled);
+            EditorPrefs.SetInt(MCPServerPort, _mcpServerPort);
+            EditorPrefs.SetBool(MCPAutoApprove, _mcpAutoApprove);
+
+            _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled, _mcpServerPort, _mcpAutoApprove);
+        }
+
         private void BuildWebSreachView(VisualElement root)
         {
 
@@ -128,13 +159,12 @@ namespace UnityEditorAIAssistant
             mainPanel.style.paddingLeft = 10f;
             mainPanel.style.paddingRight = 10f;
             root.Add(mainPanel);
-            // 1. 总开关
+            // 1. 总开关（只改草稿，提交在确认按钮）
             var enableToggle = new Toggle(LocalizationManager.Tr("enable_web_search")) { value = _isWebSearchEnabled };
             enableToggle.style.unityFontStyleAndWeight = FontStyle.Bold;
             enableToggle.RegisterValueChangedCallback(evt =>
             {
                 _isWebSearchEnabled = evt.newValue;
-                EditorPrefs.SetBool(WebSearchEnableKey, _isWebSearchEnabled);
                 UpdateVisibility();
             });
             mainPanel.Add(enableToggle);
@@ -150,7 +180,6 @@ namespace UnityEditorAIAssistant
             engineDropdown.RegisterValueChangedCallback(evt =>
             {
                 _engine = evt.newValue.ToLower();
-                EditorPrefs.SetString(WebSearchEngineKey, _engine);
                 UpdateVisibility();
             });
             _settingsContainer.Add(engineDropdown);
@@ -170,7 +199,6 @@ namespace UnityEditorAIAssistant
             searxngUrlField.RegisterValueChangedCallback(evt =>
             {
                 _searxngUrl = evt.newValue;
-                EditorPrefs.SetString(SearXNGUrlKey, _searxngUrl);
                 _searxngErrorBox.style.display = string.IsNullOrWhiteSpace(_searxngUrl) ? DisplayStyle.Flex : DisplayStyle.None;
             });
             _searxngErrorBox.style.display = string.IsNullOrWhiteSpace(_searxngUrl) ? DisplayStyle.Flex : DisplayStyle.None;
@@ -194,7 +222,6 @@ namespace UnityEditorAIAssistant
             tavilyKeyField.RegisterValueChangedCallback(evt =>
             {
                 _tavilyApiKey = evt.newValue;
-                EditorPrefs.SetString(TavilyApiKeyKey, _tavilyApiKey);
                 _tavilyWarningBox.style.display = string.IsNullOrWhiteSpace(_tavilyApiKey) ? DisplayStyle.Flex : DisplayStyle.None;
             });
             _tavilyWarningBox.style.display = string.IsNullOrWhiteSpace(_tavilyApiKey) ? DisplayStyle.Flex : DisplayStyle.None;
@@ -205,7 +232,6 @@ namespace UnityEditorAIAssistant
             tavilyMaxSlider.RegisterValueChangedCallback(evt =>
             {
                 _tavilyMaxResults = evt.newValue;
-                EditorPrefs.SetInt(TavilyMaxResultsKey, _tavilyMaxResults);
             });
 
             var tavilyDepthDropdown = new DropdownField(LocalizationManager.Tr("search_depth"),
@@ -215,7 +241,6 @@ namespace UnityEditorAIAssistant
             tavilyDepthDropdown.RegisterValueChangedCallback(evt =>
             {
                 _tavilyDepth = evt.newValue == LocalizationManager.Tr("search_depth_advanced") ? "advanced" : "basic";
-                EditorPrefs.SetString(TavilyDepthKey, _tavilyDepth);
             });
 
             _tavilyContainer.Add(tavilyKeyField);
@@ -252,7 +277,7 @@ namespace UnityEditorAIAssistant
             mainPanel.style.paddingRight = 10f;
             root.Add(mainPanel);
 
-            // 3. 总开关 (绑定初始值并添加到 mainPanel)
+            // 3. 总开关（只改草稿，MCP 服务器在确认后才启动/停止）
             Toggle enableToggle = new Toggle(LocalizationManager.Tr("enable_mcp_server", "启用MCP服务器"))
             {
                 value = _isMCPServerEnabled
@@ -261,10 +286,7 @@ namespace UnityEditorAIAssistant
             enableToggle.RegisterValueChangedCallback(evt =>
             {
                 _isMCPServerEnabled = evt.newValue;
-                EditorPrefs.SetBool(MCPServerEnableKey, _isMCPServerEnabled);
                 UpdateVisibility();
-                CancelPendingMcpApply();
-                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled, _mcpServerPort, _mcpAutoApprove);
             });
             mainPanel.Add(enableToggle); // 关键修复：添加 Toggle 到面板
 
@@ -284,16 +306,11 @@ namespace UnityEditorAIAssistant
                 if (evt.newValue < 0 || evt.newValue > 65535)
                 {
                     EditorUtility.DisplayDialog("Error", LocalizationManager.Tr("mcp_port_error", "端口设置错误,端口必须在0-65535之间"), "OK");
-                    CancelPendingMcpApply();
                     portField.SetValueWithoutNotify(_mcpServerPort); // 还原为合法值
                 }
                 else
                 {
                     _mcpServerPort = evt.newValue;
-                    EditorPrefs.SetInt(MCPServerPort, _mcpServerPort);
-                    _mcpPortLastChangeTime = EditorApplication.timeSinceStartup;
-                    EditorApplication.update -= ApplyPendingMcpSettings;
-                    EditorApplication.update += ApplyPendingMcpSettings;
                 }
             });
             _mcpContainer.Add(portField);
@@ -306,21 +323,10 @@ namespace UnityEditorAIAssistant
             autoApproveToggle.RegisterValueChangedCallback(evt =>
             {
                 _mcpAutoApprove = evt.newValue;
-                EditorPrefs.SetBool(MCPAutoApprove, _mcpAutoApprove);
-                _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled, _mcpServerPort, _mcpAutoApprove);
             });
             _mcpContainer.Add(autoApproveToggle);
         }
-        private void CancelPendingMcpApply()
-        {
-            EditorApplication.update -= ApplyPendingMcpSettings;
-        }
-        private void ApplyPendingMcpSettings()
-        {
-            if (EditorApplication.timeSinceStartup - _mcpPortLastChangeTime < McpPortApplyDelaySeconds) return;
-            EditorApplication.update -= ApplyPendingMcpSettings;
-            _onMcpSettingsChanged?.Invoke(_isMCPServerEnabled, _mcpServerPort, _mcpAutoApprove);
-        }
+
         /// <summary>
         /// 根据当前状态动态切换面板的显示和隐藏
         /// </summary>

@@ -60,7 +60,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (propertiesArray != null && propertiesArray.Count > 0)
                     confirmMsg.AppendLine($" {propertiesArray.Count} properties to modify.");
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_asset_alter_material_title"),
                     confirmMsg.ToString(),
                     LocalizationManager.Tr("btn_ok"),

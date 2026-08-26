@@ -7,16 +7,10 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool : IToolProvider
     {
-        public static class AssetModificationTracker
-        {
-            public static event Action OnAssetModified;
-            public static void MarkAssetModified()
-            {
-                OnAssetModified?.Invoke();
-            }
-        }
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
+            _toolEnvironment = toolRegister.ToolEnvironment;
             // ===== 资产信息查询 =====
             toolRegister.AddSyncTool("GetSelectedAssetInfo",
             "获取用户当前在 Project 面板中选中的资产（包括文件、脚本、预制体、文件夹等）的信息。",
@@ -77,7 +71,7 @@ namespace UnityEditorAIAssistant.Tools
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
-                    {"files", new ToolProperty(ToolType.Array, "文件列表，每个元素包含 filePath(相对路径) 和 content(文本内容)", 
+                    {"files", new ToolProperty(ToolType.Array, "文件列表，每个元素包含 filePath(相对路径) 和 content(文本内容)",
                     items: new ToolProperty(ToolType.Object, "文件操作对象",
                     properties:new Dictionary<string, ToolProperty>
                     {
@@ -149,15 +143,15 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "target" }
             }, AlterMaterial);
-            toolRegister.AddSyncTool("CreatePrefabs","创建预制体",new ToolArguments
+            toolRegister.AddSyncTool("CreatePrefabs", "创建预制体", new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
                     {"id",new ToolProperty(ToolType.Integer,"要保存为预制体的游戏对象的id")},
                     {"save_path",new ToolProperty(ToolType.String,"保存路径")}
                 },
-                required = new string[] {"id","save_path"}
-            },CreatePrefab);
+                required = new string[] { "id", "save_path" }
+            }, CreatePrefab);
 
             // ===== 资产名搜索 =====
             toolRegister.AddSyncTool("SearchAssetsByName",
@@ -195,6 +189,17 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "path", "new_name" }
             }, RenameAsset);
+            toolRegister.AddSyncTool("InstantiatePrefab",
+            "将指定路径的预制体实例化到当前场景，可指定父游戏对象。",
+            new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"path", new ToolProperty(ToolType.String, "预制体相对路径，如 'Assets/Prefabs/Player.prefab'")},
+                    {"parent_id", new ToolProperty(ToolType.Integer, "可选：父游戏对象ID；不传则实例化到场景根")}
+                },
+                required = new string[] { "path" }
+            }, InstantiatePrefab);
         }
     }
 }

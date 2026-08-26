@@ -50,7 +50,7 @@ namespace UnityEditorAIAssistant.Tools
                 string confirmMessage = LocalizationManager.Tr("dialog_animator_add_layer_msg") + "\n\n" +
                     LocalizationManager.TrFormat("dialog_animator_add_layer_detail", controllerPath, layerName, weight, avatarMask?.name ?? LocalizationManager.Tr("mask_none"));
 
-                bool confirmed = Utility.ShowConfirmDialog(
+                bool confirmed = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_add_layer_title"),
                     confirmMessage,
                     LocalizationManager.Tr("btn_ok"),
@@ -79,7 +79,7 @@ namespace UnityEditorAIAssistant.Tools
                 controller.AddLayer(newLayer);
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 string resultMsg = $"Successfully added layer!\n" +
                     $" Controller: {controllerPath}\n" +

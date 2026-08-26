@@ -58,7 +58,7 @@ namespace UnityEditorAIAssistant.Tools
                     CreateDirectoryRecursive(parentDirectory);
                 }
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_asset_create_material_title"),
                     $"{LocalizationManager.Tr("dialog_asset_create_material_msg")}\n\nPath: {matPath}\nShader: {shader.name}",
                     LocalizationManager.Tr("btn_ok"),
@@ -69,7 +69,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 Material material = new Material(shader);
                 AssetDatabase.CreateAsset(material, matPath);
-                AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Material created and saved to: {matPath} (Shader: {shader.name})");
             }
             catch (Exception e)

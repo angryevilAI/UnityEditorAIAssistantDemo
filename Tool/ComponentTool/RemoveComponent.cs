@@ -32,7 +32,7 @@ namespace UnityEditorAIAssistant.Tools
                 return Utility.Fail("Security restriction: Cannot remove the Transform core component.");
             }
 
-            bool confirm = Utility.ShowConfirmDialog(
+            bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                 LocalizationManager.Tr("dialog_component_remove_title"),
                 LocalizationManager.TrFormat("dialog_component_remove_msg", gameObject.name, type) + "\n\n" +
                 LocalizationManager.Tr("dialog_component_remove_ask"),

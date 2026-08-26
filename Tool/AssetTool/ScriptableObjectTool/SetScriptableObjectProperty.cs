@@ -30,7 +30,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (so == null)
                     return Utility.Fail($"Cannot find ScriptableObject at path: {path}");
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     "AI Operation Confirmation - Set ScriptableObject Property",
                     $"Are you sure you want to modify this field?\n\nAsset: {path}\nProperty: {propertyName}\nType: {valueType}\nValue: {valueStr}",
                     LocalizationManager.Tr("btn_ok"),
@@ -69,7 +69,7 @@ namespace UnityEditorAIAssistant.Tools
                     serializedObject.ApplyModifiedProperties();
                     EditorUtility.SetDirty(so);
                     AssetDatabase.SaveAssets();
-                    AssetTool.AssetModificationTracker.MarkAssetModified();
+                    _toolEnvironment.NotifyAssetModified();
 
                     return Utility.Success($"Successfully set '{so.name}.{propertyName}' array size to {arraySize}.");
                 }
@@ -189,7 +189,7 @@ namespace UnityEditorAIAssistant.Tools
                 EditorUtility.SetDirty(so);
                 AssetDatabase.SaveAssets();
 
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 return Utility.Success($"Successfully set '{so.name}.{propertyName}' to '{valueStr}' (type: {valueType}).");
             }

@@ -31,7 +31,7 @@ namespace UnityEditorAIAssistant.Tools
                 for (int i = 0; i < layers.Length; i++) { if (layers[i].name == layerName) { targetIndex = i; break; } }
                 if (targetIndex < 0) return Utility.Fail($"Cannot find layer '{layerName}'");
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_delete_layer_title"),
                     LocalizationManager.TrFormat("dialog_animator_delete_layer_msg", layerName, controllerPath),
                     LocalizationManager.Tr("btn_ok"),
@@ -47,7 +47,7 @@ namespace UnityEditorAIAssistant.Tools
                     Object.DestroyImmediate(removedLayer.stateMachine, true);
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Deleted layer '{layerName}'");
             }
             catch (System.Exception e) { return Utility.Fail($"Error deleting layer: {e.Message}"); }

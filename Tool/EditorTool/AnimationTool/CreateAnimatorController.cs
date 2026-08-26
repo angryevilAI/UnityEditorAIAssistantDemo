@@ -31,14 +31,14 @@ namespace UnityEditorAIAssistant.Tools
                 if (!Directory.Exists(saveDirFull))
                 {
                     Directory.CreateDirectory(saveDirFull);
-                    AssetTool.AssetModificationTracker.MarkAssetModified();
+                    _toolEnvironment.NotifyAssetModified();
                 }
 
                 bool fileExists = File.Exists(Path.Combine(Directory.GetParent(Application.dataPath).FullName, savePath));
                 if (fileExists)
                     return Utility.Fail($"Error: A file already exists at '{savePath}'. Please use a different path or delete the existing file.");
 
-                bool confirmed = Utility.ShowConfirmDialog(
+                bool confirmed = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_create_controller_title"),
                     LocalizationManager.Tr("dialog_animator_create_controller_msg") + "\n\n" +
                     LocalizationManager.TrFormat("dialog_animator_create_controller_path", savePath),
@@ -53,7 +53,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail($"Error: Failed to create Animator Controller at path -> {savePath}");
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
 
                 string resultMsg = $"Successfully created Animator Controller!\n" +
                     $" Save path: {savePath}\n" +

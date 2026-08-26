@@ -39,7 +39,7 @@ namespace UnityEditorAIAssistant.Tools
                 confirmMsg.AppendLine();
                 confirmMsg.Append(LocalizationManager.Tr("dialog_asset_delete_assets_ask"));
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_asset_delete_assets_title"),
                     confirmMsg.ToString(),
                     LocalizationManager.Tr("btn_ok"),
@@ -91,7 +91,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (successCount > 0)
                 {
-                    AssetModificationTracker.MarkAssetModified();
+                    _toolEnvironment.NotifyAssetModified();
                 }
 
                 return Utility.Success($"Batch delete completed: {successCount} succeeded, {failCount} failed.\n{resultBuilder}\nIf C# code was deleted, you MUST stop this conversation to let Unity refresh assets!");

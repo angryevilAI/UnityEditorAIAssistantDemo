@@ -10,8 +10,10 @@ namespace UnityEditorAIAssistant.Tools
 {
     public class LightingTool : IToolProvider
     {
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
+            _toolEnvironment = toolRegister.ToolEnvironment;
             toolRegister.AddSyncTool("GetLightingStatus", "获取当前光照烘焙的状态（是否正在烘焙、进度等）", null, GetLightingStatus);
             toolRegister.AddSyncTool("BakeLighting", "开始异步烘焙场景光照", null, BakeLighting);
             toolRegister.AddSyncTool("CancelLightingBake", "取消正在进行的烘焙", null, CancelLightingBake);
@@ -58,7 +60,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("Light baking is already in progress.");
                 }
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_lighting_bake_title"),
                     LocalizationManager.Tr("dialog_lighting_bake_msg"),
                     LocalizationManager.Tr("btn_ok"),
@@ -88,7 +90,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("No baking is currently in progress.");
                 }
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_lighting_bake_title"),
                     LocalizationManager.Tr("dialog_lighting_cancel_bake_msg"),
                     LocalizationManager.Tr("btn_ok"),
@@ -113,7 +115,7 @@ namespace UnityEditorAIAssistant.Tools
         {
             try
             {
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_lighting_bake_title"),
                     LocalizationManager.Tr("dialog_lighting_clear_msg"),
                     LocalizationManager.Tr("btn_ok"),
@@ -138,7 +140,7 @@ namespace UnityEditorAIAssistant.Tools
         {
             try
             {
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_lighting_bake_title"),
                     LocalizationManager.Tr("dialog_lighting_open_msg"),
                     LocalizationManager.Tr("btn_ok"),
@@ -172,7 +174,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("Parameter error: 'property' and 'value' are required.");
                 }
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_lighting_bake_title"),
                     LocalizationManager.TrFormat("dialog_lighting_set_msg", propertyName, valueStr),
                     LocalizationManager.Tr("btn_ok"),

@@ -17,6 +17,8 @@ namespace UnityEditorAIAssistant
         public string ModelName = "deepseek-v4-flash";
         public bool EnableStream = true;
         public bool EnableThinking = true;
+        public bool EnableImageInput = false;
+        public bool EnableWebSearch  = false;
         public ReasoningEffort ReasoningEffort = ReasoningEffort.High;
         public string[] stopSequences = new string[0];
         public int MaxToolCallTimes = 10;

@@ -34,26 +34,31 @@ namespace UnityEditorAIAssistant
         readonly int _heartBeatTime = 15000;//心跳间隔，单位是毫秒
         readonly List<Tool> _toolList;
         readonly Dictionary<string, Func<string, Task<string>>> _toolFunctionMap;
+        readonly Tools.IToolEnvironment _environment;
         ConcurrentDictionary<string, DateTime> _mcpSessionDict = new();
         readonly HashSet<string> _supportMCPVersionSet = new() { "2025-06-18" };
-
         ConcurrentQueue<Func<Task>> _toolCallQueue = new();
-
         CancellationTokenSource _cts;
 
-        public MCPServer(List<Tool> toolList, Dictionary<string, Func<string, Task<string>>> toolFunctionMap)
+        public MCPServer(List<Tool> toolList, Dictionary<string, Func<string, Task<string>>> toolFunctionMap, Tools.IToolEnvironment environment)
         {
             _toolList = toolList;
             _toolFunctionMap = toolFunctionMap;
+            _environment = environment;
         }
-
         public void Start(int port, bool autoApprove)
         {
             if(IsRunning) Dispose();
+            EditorApplication.update -= OnEditorUpdate;
+            EditorApplication.update += OnEditorUpdate;
+            AssemblyReloadEvents.beforeAssemblyReload -= Dispose;
+            AssemblyReloadEvents.beforeAssemblyReload += Dispose;
             try
             {
                 if (!HttpListener.IsSupported)
                 {
+                    EditorApplication.update -= OnEditorUpdate;
+                    AssemblyReloadEvents.beforeAssemblyReload -= Dispose;
                     Debug.LogError("当前系统不支持 HttpListener");
                     return;
                 }
@@ -66,15 +71,11 @@ namespace UnityEditorAIAssistant
                 _httpListener.Start();
                 if (autoApprove)
                 {
-                    Tools.Utility.ConfirmAllRemaining = true;
+                    if (_environment != null) _environment.ConfirmAllRemaining = true;
                 }
                 _cts = new CancellationTokenSource();
                 Task.Run(ListenLoopAsync);
                 Task.Run(SessionCleanUpLoopAsync);
-                EditorApplication.update -= OnEditorUpdate;
-                EditorApplication.update += OnEditorUpdate;
-                AssemblyReloadEvents.beforeAssemblyReload -= Dispose;
-                AssemblyReloadEvents.beforeAssemblyReload += Dispose;
                 IsRunning = true;
                 Debug.Log($"<color=#4CAF50>[MCP Server]</color> 启动成功，监听端口: {_port}");
             }
@@ -88,20 +89,30 @@ namespace UnityEditorAIAssistant
         }
         public void Dispose()
         {
-            if (!IsRunning) return;
             _cts?.Cancel();
             _cts?.Dispose();
             _cts = null;
-            try { _httpListener?.Stop(); } catch { }
-            _httpListener?.Close();
-            _httpListener = null;
+
+            if (_httpListener != null)
+            {
+                try { _httpListener.Stop(); }
+                catch { }
+
+                try { _httpListener.Abort(); }
+                catch { }
+
+                try { _httpListener.Close(); }
+                catch  { }
+                _httpListener = null;
+                Debug.Log("<color=#FF9800>[MCP Server]</color> 已停止。");
+            }
+
             _mcpSessionDict?.Clear();
             _toolCallQueue?.Clear();
             EditorApplication.update -= OnEditorUpdate;
             AssemblyReloadEvents.beforeAssemblyReload -= Dispose;
-            Tools.Utility.ConfirmAllRemaining = false;
+            if (_environment != null) _environment.ConfirmAllRemaining = false;
             IsRunning = false;
-            Debug.Log("<color=#FF9800>[MCP Server]</color> 已停止。");
         }
 
         private async Task ListenLoopAsync()

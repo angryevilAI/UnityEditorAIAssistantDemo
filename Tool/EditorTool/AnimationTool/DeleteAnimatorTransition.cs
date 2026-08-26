@@ -98,7 +98,7 @@ namespace UnityEditorAIAssistant.Tools
 
                 if (!found) return Utility.Fail("Cannot find matching transition.");
 
-                if (!Utility.ShowConfirmDialog(
+                if (!Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_animator_delete_transition_title"),
                     LocalizationManager.TrFormat("dialog_animator_delete_transition_msg", typeLabel, targetDesc),
                     LocalizationManager.Tr("btn_ok"),
@@ -106,7 +106,7 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail("User cancelled deleting the transition.");
 
                 EditorUtility.SetDirty(controller);
-                AssetTool.AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Deleted {typeLabel}{targetDesc} transition");
             }
             catch (System.Exception e) { return Utility.Fail($"Error deleting transition: {e.Message}"); }

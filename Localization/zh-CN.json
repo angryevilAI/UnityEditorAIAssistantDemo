@@ -42,8 +42,8 @@
   "chat_history": "对话历史",
   "label_you": "[You]",
   "label_ai": "[AI]",
-  "thinking": " ⚡ AI 思考中...",
-  "thought": " 💡 已深度思考",
+  "thinking": "  AI 思考中...",
+  "thought": "  已深度思考",
 
   "btn_send": "发送",
   "btn_stop": "停止",

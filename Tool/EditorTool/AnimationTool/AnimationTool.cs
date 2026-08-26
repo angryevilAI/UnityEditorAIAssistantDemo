@@ -6,8 +6,10 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AnimationTool : IToolProvider
     {
+        private IToolEnvironment _toolEnvironment;
         public void RegisterTools(ToolRegister toolRegister)
         {
+            _toolEnvironment = toolRegister.ToolEnvironment;
             toolRegister.AddSyncTool("CreateAnimatorController", "创建 Animator Controller 文件。", new ToolArguments { properties = new Dictionary<string, ToolProperty> { {"savePath", new ToolProperty(ToolType.String,"【必填】保存路径，以 .controller 结尾。")} }, required = new string[]{"savePath"} }, CreateAnimatorController);
             toolRegister.AddSyncTool("GetAnimatorControllerInfo", "获取包括层、参数、状态和过渡数据。", new ToolArguments { properties = new Dictionary<string, ToolProperty> { {"controllerPath", new ToolProperty(ToolType.String,"【必填】Controller 路径")} }, required = new string[]{"controllerPath"} }, GetAnimatorControllerInfo);
             toolRegister.AddSyncTool("AddAnimatorLayer", "添加图层。", new ToolArguments { properties = new Dictionary<string, ToolProperty> { {"controllerPath", new ToolProperty(ToolType.String,"【必填】")}, {"layerName", new ToolProperty(ToolType.String,"【必填】")}, {"weight", new ToolProperty(ToolType.Number,"可选")}, {"avatarMaskPath", new ToolProperty(ToolType.String,"可选")} }, required = new string[]{"controllerPath","layerName"} }, AddAnimatorLayer);

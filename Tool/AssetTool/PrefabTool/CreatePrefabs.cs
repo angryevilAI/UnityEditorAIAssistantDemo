@@ -38,7 +38,7 @@ namespace UnityEditorAIAssistant.Tools
                     savePath += ".prefab";
                 }
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_asset_create_prefab_title"),
                     $"{LocalizationManager.Tr("dialog_asset_create_prefab_msg")}\n\nObject: {gameObject.name}\nPath: {savePath}",
                     LocalizationManager.Tr("btn_ok"),
@@ -52,7 +52,7 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     return Utility.Fail("Failed to save prefab!");
                 }
-                AssetModificationTracker.MarkAssetModified();
+                _toolEnvironment.NotifyAssetModified();
                 return Utility.Success($"Prefab saved successfully at {savePath}");
             }
             catch (Exception e)

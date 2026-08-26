@@ -14,7 +14,7 @@ namespace UnityEditorAIAssistant.Tools
     {
         public async Task<string> WebSearch(string args)
         {
-            bool canUseWebSearch = EditorPrefs.GetBool("LLM_WEBSEARCH_ENABLE", false);
+            bool canUseWebSearch = _toolEnvironment.Config.EnableWebSearch;
             if (!canUseWebSearch)
             {
                 return Utility.Fail("Web search is not enabled.");
@@ -32,7 +32,7 @@ namespace UnityEditorAIAssistant.Tools
                 switch (engine)
                 {
                     case "tavily":
-                        return await SearchTavily(query);
+                        return await SearchTavily(argsJson, query);
                     case "searxng":
                     default:
                         return await SearchWithSearXNG(argsJson, query);
@@ -44,7 +44,7 @@ namespace UnityEditorAIAssistant.Tools
             }
         }
 
-        private async Task<string> SearchTavily(string query)
+        private async Task<string> SearchTavily(JObject argsJson, string query)
         {
             string apiKey = EditorPrefs.GetString("LLM_WEBSEARCH_TAVILY_KEY", "");
             if (string.IsNullOrEmpty(apiKey))
@@ -54,6 +54,7 @@ namespace UnityEditorAIAssistant.Tools
 
             int maxResults = EditorPrefs.GetInt("LLM_WEBSEARCH_TAVILY_MAX", 5);
             string depth = EditorPrefs.GetString("LLM_WEBSEARCH_TAVILY_DEPTH", "basic");
+            bool includeImages = argsJson["include_images"]?.ToObject<bool>() ?? false;
 
             try
             {
@@ -66,7 +67,7 @@ namespace UnityEditorAIAssistant.Tools
                         query = query,
                         search_depth = depth,
                         include_answer = false,
-                        include_images = false,
+                        include_images = includeImages,
                         max_results = maxResults
                     };
                     string jsonContent = Newtonsoft.Json.JsonConvert.SerializeObject(requestBody);
@@ -94,6 +95,23 @@ namespace UnityEditorAIAssistant.Tools
                             {"content", r["content"]?.ToString() ?? ""},
                             {"engine", "tavily"}
                         });
+                    }
+
+                    // 图片结果：Tavily 的 images 字段是图片 URL 字符串数组
+                    if (includeImages)
+                    {
+                        var images = resultJson["images"]?.Children() ?? Enumerable.Empty<JToken>();
+                        foreach (var img in images.Take(10))
+                        {
+                            string imgUrl = img?.ToString() ?? "";
+                            resultList.Add(new Dictionary<string, string>
+                            {
+                                {"title", imgUrl},
+                                {"url", imgUrl},
+                                {"content", "image"},
+                                {"engine", "tavily-image"}
+                            });
+                        }
                     }
 
                     return Utility.Success(JArray.FromObject(resultList).ToString());
@@ -155,6 +173,36 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     string content = await response.Content.ReadAsStringAsync();
                     var results = JObject.Parse(content);
+
+                    // 图片搜索（categories=images）：SearXNG 的图片结果就在 results 数组中（元素带 img_src / template=images.html）
+                    if (categories == "images")
+                    {
+                        // 取图片结果：优先 images 数组（个别版本），否则用 results 数组
+                        var imageResults = results["images"]?.Children() ?? Enumerable.Empty<JToken>();
+                        if (!imageResults.Any())
+                        {
+                            imageResults = results["results"]?.Children() ?? Enumerable.Empty<JToken>();
+                        }
+
+                        var imageList = new List<Dictionary<string, string>>();
+                        foreach (var img in imageResults.Take(20))
+                        {
+                            string imgSrc = img["img_src"]?.ToString() ?? "";
+                            if (string.IsNullOrEmpty(imgSrc)) continue; // 跳过非图片结果
+                            imageList.Add(new Dictionary<string, string>
+                            {
+                                { "title", img["title"]?.ToString() ?? "" },
+                                { "url", img["url"]?.ToString() ?? "" },
+                                { "img_src", imgSrc },
+                                { "thumbnail_src", img["thumbnail_src"]?.ToString() ?? "" },
+                                { "resolution", img["resolution"]?.ToString() ?? "" },
+                                { "engine", img["engine"]?.ToString() ?? "" },
+                                { "instance", instance }
+                            });
+                        }
+                        Debug.Log($"Image search successful ({instance}), found {imageList.Count} images");
+                        return Utility.Success(JArray.FromObject(imageList).ToString());
+                    }
 
                     var searchResults = results["results"]?.Children() ?? Enumerable.Empty<JToken>();
                     var resultList = new List<Dictionary<string, string>>();

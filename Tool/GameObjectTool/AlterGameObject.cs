@@ -43,7 +43,7 @@ namespace UnityEditorAIAssistant.Tools
                 if (argsJson.ContainsKey("tag")) summary.AppendLine($" Change tag -> {argsJson["tag"]}");
                 if (argsJson.ContainsKey("layer")) summary.AppendLine($" Change layer -> {argsJson["layer"]}");
 
-                bool confirm = Utility.ShowConfirmDialog(
+                bool confirm = Utility.ShowConfirmDialog(_toolEnvironment,
                     LocalizationManager.Tr("dialog_gameobject_alter_go_title"),
                     summary.ToString(),
                     LocalizationManager.Tr("btn_ok"),
