@@ -9,8 +9,6 @@ using System.Text;
 using Newtonsoft.Json;
 using UnityEditorAIAssistant.Localization;
 using UnityEditorAIAssistant.Tools;
-using Cysharp.Threading.Tasks;
-
 
 namespace UnityEditorAIAssistant
 {
@@ -268,9 +266,6 @@ namespace UnityEditorAIAssistant
             // 每次发起请求前先从 EditorPrefs 刷新开关配置，保证设置面板改动即时生效
             RefreshToggleConfigFromPrefs();
 
-            // 每次发起请求前先从 EditorPrefs 刷新开关配置，保证设置面板改动即时生效
-            RefreshToggleConfigFromPrefs();
-
             Message message = new Message { role = role, content = content };
             MessageList.Add(message);
             IsRequesting = true;
@@ -293,12 +288,8 @@ namespace UnityEditorAIAssistant
         }
 
         /// <summary>
-<<<<<<< Updated upstream
-        /// 注册一个基于 Task 的异步工具函数。
-=======
         /// 注册一个异步工具函数。
         /// 返回值用 object 承载：普通工具返回 JSON 字符串，需要回传图片的工具返回内容块数组。
->>>>>>> Stashed changes
         /// </summary>
         /// <param name="toolName">工具名称</param>
         /// <param name="description">工具功能描述</param>
@@ -614,263 +605,8 @@ namespace UnityEditorAIAssistant
             if (toolResult == null) return new MessageContent(null);
             if (toolResult is string text) return new MessageContent(text);
 
-<<<<<<< Updated upstream
-                // 2. 组装工具定义（空列表时传 null，避免发送空数组）
-                List<ResponsesAPIFormatTool> tools = new List<ResponsesAPIFormatTool>();
-                foreach (var tool in toolList)
-                {
-                    if (tool?.function == null) continue;
-                    tools.Add(new ResponsesAPIFormatTool
-                    {
-                        type = tool.type,
-                        name = tool.function.name,
-                        description = tool.function.description,
-                        parameters = tool.function.parameters
-                    });
-                }
-
-                // 3. 组装请求体
-                ResponsesAPIFormatRequest request = new ResponsesAPIFormatRequest
-                {
-                    model = Config.ModelName,
-                    input = items.ToArray(),
-                    instructions = (string)(_systemMessageList.Count > 0 ? _systemMessageList[0].content : null),
-                    reasoning = new ResponsesAPIFormatReasoning { effort = Config.EnableThinking ? Config.ReasoningEffort.ToString().ToLower() : "none" },
-                    stream = Config.EnableStream,
-                    tools = tools.Count > 0 ? tools.ToArray() : null
-                };
-
-                // 4. 流式输出时添加占位消息，供逐块更新
-                _streamingContentBuilder.Clear();
-                _streamingReasoningBuilder.Clear();
-                if (Config.EnableStream)
-                {
-                    streamingPlaceholder = new Message { role = "assistant", content = "", reasoning_content = "" };
-                    MessageList.Add(streamingPlaceholder);
-                    OnDataChanged?.Invoke();
-                }
-
-                // 5. 发送请求（原生 Responses API）
-                ResponsesAPIFormatResponse response = await LLMNetworkClient.SendResponsesRequestAsync(
-                    Config.ApiUrl, Config.ApiKey, request, _cancellationTokenSource.Token,
-                    (contentChunk, reasoningChunk) =>
-                    {
-                        if (streamingPlaceholder != null)
-                        {
-                            if (!string.IsNullOrEmpty(contentChunk))
-                                _streamingContentBuilder.Append(contentChunk);
-                            if (!string.IsNullOrEmpty(reasoningChunk))
-                                _streamingReasoningBuilder.Append(reasoningChunk);
-                            streamingPlaceholder.content = _streamingContentBuilder.ToString();
-                            streamingPlaceholder.reasoning_content = _streamingReasoningBuilder.ToString();
-                            OnDataChanged?.Invoke();
-                        }
-                    });
-
-                if (response == null)
-                    throw new Exception("Responses API 返回了空响应");
-
-                if (response.output == null && string.IsNullOrEmpty(response.status))
-                    throw new Exception("Responses API 响应中没有有效输出");
-
-                if (response != null)
-                {
-                    // 6. 更新 Token 统计（Responses 原生 usage）
-                    if (response.usage != null)
-                    {
-                        int cached = response.usage.input_tokens_details?.cached_tokens ?? 0;
-                        lastCompletionTokens = response.usage.output_tokens;
-                        lastPromptTokens = response.usage.input_tokens;
-                        lastCacheHitTokens = cached;
-                        lastCacheMissTokens = Math.Max(0, response.usage.input_tokens - cached);
-                        lastTotalTokens = response.usage.total_tokens;
-                        // 兜底：网关未返回 total_tokens 时用 prompt + completion 补齐
-                        if (lastTotalTokens <= 0)
-                            lastTotalTokens = lastPromptTokens + lastCompletionTokens;
-                    }
-
-                    // 7. 从原生 output 提取文本与工具调用
-                    StringBuilder contentSb = new StringBuilder();
-                    StringBuilder reasoningSb = new StringBuilder();
-                    List<Tool_Call> toolCalls = new List<Tool_Call>();
-                    if (response.output != null)
-                    {
-                        foreach (var item in response.output)
-                        {
-                            if (item == null) continue;
-                            switch (item.type)
-                            {
-                                case "function_call":
-                                    toolCalls.Add(new Tool_Call
-                                    {
-                                        id = !string.IsNullOrEmpty(item.call_id) ? item.call_id : item.id,
-                                        type = "function",
-                                        function = new ResponsesFunction { name = item.name, arguments = item.arguments ?? "" }
-                                    });
-                                    break;
-                                case "message":
-                                    AppendResponsesText(contentSb, item.content);
-                                    break;
-                                case "reasoning":
-                                    AppendResponsesText(reasoningSb, item.summary);
-                                    if (reasoningSb.Length == 0)
-                                        AppendResponsesText(reasoningSb, item.content);
-                                    break;
-                            }
-                        }
-                    }
-
-                    // 8. 构造本轮 assistant 消息（暂不写入消息列表）
-                    Message assistantMsg = null;
-                    if (!Config.EnableStream)
-                    {
-                        // 非流式：构造完整 assistant 消息
-                        string content = contentSb.ToString();
-                        string reasoning = reasoningSb.ToString();
-                        if (content.Length > 0 || reasoning.Length > 0 || toolCalls.Count > 0)
-                        {
-                            assistantMsg = new Message
-                            {
-                                role = "assistant",
-                                content = content.Length > 0 ? content : null,
-                                reasoning_content = reasoning.Length > 0 ? reasoning : null,
-                                tool_calls = toolCalls.Count > 0 ? toolCalls.ToArray() : null
-                            };
-                        }
-                    }
-                    else if (streamingPlaceholder != null)
-                    {
-                        // 流式：更新占位消息的工具调用字段
-                        streamingPlaceholder.tool_calls = toolCalls.Count > 0 ? toolCalls.ToArray() : null;
-                        if (string.IsNullOrEmpty((string)streamingPlaceholder.content) && contentSb.Length > 0)
-                            streamingPlaceholder.content = contentSb.ToString();
-                        if (string.IsNullOrEmpty(streamingPlaceholder.reasoning_content) && reasoningSb.Length > 0)
-                            streamingPlaceholder.reasoning_content = reasoningSb.ToString();
-                    }
-
-                    // 9. 先执行工具并收集结果，全部成功后再一次性写入消息列表
-                    List<Message> toolResponses = null;
-                    if (toolCalls.Count > 0)
-                    {
-                        toolResponses = new List<Message>();
-                        foreach (var toolCall in toolCalls)
-                        {
-                            if (_cancellationTokenSource == null || _cancellationTokenSource.IsCancellationRequested)
-                                throw new OperationCanceledException(_cancellationTokenSource?.Token ?? default);
-
-                            string toolResult = await ExecuteToolCallAsync(toolCall);
-                            toolResponses.Add(new Message
-                            {
-                                role = "tool",
-                                content = toolResult,
-                                tool_call_id = toolCall.id,
-                                name = toolCall.function?.name
-                            });
-                            OnDataChanged?.Invoke();
-                            await Task.Delay(10);
-                        }
-                    }
-
-                    // 10. 工具结果收集完成后，一次性提交 assistant 与 tool 消息
-                    if (assistantMsg != null)
-                    {
-                        MessageList.Add(assistantMsg);
-                    }
-                    if (toolResponses != null && toolResponses.Count > 0)
-                    {
-                        MessageList.AddRange(toolResponses);
-                    }
-                    assistantCommitted = true;
-                    OnDataChanged?.Invoke();
-
-                    if (toolCalls.Count > 0)
-                    {
-                        // 11. 超过最大工具调用次数则强制结束
-                        if (toolCallCount + 1 >= Math.Max(1, Config.MaxToolCallTimes))
-                        {
-                            IsRequesting = false;
-                            OnErrorOccurred?.Invoke("工具调用次数超过限制，强制结束对话。");
-                            OnDataChanged?.Invoke();
-                            return;
-                        }
-                        await GetResponsesFormatLLMResponsesAsync(MessageList.ToArray(), toolCallCount + 1);
-                    }
-                    else
-                    {
-                        // 12. 正常结束
-                        if (Config.EnableStream && streamingPlaceholder != null &&
-                            string.IsNullOrEmpty((string)streamingPlaceholder.content) &&
-                            (streamingPlaceholder.tool_calls == null || streamingPlaceholder.tool_calls.Length == 0))
-                        {
-                            MessageList.Remove(streamingPlaceholder);
-                        }
-                        string finalContent = (string)(Config.EnableStream && streamingPlaceholder != null
-                            ? (streamingPlaceholder.content ?? "")
-                            : contentSb.ToString());
-                        OnResponseCompleted?.Invoke(finalContent);
-                        OnDataChanged?.Invoke();
-                        SaveSettings();
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                if (Config.EnableStream && streamingPlaceholder != null && !assistantCommitted)
-                {
-                    bool hasText = !string.IsNullOrEmpty((string)streamingPlaceholder.content) ||
-                                   !string.IsNullOrEmpty(streamingPlaceholder.reasoning_content);
-
-                    if (hasText)
-                    {
-                        streamingPlaceholder.tool_calls = null;
-                    }
-                    else
-                    {
-                        MessageList.Remove(streamingPlaceholder);
-                    }
-                }
-
-                IsRequesting = false;
-                if (_cancellationTokenSource != null && _cancellationTokenSource.IsCancellationRequested)
-                    Debug.Log(" AI 对话已手动停止。");
-                else
-                {
-                    Debug.LogError("AI 助手异常: " + e.Message);
-                    OnErrorOccurred?.Invoke(e.Message);
-                }
-                OnDataChanged?.Invoke();
-            }
-            finally
-            {
-                // 仅在顶层请求结束时处理资源清理与资产刷新
-                if (toolCallCount == 0 && !_disposed)
-                {
-                    _confirmAllRemaining = false;
-
-                    var requestSource = _cancellationTokenSource;
-                    _cancellationTokenSource = null;
-                    requestSource?.Dispose();
-                    IsRequesting = false;
-                    OnDataChanged?.Invoke();
-
-                    if (_ReloadAssembliesIsLocked)
-                    {
-                        EditorApplication.UnlockReloadAssemblies();
-                        _ReloadAssembliesIsLocked = false;
-                    }
-                    // 如果请求过程中有资产被修改，刷新资产数据库并通知 UI 重新编译后继续
-                    if (_pendingAssetRefresh)
-                    {
-                        SessionState.SetBool("ASSET_REFRESH", true);
-                        _pendingAssetRefresh = false;
-                        AssetDatabase.Refresh();
-                    }
-                }
-            }
-=======
             string json = JsonConvert.SerializeObject(toolResult);
             return JsonConvert.DeserializeObject<MessageContent>(json, new MessageContentConverter()) ?? new MessageContent(json);
->>>>>>> Stashed changes
         }
 
         /// <summary>

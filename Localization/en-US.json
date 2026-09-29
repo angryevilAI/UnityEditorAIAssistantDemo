@@ -42,11 +42,8 @@
   "chat_history": "Chat History",
   "label_you": "[You]",
   "label_ai": "[AI]",
-<<<<<<< Updated upstream
-=======
   "label_image": "[Image]",
   "btn_remove_image": "Remove image",
->>>>>>> Stashed changes
   "thinking": "  AI Thinking...",
   "thought": "  Deep Thought",
 

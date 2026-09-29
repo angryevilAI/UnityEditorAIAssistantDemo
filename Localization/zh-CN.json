@@ -42,11 +42,8 @@
   "chat_history": "对话历史",
   "label_you": "[You]",
   "label_ai": "[AI]",
-<<<<<<< Updated upstream
-=======
   "label_image": "[图片]",
   "btn_remove_image": "移除图片",
->>>>>>> Stashed changes
   "thinking": "  AI 思考中...",
   "thought": "  已深度思考",
 

@@ -33,23 +33,15 @@ namespace UnityEditorAIAssistant
         readonly int _sessionKeepAliveMinutes = 10;//单位是分钟
         readonly int _heartBeatTime = 15000;//心跳间隔，单位是毫秒
         readonly List<Tool> _toolList;
-<<<<<<< Updated upstream
-        readonly Dictionary<string, Func<string, Task<string>>> _toolFunctionMap;
-=======
         // 工具返回值统一以 object 承载：JSON 字符串，或含图片的内容块数组
         readonly Dictionary<string, Func<string, Task<object>>> _toolFunctionMap;
->>>>>>> Stashed changes
         readonly Tools.IToolEnvironment _environment;
         ConcurrentDictionary<string, DateTime> _mcpSessionDict = new();
         readonly HashSet<string> _supportMCPVersionSet = new() { "2025-06-18" };
         ConcurrentQueue<Func<Task>> _toolCallQueue = new();
         CancellationTokenSource _cts;
 
-<<<<<<< Updated upstream
-        public MCPServer(List<Tool> toolList, Dictionary<string, Func<string, Task<string>>> toolFunctionMap, Tools.IToolEnvironment environment)
-=======
         public MCPServer(List<Tool> toolList, Dictionary<string, Func<string, Task<object>>> toolFunctionMap, Tools.IToolEnvironment environment)
->>>>>>> Stashed changes
         {
             _toolList = toolList;
             _toolFunctionMap = toolFunctionMap;

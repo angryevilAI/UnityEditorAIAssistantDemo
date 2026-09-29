@@ -215,10 +215,7 @@ namespace UnityEditorAIAssistant
             _modelNameField.SetValueWithoutNotify(_uiConfig.ModelName);
             _contextLengthField.value = _uiConfig.ContextLength;
             _supportImageToggle.value = _uiConfig.EnableImageInput;
-<<<<<<< Updated upstream
-=======
             UpdateUploadButtonVisibility();
->>>>>>> Stashed changes
 
             _functionFoldout.value = _showFunctionSettings;
             _streamToggle.value = _uiConfig.EnableStream;
@@ -244,9 +241,6 @@ namespace UnityEditorAIAssistant
                 _presenter.ApplyConfig(_uiConfig);
             });
             _contextLengthField.RegisterValueChangedCallback(evt => { _uiConfig.ContextLength = Mathf.Max(1, evt.newValue); _presenter.ApplyConfig(_uiConfig); });
-<<<<<<< Updated upstream
-            _supportImageToggle.RegisterValueChangedCallback(evt => { _uiConfig.EnableImageInput = evt.newValue; _presenter.ApplyConfig(_uiConfig); });
-=======
             _supportImageToggle.RegisterValueChangedCallback(evt =>
             {
                 _uiConfig.EnableImageInput = evt.newValue;
@@ -259,7 +253,6 @@ namespace UnityEditorAIAssistant
                 }
                 _presenter.ApplyConfig(_uiConfig);
             });
->>>>>>> Stashed changes
 
             _functionFoldout.RegisterValueChangedCallback(evt => _showFunctionSettings = evt.newValue);
             _streamToggle.RegisterValueChangedCallback(evt => { _uiConfig.EnableStream = evt.newValue; _presenter.ApplyConfig(_uiConfig); });

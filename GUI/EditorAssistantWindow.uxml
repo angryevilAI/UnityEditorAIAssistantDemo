@@ -1,10 +1,6 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="True">
     <Style src="project://database/Assets/Editor/UnityEditorAIAssistant/GUI/EditorAssistantWindow.uss?fileID=7433441132597879392&amp;guid=87cef6d7e57ca3546b65da9ac6194b67&amp;type=3#EditorAssistantWindow"/>
     <ui:Foldout text="API 设置" name="ApiSettings" value="true" toggle-on-label-click="true" class="settings-container">
-<<<<<<< Updated upstream
-        <ui:DropdownField label="API 格式" name="ApiFormatField" class="aligned-field"/>
-=======
->>>>>>> Stashed changes
         <ui:TextField label="API URL" name="ApiUrlField" class="aligned-field"/>
         <ui:TextField label="API Key" name="ApiKeyField" password="true" class="aligned-field"/>
         <ui:VisualElement class="aligned-field model-name-row">
@@ -40,19 +36,12 @@
         <ui:VisualElement name="ProgressTrack" class="progress-track">
             <ui:VisualElement name="ProgressFill" class="progress-fill"/>
         </ui:VisualElement>
-<<<<<<< Updated upstream
-        <ui:TextField name="InputField" multiline="true" class="chat-input"/>
-        <ui:VisualElement name="ButtonRow" class="button-row">
-            <ui:Button text="发送 (Send)" name="SendButton" class="btn-send"/>
-            <ui:Button text="停止 (Stop)" name="StopButton" class="btn-stop"/>
-=======
         <ui:ScrollView mode="Horizontal" name="ImageScrollView" style="align-self: auto; width: auto; height: auto; flex-wrap: nowrap; align-content: flex-start; justify-content: flex-start; align-items: stretch;"/>
         <ui:TextField name="InputField" multiline="true" class="chat-input"/>
         <ui:VisualElement name="ButtonRow" class="button-row">
             <ui:Button text="发送" name="SendButton" class="btn-send"/>
             <ui:Button text="停止 (Stop)" name="StopButton" class="btn-stop"/>
             <ui:Button text="上传图片" name="UploadButton" class="btn-upload"/>
->>>>>>> Stashed changes
             <ui:Button text="清空对话" name="ClearButton" class="btn-clear"/>
         </ui:VisualElement>
         <ui:HelpBox name="RequestHint" message-type="Info" text="正在处理请求..." class="request-hint"/>
