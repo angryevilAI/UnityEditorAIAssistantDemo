@@ -39,7 +39,7 @@ namespace UnityEditorAIAssistant.Tools
                 FieldInfo fieldInfo = compType.GetField(propertyName, flags);
                 if (propInfo == null && fieldInfo == null)
                 {
-                    return Utility.Fail($"No public property or field named '{propertyName}' found in component {componentName}. Use GetComponentDetailedInfo first to check the correct variable name.");
+                    return Utility.Fail($"No public property or field named '{propertyName}' found in component {componentName}. Use GetComponentInfo first to check the correct variable name.");
                 }
                 Type targetType = propInfo != null ? propInfo.PropertyType : fieldInfo.FieldType;
 

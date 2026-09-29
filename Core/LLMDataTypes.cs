@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace UnityEditorAIAssistant
@@ -11,7 +13,6 @@ namespace UnityEditorAIAssistant
     [Serializable]
     public class LLMConfig
     {
-        public APIFormat ApiFormat = APIFormat.ChatCompletions;
         public string ApiUrl = "https://api.deepseek.com/v1/chat/completions";
         public string ApiKey = "";
         public string ModelName = "deepseek-v4-flash";
@@ -24,8 +25,6 @@ namespace UnityEditorAIAssistant
         public int MaxToolCallTimes = 10;
         public int ContextLength = 128000;  // 模型最大上下文长度（默认128K）
     }
-
-    public enum APIFormat { ChatCompletions, Responses };
 
     /// <summary>
     /// 思考强度，影响 LLM 在 reasoning 阶段投入的计算量。
@@ -102,7 +101,16 @@ namespace UnityEditorAIAssistant
     public class Message
     {
         public string role;
-        public object content; //为了支持向模型发送图片，选择用object而不是string。
+
+        /// <summary>
+        /// 消息内容：文字 + 图片。
+        /// 旧版本这里是 object，运行时会分别以 string / List&lt;object&gt; / JArray 三种形态出现，
+        /// 导致每个消费点都要自己做类型判断；现在统一为 MessageContent，
+        /// 新旧 JSON 形态的读写交给 MessageContentConverter，磁盘格式与旧版保持一致。
+        /// </summary>
+        [JsonConverter(typeof(MessageContentConverter))]
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public MessageContent content;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string reasoning_content;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
@@ -119,11 +127,15 @@ namespace UnityEditorAIAssistant
         public int index;
         public string id;
         public string type;
-        public ResponsesFunction function;
+        public FunctionCall function;
     }
 
+    /// <summary>
+    /// Chat Completions 的 tool_call.function 结构：模型请求调用的函数名与参数。
+    /// 命名历史遗留：早期曾叫 ResponsesFunction；JSON 字段名不受类名影响，历史文件与请求体均不受影响。
+    /// </summary>
     [Serializable]
-    public class ResponsesFunction
+    public class FunctionCall
     {
         public string name;
         public string arguments;
@@ -230,175 +242,220 @@ namespace UnityEditorAIAssistant
         public int total_tokens;
     }
 
+    /// <summary>
+    /// 单张图片：以 base64 保存在消息内容里，序列化时再拼成 data URI。
+    /// </summary>
     [Serializable]
-    public class ResponsesAPIFormatRequest
+    public class MessageImage
     {
-        public string model;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public object input;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string instructions;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatReasoning reasoning;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public int? max_output_tokens;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public bool? stream;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public float? temperature;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public float? top_p;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public object text;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatTool[] tools;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public object tool_choice;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public int? top_logprobs;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string user;
+        public string Base64;
+        public string MimeType = "image/png";
+        // detail 取值：low(压到 512x512，省 token) / high / original / auto(保留原图，由服务端策略决定)
+        public string Detail = "auto";
+        public string FileName;
+
+        /// <summary>
+        /// 拼成 data URI（OpenAI 兼容接口传图的通用形式：data:image/png;base64,xxxx）。
+        /// 只在真正发请求或写历史时才拼接，避免在内存里反复保存这段前缀。
+        /// </summary>
+        public string ToDataUrl()
+        {
+            string mimeType = string.IsNullOrEmpty(MimeType) ? "image/png" : MimeType;
+            return "data:" + mimeType + ";base64," + Base64;
+        }
+
+        /// <summary>
+        /// 从 data URI 还原成图片对象；无法解析时返回 null。
+        /// </summary>
+        public static MessageImage FromDataUrl(string dataUrl, string detail)
+        {
+            if (string.IsNullOrEmpty(dataUrl)) return null;
+
+            int commaIndex = dataUrl.IndexOf(',');
+            if (commaIndex < 0) return null;
+
+            string header = dataUrl.Substring(0, commaIndex);
+            string base64 = dataUrl.Substring(commaIndex + 1);
+
+            string mimeType = "image/png";
+            if (header.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            {
+                string meta = header.Substring(5);
+                int semicolon = meta.IndexOf(';');
+                string parsed = semicolon >= 0 ? meta.Substring(0, semicolon) : meta;
+                if (!string.IsNullOrEmpty(parsed)) mimeType = parsed;
+            }
+
+            return new MessageImage
+            {
+                Base64 = base64,
+                MimeType = mimeType,
+                Detail = string.IsNullOrEmpty(detail) ? "auto" : detail
+            };
+        }
     }
 
+    /// <summary>
+    /// 消息内容：文字 + 图片。序列化形态由 MessageContentConverter 负责：
+    /// 纯文字写回字符串，含图片时写为多模态 part 数组（与旧版文件格式保持一致）。
+    /// </summary>
     [Serializable]
-    public class ResponsesAPIFormatInputItem
+    public class MessageContent
     {
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string type;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string role;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string content;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string call_id;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string name;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string arguments;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string output;
+        public string Text;
+        public List<MessageImage> Images = new List<MessageImage>();
+
+        public bool HasImages => Images != null && Images.Count > 0;
+
+        public MessageContent() { }
+
+        public MessageContent(string text)
+        {
+            Text = text;
+        }
+
+        /// <summary>
+        /// 返回去除图片后的内容；本来就没有图片时返回自身（避免无意义的分配）。
+        /// 用于「未开启支持图片输入」时剥离图片：返回新实例、不修改原对象，
+        /// 因此本地对话历史里的图片不会被破坏。
+        /// </summary>
+        public MessageContent WithoutImages()
+        {
+            return HasImages ? new MessageContent(Text) : this;
+        }
+
+        /// <summary>方便由字符串构造（仅提供这个方向，读取请显式访问 Text，避免隐式丢掉图片）。</summary>
+        public static implicit operator MessageContent(string text)
+        {
+            return text == null ? null : new MessageContent(text);
+        }
     }
 
-    [Serializable]
-    public class ResponsesAPIFormatReasoning
+    /// <summary>
+    /// MessageContent 的 JSON 读写。
+    /// 读：兼容字符串、ChatCompletions 的 part 数组（text / image_url）以及 Responses 的 part 数组（input_text / input_image）；
+    /// 写：纯文字输出字符串，含图片输出 part 数组。
+    /// </summary>
+    public class MessageContentConverter : JsonConverter
     {
-        public string effort;
-    }
+        public override bool CanConvert(Type objectType)
+        {
+            return objectType == typeof(MessageContent);
+        }
 
-    [Serializable]
-    public class ResponsesAPIFormatTool
-    {
-        public string type;
-        public string name;
-        public string description;
-        public object parameters;
-    }
+        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        {
+            if (reader.TokenType == JsonToken.Null) return null;
 
-    [Serializable]
-    public class ResponsesAPIFormatResponse
-    {
-        public string id;
-        [JsonProperty("object")]
-        public string @object;
-        public long created_at;
-        public string status;
-        public string model;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatOutputItem[] output;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatUsage usage;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatError error;
-    }
+            if (reader.TokenType == JsonToken.String)
+                return new MessageContent((string)reader.Value);
 
-    [Serializable]
-    public class ResponsesAPIFormatOutputItem
-    {
-        public string type;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string id;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string status;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string role;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public object content;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string call_id;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string name;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string arguments;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public object summary;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string output;
-    }
+            if (reader.TokenType == JsonToken.StartArray)
+            {
+                MessageContent content = new MessageContent();
+                foreach (var token in JArray.Load(reader))
+                {
+                    if (token is JObject part) ApplyPart(content, part);
+                }
+                return content;
+            }
 
-    [Serializable]
-    public class ResponsesAPIFormatContentPart
-    {
-        public string type;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string text;
-    }
+            if (reader.TokenType == JsonToken.StartObject)
+            {
+                MessageContent content = new MessageContent();
+                ApplyPart(content, JObject.Load(reader));
+                return content;
+            }
 
-    [Serializable]
-    public class ResponsesAPIFormatUsage
-    {
-        public int input_tokens;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatInputTokensDetails input_tokens_details;
-        public int output_tokens;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatOutputTokensDetails output_tokens_details;
-        public int total_tokens;
-    }
+            return null;
+        }
 
-    [Serializable]
-    public class ResponsesAPIFormatInputTokensDetails
-    {
-        public int cached_tokens;
-    }
+        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        {
+            MessageContent content = value as MessageContent;
+            if (content == null)
+            {
+                writer.WriteNull();
+                return;
+            }
 
-    [Serializable]
-    public class ResponsesAPIFormatOutputTokensDetails
-    {
-        public int reasoning_tokens;
-    }
+            // 纯文字：输出普通字符串。
+            // 不输出 [{"type":"text",...}] 数组有两个原因：部分网关对 content 数组的校验反而更严；
+            // 且这样写出的历史文件与旧版本完全一致，老版本插件也能读。
+            if (!content.HasImages)
+            {
+                writer.WriteValue(content.Text ?? string.Empty);
+                return;
+            }
 
-    [Serializable]
-    public class ResponsesAPIFormatError
-    {
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string code;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string message;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string type;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public object param;
-    }
+            // 含图片：输出多模态 part 数组（Chat Completions 的格式，也是本地历史的存储格式）
+            writer.WriteStartArray();
 
-    [Serializable]
-    public class ResponsesAPIFormatStreamEvent
-    {
-        public string type;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string delta;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public int output_index;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string item_id;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string sequence_number;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatOutputItem output;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public ResponsesAPIFormatResponse response;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string code;
-        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
-        public string message;
+            if (!string.IsNullOrEmpty(content.Text))
+            {
+                writer.WriteStartObject();
+                writer.WritePropertyName("type");
+                writer.WriteValue("text");
+                writer.WritePropertyName("text");
+                writer.WriteValue(content.Text);
+                writer.WriteEndObject();
+            }
+
+            foreach (var image in content.Images)
+            {
+                if (image == null) continue;
+
+                writer.WriteStartObject();
+                writer.WritePropertyName("type");
+                writer.WriteValue("image_url");
+                writer.WritePropertyName("image_url");
+                writer.WriteStartObject();
+                writer.WritePropertyName("url");
+                writer.WriteValue(image.ToDataUrl());
+                writer.WritePropertyName("detail");
+                writer.WriteValue(string.IsNullOrEmpty(image.Detail) ? "auto" : image.Detail);
+                writer.WriteEndObject();
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+
+        /// <summary>解析单个 part，同时兼容 ChatCompletions 与 Responses 的命名。</summary>
+        private static void ApplyPart(MessageContent content, JObject part)
+        {
+            string type = part["type"]?.ToString();
+
+            // 图片 part：ChatCompletions 叫 image_url，Responses 叫 input_image
+            if (type == "image_url" || type == "input_image")
+            {
+                JToken imageToken = part["image_url"];
+                string url;
+                string detail;
+
+                if (imageToken is JObject imageObject)
+                {
+                    // ChatCompletions：image_url 是 { url, detail } 对象
+                    url = imageObject["url"]?.ToString();
+                    detail = imageObject["detail"]?.ToString();
+                }
+                else
+                {
+                    // Responses：input_image 直接把 url 放在 image_url 上（字符串），detail 与它平级
+                    url = imageToken?.ToString();
+                    detail = part["detail"]?.ToString();
+                }
+
+                MessageImage image = MessageImage.FromDataUrl(url, detail);
+                if (image != null) content.Images.Add(image);
+                return;
+            }
+
+            // 文字 part：两种格式的字段名都是 text，因此统一处理；出现多个文字 part 时直接拼接
+            string text = part["text"]?.ToString();
+            if (string.IsNullOrEmpty(text)) return;
+
+            content.Text = string.IsNullOrEmpty(content.Text) ? text : content.Text + text;
+        }
     }
 }

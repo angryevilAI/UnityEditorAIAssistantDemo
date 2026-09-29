@@ -30,15 +30,25 @@ namespace UnityEditorAIAssistant.Tools
 
             // ===== 批量文件读取 =====
             toolRegister.AddAsyncTool("ReadFiles",
-            "批量读取文件内容。files可以是字符串数组[\"path1\",\"path2\"]，或对象数组[{filePath, readType, encoding}]",
+            "批量读取文件内容。files可以是字符串数组[\"path1\",\"path2\"]，只支持以text的形式读取，编码格式是UTF-8",
             new ToolArguments
             {
                 properties = new Dictionary<string, ToolProperty>
                 {
-                    {"files", new ToolProperty(ToolType.Array, "文件列表，每个元素可以是文件路径字符串，或包含 filePath/readType/encoding 的对象", items: new ToolProperty(ToolType.String, "文件路径或文件对象"))}
+                    {"files", new ToolProperty(ToolType.Array, "文件列表，每个元素是文件路径字符串", items: new ToolProperty(ToolType.String, "文件路径"))}
                 },
                 required = new string[] { "files" }
             }, ReadFiles);
+
+            //===== 读取图片 =====
+            toolRegister.AddSyncTool("ReadImage","读取项目中的图片",new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"path",new ToolProperty(ToolType.String,"图片的相对路径")}
+                },
+                required = new string[] {"path"}
+            },ReadImage);
 
             // ===== 批量创建文件夹 =====
             toolRegister.AddSyncTool("CreateDirectories",

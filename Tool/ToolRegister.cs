@@ -18,14 +18,15 @@ namespace UnityEditorAIAssistant.Tools
             public string toolName;
             public string description;
             public object parameters;
-            public Func<string, Task<string>> function;
+            // 返回值用 object：普通工具返回 JSON 字符串，需要回传图片的工具返回内容块数组
+            public Func<string, Task<object>> function;
         }
         private class SyncToolArgument
         {
             public string toolName;
             public string description;
             public object parameters;
-            public Func<string, string> function;
+            public Func<string, object> function;
         }
         private List<AsyncToolArgument> _asyncFunctionList = new List<AsyncToolArgument>();
         private List<SyncToolArgument> _syncFunctionList = new List<SyncToolArgument>();
@@ -71,7 +72,10 @@ namespace UnityEditorAIAssistant.Tools
             _asyncFunctionList.Clear();
             _syncFunctionList.Clear();
         }
-        public void AddAsyncTool(string toolName, string description, ToolArguments parameters, Func<string, Task<string>> function)
+        /// <summary>
+        /// 注册异步工具。方法返回 Task&lt;string&gt;（普通工具）或 Task&lt;object&gt;（需要带图片）都可以。
+        /// </summary>
+        public void AddAsyncTool(string toolName, string description, ToolArguments parameters, Func<string, Task<object>> function)
         {
             _asyncFunctionList.Add(new AsyncToolArgument
             {
@@ -81,7 +85,19 @@ namespace UnityEditorAIAssistant.Tools
                 function = function
             });
         }
-        public void AddSyncTool(string toolName, string description, ToolArguments parameters, Func<string, string> function)
+
+        /// <summary>
+        /// 兼容写法：Task&lt;string&gt; 无法协变到 Task&lt;object&gt;（Task&lt;T&gt; 是不变的），所以这里包一层。
+        /// </summary>
+        public void AddAsyncTool(string toolName, string description, ToolArguments parameters, Func<string, Task<string>> function)
+        {
+            AddAsyncTool(toolName, description, parameters, async (input) => (object)await function(input));
+        }
+
+        /// <summary>
+        /// 注册同步工具。方法返回 string 可直接传（返回值协变），返回 object 则说明它要回传图片。
+        /// </summary>
+        public void AddSyncTool(string toolName, string description, ToolArguments parameters, Func<string, object> function)
         {
             _syncFunctionList.Add(new SyncToolArgument
             {

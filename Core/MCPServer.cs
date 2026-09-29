@@ -33,14 +33,23 @@ namespace UnityEditorAIAssistant
         readonly int _sessionKeepAliveMinutes = 10;//单位是分钟
         readonly int _heartBeatTime = 15000;//心跳间隔，单位是毫秒
         readonly List<Tool> _toolList;
+<<<<<<< Updated upstream
         readonly Dictionary<string, Func<string, Task<string>>> _toolFunctionMap;
+=======
+        // 工具返回值统一以 object 承载：JSON 字符串，或含图片的内容块数组
+        readonly Dictionary<string, Func<string, Task<object>>> _toolFunctionMap;
+>>>>>>> Stashed changes
         readonly Tools.IToolEnvironment _environment;
         ConcurrentDictionary<string, DateTime> _mcpSessionDict = new();
         readonly HashSet<string> _supportMCPVersionSet = new() { "2025-06-18" };
         ConcurrentQueue<Func<Task>> _toolCallQueue = new();
         CancellationTokenSource _cts;
 
+<<<<<<< Updated upstream
         public MCPServer(List<Tool> toolList, Dictionary<string, Func<string, Task<string>>> toolFunctionMap, Tools.IToolEnvironment environment)
+=======
+        public MCPServer(List<Tool> toolList, Dictionary<string, Func<string, Task<object>>> toolFunctionMap, Tools.IToolEnvironment environment)
+>>>>>>> Stashed changes
         {
             _toolList = toolList;
             _toolFunctionMap = toolFunctionMap;
@@ -378,7 +387,7 @@ namespace UnityEditorAIAssistant
             }
 
             var function = _toolFunctionMap[toolName];
-            TaskCompletionSource<string> tcs = new();
+            TaskCompletionSource<object> tcs = new();
             _toolCallQueue.Enqueue(async () =>
             {
                 try
@@ -400,20 +409,13 @@ namespace UnityEditorAIAssistant
                     await SendErrorMessageAsync(res, 200, sessionId, -32000, "Tool execution timeout");
                     return;
                 }
-                string result = await tcs.Task;
+                object result = await tcs.Task;
 
                 res.StatusCode = 200;
                 res.AddHeader("Content-Type", "application/json; charset=utf-8");
                 res.AddHeader("Mcp-Session-Id", mcpSessionId);
 
-                List<object> content = new()
-                {
-                    new
-                    {
-                        type = "text",
-                        text = result
-                    }
-                };
+                List<object> content = BuildMcpContent(result);
                 object data = new
                 {
                     jsonrpc = "2.0",
@@ -537,6 +539,69 @@ namespace UnityEditorAIAssistant
                 res.Close();
             }
         }
+        /// <summary>
+        /// 把工具返回值转换为 MCP 的 content 数组：
+        /// 字符串按文本返回；工具直接返回的内容块数组（含图片）映射为 MCP 的 text / image 内容类型。
+        /// </summary>
+        private static List<object> BuildMcpContent(object result)
+        {
+            List<object> content = new();
+
+            if (result == null)
+            {
+                content.Add(new { type = "text", text = string.Empty });
+                return content;
+            }
+
+            if (result is string text)
+            {
+                content.Add(new { type = "text", text });
+                return content;
+            }
+
+            if (result is IEnumerable<object> parts)
+            {
+                foreach (var part in parts)
+                {
+                    JObject partJson = part as JObject ?? JObject.FromObject(part);
+                    string type = partJson["type"]?.ToString();
+
+                    if (type == "image_url")
+                    {
+                        string url = partJson["image_url"]?["url"]?.ToString();
+                        if (TrySplitDataUrl(url, out string mimeType, out string base64))
+                            content.Add(new { type = "image", data = base64, mimeType });
+                        continue;
+                    }
+
+                    string partText = partJson["text"]?.ToString();
+                    if (!string.IsNullOrEmpty(partText)) content.Add(new { type = "text", text = partText });
+                }
+                return content;
+            }
+
+            content.Add(new { type = "text", text = JsonConvert.SerializeObject(result) });
+            return content;
+        }
+
+        /// <summary>拆分 base64 data URL；不是 data URL 时返回 false。</summary>
+        private static bool TrySplitDataUrl(string dataUrl, out string mimeType, out string base64)
+        {
+            mimeType = null;
+            base64 = null;
+            if (string.IsNullOrEmpty(dataUrl)) return false;
+
+            int commaIndex = dataUrl.IndexOf(',');
+            if (commaIndex < 0 || !dataUrl.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return false;
+
+            string header = dataUrl.Substring(5, commaIndex - 5);
+            int semicolon = header.IndexOf(';');
+            mimeType = semicolon >= 0 ? header.Substring(0, semicolon) : header;
+            if (string.IsNullOrEmpty(mimeType)) mimeType = "image/png";
+            base64 = dataUrl.Substring(commaIndex + 1);
+            return base64.Length > 0;
+        }
+
         private async Task SendErrorMessageAsync(HttpListenerResponse res, int statusCode, JToken errorId, int errorCode, string message)
         {
             res.StatusCode = statusCode;

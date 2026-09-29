@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using Newtonsoft.Json.Linq;
 using UnityEditorAIAssistant.Localization;
 using UnityEngine;
@@ -37,11 +39,16 @@ namespace UnityEditorAIAssistant
         private readonly HashSet<int> _autoCollapsedMessages = new HashSet<int>();
         public string LastError { get; private set; }
         public bool IsRequesting => _model.IsRequesting;
+        // 待发送的图片：key 为文件绝对路径，value 为不含 data URI 前缀的 base64。
+        // 生命周期：选图时写入，发送成功后清空；Window 只负责显示缩略图，真实数据以这里为准。
+        // 注意：base64 会随消息一并落到 Library/LLM_Context.json，这是“历史里能保留图片”的代价。
+        private readonly Dictionary<string, string> _imageDict = new Dictionary<string, string>();
+        /// <summary>是否存在待发送的图片。</summary>
+        public bool HasPendingImages => _imageDict.Count > 0;
         public EditorAssistantPresenter(IEditorAssistantView view, EditorAssistantCore model)
         {
             _view = view;
-            _model = model;
-
+            _model = model; 
             _model.OnDataChanged += HandleModelDataChanged;
             _model.OnErrorOccurred += HandleModelError;
             _model.OnCancelled += HandleModelCancelled;
@@ -57,11 +64,46 @@ namespace UnityEditorAIAssistant
             _model.Dispose();
         }
 
-        public void SendUserMessage(string text)
+        /// <summary>
+        /// 发送一条用户消息。
+        /// 返回 false 表示没有任何可发送内容（未开图片输入且文字为空，或既没文字也没待发图片）。
+        /// 只有图片、没有文字时同样允许发送。
+        /// </summary>
+        public bool SendUserMessage(string text)
         {
-            if (string.IsNullOrWhiteSpace(text)) return;
             LastError = null;
-            _model.SendMessageToLLM("user",text);
+
+            bool hasText = !string.IsNullOrWhiteSpace(text);
+
+            // 未开启图片输入：按纯文本发送
+            if (!_model.Config.EnableImageInput)
+            {
+                if (!hasText) return false;
+                return _model.SendMessageToLLM("user", text);
+            }
+
+            // 只有图片没有文字时也要允许发送
+            if (!hasText && _imageDict.Count == 0) return false;
+
+            MessageContent content = new MessageContent(text);
+            foreach (var pair in _imageDict)
+            {
+                string mimeType = GetImageMimeType(pair.Key);
+                if (mimeType == null) continue;
+
+                content.Images.Add(new MessageImage
+                {
+                    Base64 = pair.Value,
+                    MimeType = mimeType,
+                    FileName = Path.GetFileName(pair.Key),
+                    Detail = "auto"
+                });
+            }
+            // 发送失败（例如请求进行中）时保留待发送图片，避免用户重新选图
+            if (!_model.SendMessageToLLM("user", content)) return false;
+
+            _imageDict.Clear();
+            return true;
         }
 
         public void CancelRequest() => _model.CancelRequest();
@@ -71,6 +113,7 @@ namespace UnityEditorAIAssistant
             _toolResultFoldoutStates.Clear();
             _reasoningFoldoutStates.Clear();
             _autoCollapsedMessages.Clear();
+            _imageDict.Clear();
             _model.ClearContext();
             RefreshView();
         }
@@ -104,6 +147,66 @@ namespace UnityEditorAIAssistant
         {
             bool hasError = !string.IsNullOrEmpty(LastError);
             _view.SetErrorBanner(hasError,LastError ?? string.Empty);
+        }
+
+        /// <summary>
+        /// 将图片加入待发送列表。返回 false 表示文件不存在、格式不支持或已经添加过。
+        /// </summary>
+        public bool AddImage(string imagePath)
+        {
+            if (string.IsNullOrEmpty(imagePath)) return false;
+            if (_imageDict.ContainsKey(imagePath)) return false;   // 同一张图只允许加一次，避免重复计费与重复缩略图
+            if (!File.Exists(imagePath)) return false;
+            if (GetImageMimeType(imagePath) == null) return false;
+
+            _imageDict.Add(imagePath, Convert.ToBase64String(File.ReadAllBytes(imagePath)));
+            return true;
+        }
+
+        /// <summary>
+        /// 清空待发送图片（关闭图片输入、清空对话时调用）。
+        /// </summary>
+        public void ClearPendingImages()
+        {
+            _imageDict.Clear();
+        }
+
+        /// <summary>
+        /// 根据扩展名返回图片 MIME 类型，不支持的格式返回 null。
+        /// </summary>
+        private static string GetImageMimeType(string imagePath)
+        {
+            switch (Path.GetExtension(imagePath).ToLowerInvariant())
+            {
+                case ".png": return "image/png";
+                case ".jpg":
+                case ".jpeg": return "image/jpeg";
+                case ".gif": return "image/gif";
+                case ".webp": return "image/webp";
+                default: return null;
+            }
+        }
+
+        // data URI 现在由 MessageImage.ToDataUrl() 在序列化时生成，此处不再需要拼装方法
+
+        /// <summary>
+        /// 将 user 消息内容转为对话区文本：多模态时提取文字并标注图片数量，避免把 base64 打印到界面。
+        /// </summary>
+        private static string BuildUserText(MessageContent content)
+        {
+            string text = content?.Text ?? string.Empty;
+            int imageCount = content?.Images?.Count ?? 0;
+            if (imageCount <= 0) return text;
+
+            string imageLabel = $"{LocalizationManager.Tr("label_image", "[图片]")} x{imageCount}";
+            return string.IsNullOrEmpty(text) ? imageLabel : $"{text} {imageLabel}";
+        }
+        public void RemoveImage(string imagePath)
+        {
+            if(_imageDict.ContainsKey(imagePath))
+            {
+                _imageDict.Remove(imagePath);
+            }
         }
         private void UpdateRequestState()
         {
@@ -166,15 +269,15 @@ namespace UnityEditorAIAssistant
 
                 if (msg.role == "user")
                 {
-                    vm.UserText = $"{LocalizationManager.Tr("label_you")}: {msg.content}";
+                    vm.UserText = $"{LocalizationManager.Tr("label_you")}: {BuildUserText(msg.content)}";
                 }
                 else if (msg.role == "assistant")
                 {
-                    vm.Content = (string)msg.content;
+                    vm.Content = msg.content?.Text;
                     vm.ReasoningContent = msg.reasoning_content;
                     vm.HasReasoning = !string.IsNullOrEmpty(msg.reasoning_content);
                     vm.IsReasoningNow = _model.IsRequesting
-                        && string.IsNullOrEmpty((string)msg.content)
+                        && string.IsNullOrEmpty(msg.content?.Text)
                         && isLast
                         && _model.Config != null
                         && _model.Config.EnableThinking;
@@ -213,15 +316,18 @@ namespace UnityEditorAIAssistant
         }
         private void ParseToolMessage(Message msg, MessageItemViewModel vm)
         {
-            string displayContent = (string)(msg.content ?? "");
+            // 工具消息的 content 就是工具返回的 JSON 字符串（Utility.Success/Fail 的产物），
+            // 这里尝试解析 {state, content} 以决定折叠标题的颜色，解析失败则原样展示
+            string rawContent = msg.content?.Text ?? "";
+            string displayContent = rawContent;
             bool isSuccess = false;
             bool isParsedJson = false;
 
-            if (!string.IsNullOrEmpty((string)msg.content))
+            if (!string.IsNullOrEmpty(rawContent))
             {
                 try
                 {
-                    var resultJson = JObject.Parse((string)msg.content);
+                    var resultJson = JObject.Parse(rawContent);
                     if (resultJson["state"] != null)
                     {
                         isSuccess = resultJson["state"].ToString() == "success";
@@ -232,14 +338,14 @@ namespace UnityEditorAIAssistant
                 catch { }
             }
 
-            string contentHash = msg.content != null ? msg.content.GetHashCode().ToString() : "null";
+            string contentHash = rawContent.GetHashCode().ToString();
             string toolKey = $"{msg.name}_{contentHash}";
             if (!_toolResultFoldoutStates.ContainsKey(toolKey))
                 _toolResultFoldoutStates[toolKey] = false;
 
             vm.ToolKey = toolKey;
             vm.ToolExpanded = _toolResultFoldoutStates[toolKey];
-            vm.ToolBody = (string)(isParsedJson ? displayContent : msg.content);
+            vm.ToolBody = isParsedJson ? displayContent : rawContent;
 
             if (isParsedJson)
             {
@@ -282,7 +388,6 @@ namespace UnityEditorAIAssistant
         {
             if (config == null) return;
             var target = _model.Config;
-            target.ApiFormat = config.ApiFormat;
             target.ApiUrl = config.ApiUrl;
             target.ApiKey = config.ApiKey;
             target.ModelName = config.ModelName;

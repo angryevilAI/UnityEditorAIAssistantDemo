@@ -42,11 +42,18 @@
   "chat_history": "Chat History",
   "label_you": "[You]",
   "label_ai": "[AI]",
+<<<<<<< Updated upstream
+=======
+  "label_image": "[Image]",
+  "btn_remove_image": "Remove image",
+>>>>>>> Stashed changes
   "thinking": "  AI Thinking...",
   "thought": "  Deep Thought",
 
   "btn_send": "Send",
   "btn_stop": "Stop",
+  "btn_upload":"Upload",
+  "dialog_upload_image_title": "Select Image",
   "btn_clear": "Clear",
   "clear_confirm_title": "Clear Confirmation",
   "clear_confirm_msg": "Are you sure you want to clear all chat history? This cannot be undone.",

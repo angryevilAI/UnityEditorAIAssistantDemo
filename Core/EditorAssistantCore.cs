@@ -7,7 +7,6 @@ using System.Threading;
 using System.IO;
 using System.Text;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using UnityEditorAIAssistant.Localization;
 using UnityEditorAIAssistant.Tools;
 using Cysharp.Threading.Tasks;
@@ -66,8 +65,9 @@ namespace UnityEditorAIAssistant
         // 一次完整的 LLM 请求（所有工具调用完成）结束时触发，传递最终回复内容
         public event Action<string> OnResponseCompleted;
 
-        // 工具名称到工具执行委托的映射
-        private Dictionary<string, Func<string, Task<string>>> _toolFunctionMap = new Dictionary<string, Func<string, Task<string>>>();
+        // 工具名称到工具执行委托的映射。返回值用 object 承载：普通工具是 JSON 字符串，
+        // 需要回传图片的工具是内容块数组（见 Tool/Utility.cs 的 SuccessWithImages）。
+        private Dictionary<string, Func<string, Task<object>>> _toolFunctionMap = new Dictionary<string, Func<string, Task<object>>>();
         // 已注册的工具列表（发送给 LLM 的函数定义）
         private List<Tool> toolList = new List<Tool>();
         // 取消令牌源，用于中止当前请求
@@ -141,7 +141,6 @@ namespace UnityEditorAIAssistant
 
             Config = new LLMConfig
             {
-                ApiFormat = (APIFormat)EditorPrefs.GetInt("LLM_API_FORMAT", (int)Config.ApiFormat),
                 ApiUrl = EditorPrefs.GetString("LLM_API_URL", Config.ApiUrl),
                 ApiKey = EditorPrefs.GetString("LLM_API_KEY", Config.ApiKey),
                 ModelName = savedModelName,
@@ -180,7 +179,6 @@ namespace UnityEditorAIAssistant
         /// </summary>
         public void SaveSettings()
         {
-            EditorPrefs.SetInt("LLM_API_FORMAT", (int)Config.ApiFormat);
             EditorPrefs.SetString("LLM_API_URL", Config.ApiUrl);
             EditorPrefs.SetString("LLM_API_KEY", Config.ApiKey);
             EditorPrefs.SetString("LLM_MODEL_NAME", Config.ModelName);
@@ -251,7 +249,7 @@ namespace UnityEditorAIAssistant
         /// <summary>
         /// 根据工具名称获取对应的执行函数。
         /// </summary>
-        public Func<string, Task<string>> GetToolFunction(string toolName)
+        public Func<string, Task<object>> GetToolFunction(string toolName)
         {
             if (_toolFunctionMap.TryGetValue(toolName, out var func))
                 return func;
@@ -263,9 +261,12 @@ namespace UnityEditorAIAssistant
         /// </summary>
         /// <param name="role">消息角色（user/assistant/system）</param>
         /// <param name="content">消息文本内容</param>
-        public void SendMessageToLLM(string role, object content)
+        public bool SendMessageToLLM(string role, MessageContent content)
         {
-            if (_disposed || IsRequesting) return;
+            if (_disposed || IsRequesting) return false;
+
+            // 每次发起请求前先从 EditorPrefs 刷新开关配置，保证设置面板改动即时生效
+            RefreshToggleConfigFromPrefs();
 
             // 每次发起请求前先从 EditorPrefs 刷新开关配置，保证设置面板改动即时生效
             RefreshToggleConfigFromPrefs();
@@ -277,12 +278,8 @@ namespace UnityEditorAIAssistant
             _cancellationTokenSource?.Dispose();
             _cancellationTokenSource = new CancellationTokenSource();
             // 启动异步请求，不等待
-            if (Config.ApiFormat == APIFormat.ChatCompletions)
-                _ = GetChatCompletionsFormatLLMResponseAsync(MessageList.ToArray());
-            else if (Config.ApiFormat == APIFormat.Responses)
-            {
-                _ = GetResponsesFormatLLMResponsesAsync(MessageList.ToArray());
-            }
+            _ = GetLLMResponseAsync(MessageList.ToArray());
+            return true;
         }
 
         /// <summary>
@@ -296,14 +293,19 @@ namespace UnityEditorAIAssistant
         }
 
         /// <summary>
+<<<<<<< Updated upstream
         /// 注册一个基于 Task 的异步工具函数。
+=======
+        /// 注册一个异步工具函数。
+        /// 返回值用 object 承载：普通工具返回 JSON 字符串，需要回传图片的工具返回内容块数组。
+>>>>>>> Stashed changes
         /// </summary>
         /// <param name="toolName">工具名称</param>
         /// <param name="description">工具功能描述</param>
         /// <param name="parameters">工具参数 JSON Schema</param>
         /// <param name="function">工具执行委托</param>
         /// <returns>注册成功返回 true，重复名称返回 false</returns>
-        public bool RegisterTool(string toolName, string description, object parameters, Func<string, Task<string>> function)
+        public bool RegisterTool(string toolName, string description, object parameters, Func<string, Task<object>> function)
         {
             if (!_toolFunctionMap.ContainsKey(toolName))
             {
@@ -321,6 +323,7 @@ namespace UnityEditorAIAssistant
 
         /// <summary>
         /// 注册一个同步工具函数（可选择在线程池中运行以避免阻塞主线程）。
+        /// 返回 string 的工具方法可直接传入：Func 的返回值协变会把 string 视为 object。
         /// </summary>
         /// <param name="toolName">工具名称</param>
         /// <param name="description">工具功能描述</param>
@@ -328,7 +331,7 @@ namespace UnityEditorAIAssistant
         /// <param name="function">同步执行委托</param>
         /// <param name="useThreadPool">是否在线程池中异步执行</param>
         /// <returns>注册成功返回 true，重复名称返回 false</returns>
-        public bool RegisterTool(string toolName, string description, object parameters, Func<string, string> function, bool useThreadPool = false)
+        public bool RegisterTool(string toolName, string description, object parameters, Func<string, object> function, bool useThreadPool = false)
         {
             if (useThreadPool) return RegisterTool(toolName, description, parameters, (input) => Task.Run(() => function(input)));
             else return RegisterTool(toolName, description, parameters, (input) => Task.FromResult(function(input)));
@@ -367,7 +370,7 @@ namespace UnityEditorAIAssistant
         /// </summary>
         /// <param name="messages">当前对话消息数组（不含系统消息）</param>
         /// <param name="toolCallCount">当前工具调用深度，用于限制递归</param>
-        private async Task GetChatCompletionsFormatLLMResponseAsync(Message[] messages, int toolCallCount = 0)
+        private async Task GetLLMResponseAsync(Message[] messages, int toolCallCount = 0)
         {
             if (toolCallCount == 0)
             {
@@ -388,13 +391,14 @@ namespace UnityEditorAIAssistant
                 List<Message> requestMessages = new List<Message>();
                 foreach (var msg in SanitizeToolCallHistory(messages))
                 {
-                    if (msg.role == "assistant" && string.IsNullOrEmpty((string)msg.content) &&
+                    if (msg.role == "assistant" && string.IsNullOrEmpty(msg.content?.Text) &&
                         (msg.tool_calls == null || msg.tool_calls.Length == 0))
                         continue;
+                    // 复制一份用于本次请求：剥离图片只作用于请求载荷，不污染 MessageList（本地历史与落盘文件保持原样）
                     requestMessages.Add(new Message
                     {
                         role = msg.role,
-                        content = msg.content,
+                        content = StripImagesFromContent(msg.content),
                         reasoning_content = msg.reasoning_content,
                         tool_call_id = msg.tool_call_id,
                         name = msg.name,
@@ -474,11 +478,11 @@ namespace UnityEditorAIAssistant
                                 if (_cancellationTokenSource == null || _cancellationTokenSource.IsCancellationRequested)
                                     throw new OperationCanceledException(_cancellationTokenSource?.Token ?? default);
 
-                                string toolResult = await ExecuteToolCallAsync(toolCall);
+                                object toolResult = await ExecuteToolCallAsync(toolCall);
                                 toolResponses.Add(new Message
                                 {
                                     role = "tool",
-                                    content = toolResult,
+                                    content = BuildToolMessageContent(toolResult),
                                     tool_call_id = toolCall.id,
                                     name = toolCall.function.name
                                 });
@@ -511,12 +515,12 @@ namespace UnityEditorAIAssistant
                             // 正常结束
                             // 流式模式下，如果占位消息内容仍为空且无 tool_calls，则从 MessageList 中移除，防止被持久化
                             if (Config.EnableStream && streamingPlaceholder != null &&
-                                string.IsNullOrEmpty((string)streamingPlaceholder.content) &&
+                                string.IsNullOrEmpty(streamingPlaceholder.content?.Text) &&
                                 (streamingPlaceholder.tool_calls == null || streamingPlaceholder.tool_calls.Length == 0))
                             {
                                 MessageList.Remove(streamingPlaceholder);
                             }
-                            OnResponseCompleted?.Invoke((string)(choice.message.content ?? ""));
+                            OnResponseCompleted?.Invoke(choice.message.content?.Text ?? "");
                             OnDataChanged?.Invoke();
                             SaveSettings();
                         }
@@ -530,7 +534,7 @@ namespace UnityEditorAIAssistant
                                 OnDataChanged?.Invoke();
                                 return;
                             }
-                            await GetChatCompletionsFormatLLMResponseAsync(MessageList.ToArray(), toolCallCount + 1);
+                            await GetLLMResponseAsync(MessageList.ToArray(), toolCallCount + 1);
                         }
                         else
                         {
@@ -546,7 +550,7 @@ namespace UnityEditorAIAssistant
             {
                 if (Config.EnableStream && streamingPlaceholder != null && !assistantCommitted)
                 {
-                    bool hasText = !string.IsNullOrEmpty((string)streamingPlaceholder.content) ||
+                    bool hasText = !string.IsNullOrEmpty(streamingPlaceholder.content?.Text) ||
                                    !string.IsNullOrEmpty(streamingPlaceholder.reasoning_content);
 
                     if (hasText)
@@ -601,74 +605,16 @@ namespace UnityEditorAIAssistant
         }
 
         /// <summary>
-        /// Responses API 格式的核心异步方法：组装请求、发送、处理流式输出与工具调用循环。
+        /// 把工具返回值归一化为消息内容：字符串按纯文本处理；
+        /// 工具直接返回的内容块数组（含图片）复用 MessageContentConverter 拆成文字 + 图片，
+        /// 这样图片会作为 image part 发给模型，而不是被当成一坨 base64 文本塞进 text part。
         /// </summary>
-        /// <param name="messages">当前对话消息数组（不含系统消息）</param>
-        /// <param name="toolCallCount">当前工具调用深度，用于限制递归</param>
-        private async Task GetResponsesFormatLLMResponsesAsync(Message[] messages, int toolCallCount = 0)
+        private static MessageContent BuildToolMessageContent(object toolResult)
         {
-            if (toolCallCount == 0)
-            {
-                if (!_ReloadAssembliesIsLocked)
-                {
-                    EditorApplication.LockReloadAssemblies();
-                    _ReloadAssembliesIsLocked = true;
-                }
-            }
-            bool assistantCommitted = false;
-            Message streamingPlaceholder = null;
-            try
-            {
-                // 1. 将通用消息数组转换为 Responses API 的 input 条目
-                List<ResponsesAPIFormatInputItem> items = new List<ResponsesAPIFormatInputItem>();
-                foreach (var msg in SanitizeToolCallHistory(messages))
-                {
-                    if (msg == null) continue;
-                    switch (msg.role)
-                    {
-                        case "user":
-                            items.Add(new ResponsesAPIFormatInputItem
-                            {
-                                type = "message",
-                                role = "user",
-                                content = (string)msg.content
-                            });
-                            break;
-                        case "assistant":
-                            if (!string.IsNullOrEmpty((string)msg.content))
-                            {
-                                items.Add(new ResponsesAPIFormatInputItem
-                                {
-                                    type = "message",
-                                    role = "assistant",
-                                    content = (string)msg.content
-                                });
-                            }
-                            if (msg.tool_calls != null && msg.tool_calls.Length > 0)
-                            {
-                                foreach (var call in msg.tool_calls)
-                                {
-                                    items.Add(new ResponsesAPIFormatInputItem
-                                    {
-                                        type = "function_call",
-                                        call_id = call.id,
-                                        name = call.function?.name,
-                                        arguments = call.function?.arguments
-                                    });
-                                }
-                            }
-                            break;
-                        case "tool":
-                            items.Add(new ResponsesAPIFormatInputItem
-                            {
-                                type = "function_call_output",
-                                call_id = msg.tool_call_id,
-                                output = (string)msg.content
-                            });
-                            break;
-                    }
-                }
+            if (toolResult == null) return new MessageContent(null);
+            if (toolResult is string text) return new MessageContent(text);
 
+<<<<<<< Updated upstream
                 // 2. 组装工具定义（空列表时传 null，避免发送空数组）
                 List<ResponsesAPIFormatTool> tools = new List<ResponsesAPIFormatTool>();
                 foreach (var tool in toolList)
@@ -921,38 +867,29 @@ namespace UnityEditorAIAssistant
                     }
                 }
             }
+=======
+            string json = JsonConvert.SerializeObject(toolResult);
+            return JsonConvert.DeserializeObject<MessageContent>(json, new MessageContentConverter()) ?? new MessageContent(json);
+>>>>>>> Stashed changes
         }
 
         /// <summary>
-        /// 从 Responses API 的 content / summary 对象中提取纯文本。
-        /// 兼容字符串形式与 [{"type":"output_text","text":"..."}] 数组形式。
+        /// 未开启“支持图片输入”时，剥离消息内容中的图片，只保留文字，
+        /// 避免向不支持视觉的模型发送图片导致请求失败。仅影响本次请求的载荷，不改动本地对话历史。
         /// </summary>
-        private static void AppendResponsesText(StringBuilder sb, object parts)
+        private MessageContent StripImagesFromContent(MessageContent content)
         {
-            if (parts == null) return;
-            if (parts is JArray arr)
-            {
-                foreach (var part in arr)
-                {
-                    if (part is JObject obj)
-                    {
-                        string text = obj["text"]?.ToString();
-                        if (!string.IsNullOrEmpty(text)) sb.Append(text);
-                    }
-                }
-            }
-            else if (parts is string str)
-            {
-                sb.Append(str);
-            }
+            // 请求消息的副本都必须经过这里，否则关掉开关后，历史里的图片会被重新发出去。
+            if (Config.EnableImageInput) return content;
+            return content?.WithoutImages();
         }
 
         /// <summary>
         /// 根据 LLM 返回的工具调用信息执行具体的工具函数。
         /// </summary>
         /// <param name="toolCall">工具调用对象（包含函数名和参数）</param>
-        /// <returns>工具执行结果的字符串</returns>
-        private async Task<string> ExecuteToolCallAsync(Tool_Call toolCall)
+        /// <returns>工具执行结果：字符串，或工具直接返回的内容块数组（含图片）</returns>
+        private async Task<object> ExecuteToolCallAsync(Tool_Call toolCall)
         {
             string name = toolCall.function.name;
             string arguments = toolCall.function.arguments;
