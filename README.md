@@ -339,22 +339,132 @@ MCP Server 会在程序集重载前自动停止，避免 Domain Reload 后端口
 
 插件采用 MVP 结构：View 负责 UI，Presenter 负责协调，Core 负责对话与工具调度。
 
-请求流程：
+### 分层架构
 
-```text
-用户输入（可带图片）
-  -> EditorAssistantWindow（View）
-  -> EditorAssistantPresenter（Presenter，组装 MessageContent）
-  -> EditorAssistantCore（模型与调度）
-       -> 组装请求（系统消息 + 历史；未开启图片输入时剥离图片）
-       -> EditorAssistantNetworkClient 发起 HTTP/SSE 请求
-  -> 解析 tool_calls / reasoning / content
-  -> 有工具调用则执行工具（结果可为文字或图片）并追加结果，继续下一轮请求
-  -> 全部结束后 AssetDatabase.Refresh()
-  -> 刷新完成通过系统通知告知 AI
+![UnityEditorAIAssistant 架构图](docs/architecture.png)
+
+> 实线为插件内调用与数据流，虚线为外部边界与依赖；矢量版见 [`docs/architecture.svg`](docs/architecture.svg)。
+
+<details>
+<summary>Mermaid 源码（可编辑）</summary>
+
+```mermaid
+flowchart TB
+    User(["🙋 用户"])
+    LLM(["🤖 LLM 服务<br/>OpenAI 兼容 Chat Completions"])
+    MCPClient(["🔌 外部 MCP 客户端"])
+
+    subgraph V["🖥 GUI 层 · View（UI Toolkit）"]
+        direction LR
+        W["EditorAssistantWindow<br/>EditorWindow · IEditorAssistantView"]
+        MD["MarkdownVisualElementBuilder<br/>Markdown → VisualElement"]
+        TS["ToolsSettingsWindow<br/>网络搜索 · MCP Server 开关"]
+        UXML["EditorAssistantWindow.uxml / .uss"]
+        W --- MD
+        W --- TS
+        W --- UXML
+    end
+
+    subgraph CORE["🧠 Core 层 · 对话与调度"]
+        P["EditorAssistantPresenter<br/>组装 MessageContent · 暂存待发图片"]
+        C["EditorAssistantCore<br/>消息管理 · 工具循环 · 持久化 · Token 统计"]
+        N["LLMNetworkClient<br/>HttpClient · SSE 解析 · 端点补全"]
+        D["LLMDataTypes<br/>Message · MessageContent · Tool · Usage"]
+        M["MCPServer<br/>localhost · initialize · tools/list · tools/call"]
+        P --> C
+        C --> N
+        C -.-> D
+        C --> M
+    end
+
+    subgraph TOOL["🧰 Tool 层 · IToolProvider"]
+        R["ToolRegister<br/>TypeCache 自动发现 · 同步 / 异步注册"]
+        FAMS["工具族 · 共 65 个<br/>System · GameObject · Component · Scene<br/>Editor · Animation · Lighting · Asset"]
+        U["Utility<br/>确认框 · Success · SuccessWithImages"]
+        R --> FAMS
+        FAMS --> U
+    end
+
+    subgraph UNITY["🎬 Unity Editor 运行时"]
+        API["EditorApplication · AssetDatabase · Undo<br/>EditorSceneManager · SessionState · EditorPrefs"]
+        RES["场景 · 预制体 · 材质 · 动画控制器 · 资产文件"]
+        API --> RES
+    end
+
+    User --> W
+    W --> P
+    N -->|HTTP / SSE| LLM
+    MCPClient -.->|tools/list · tools/call| M
+    C -->|工具链循环| R
+    U -->|读写场景与资产| API
+
+    classDef gui fill:#FFFFFF,stroke:#4C8DFF,stroke-width:1.5px,color:#1E293B
+    classDef core fill:#FFFFFF,stroke:#8B5CF6,stroke-width:1.5px,color:#1E293B
+    classDef coreMain fill:#F5F0FF,stroke:#7C3AED,stroke-width:2.5px,color:#1E293B
+    classDef tool fill:#FFFFFF,stroke:#10B981,stroke-width:1.5px,color:#1E293B
+    classDef unity fill:#FFFFFF,stroke:#F59E0B,stroke-width:1.5px,color:#1E293B
+    classDef ext fill:#F1F5F9,stroke:#64748B,stroke-width:1.5px,stroke-dasharray:5 3,color:#334155
+
+    class W,MD,TS,UXML gui
+    class P,N,D,M core
+    class C coreMain
+    class R,FAMS,U tool
+    class API,RES unity
+    class User,LLM,MCPClient ext
+
+    style V fill:#EEF4FF,stroke:#4C8DFF,stroke-width:1.5px,color:#1E293B
+    style CORE fill:#F5F0FF,stroke:#8B5CF6,stroke-width:1.5px,color:#1E293B
+    style TOOL fill:#E9FAF2,stroke:#10B981,stroke-width:1.5px,color:#1E293B
+    style UNITY fill:#FFF6E6,stroke:#F59E0B,stroke-width:1.5px,color:#1E293B
+    linkStyle default stroke:#94A3B8,stroke-width:1.5px
 ```
 
-目录职责：
+</details>
+
+### 请求流程
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as 🙋 用户
+    participant View as 🖥 EditorAssistantWindow
+    participant Pres as 🎛 Presenter
+    participant Core as 🧠 Core
+    participant Net as 🌐 NetworkClient
+    participant LLM as 🤖 LLM 服务
+    participant Tool as 🧰 工具
+    participant Unity as 🎬 Unity Editor
+
+    User->>View: 输入文字 / 选择图片
+    View->>Pres: SendUserMessage(text)
+    Pres->>Core: SendMessageToLLM("user", MessageContent)
+    activate Core
+    Note over Core: 锁定程序集重载<br/>系统消息 + 历史（未开图片输入时剥离图片）
+    Core->>Net: SendChatRequestAsync(tools, stream)
+    Net->>LLM: POST /chat/completions
+    LLM-->>Net: SSE 增量流（content / reasoning）
+    Net-->>Core: onStreamDelta 回调
+    Core-->>Pres: OnDataChanged
+    Pres-->>View: UpdateMessages（流式渲染）
+    LLM-->>Net: finish_reason
+    alt finish_reason = "tool_calls"（工具链循环）
+        Core->>Tool: ExecuteToolCallAsync(名称, 参数)
+        opt 危险操作需要确认
+            Tool->>User: EditorUtility 确认框
+            User-->>Tool: 确认 / 本轮全部确认
+        end
+        Tool->>Unity: 操作场景 / 组件 / 资产
+        Unity-->>Tool: 执行结果
+        Tool-->>Core: JSON 字符串 或 内容块数组（含图片）
+        Core->>Core: 追加 tool 消息，递归下一轮请求
+    else finish_reason = "stop"（正常结束）
+        Core-->>Pres: OnResponseCompleted
+        Core->>Unity: AssetDatabase.Refresh()
+        Note over Core: 注入刷新完成系统通知<br/>解锁程序集重载
+    end
+    deactivate Core
+```
+### 目录职责
 
 | 层 | 位置 | 职责 |
 |----|------|------|
@@ -367,7 +477,7 @@ MCP Server 会在程序集重载前自动停止，避免 Domain Reload 后端口
 | Registry | `Tool/ToolRegister.cs` | IToolProvider 接口与 TypeCache 自动发现 |
 | MCP | `Core/MCPServer.cs` | HTTP MCP Server 实现 |
 
-关键设计：
+### 关键设计
 
 - **MVP 分层**，UI 与逻辑解耦；
 - **单一 API 通路**：只支持 Chat Completions，避免两套请求/响应实现各自演进；
