@@ -210,6 +210,15 @@ namespace UnityEditorAIAssistant.Tools
                 },
                 required = new string[] { "path" }
             }, InstantiatePrefab);
+            toolRegister.AddSyncTool("EnterPrefabMode","进入预制体模式(层级将只显示预制体)",new ToolArguments
+            {
+                properties = new Dictionary<string, ToolProperty>
+                {
+                    {"path",new ToolProperty(ToolType.String,"预制体相对路径，如 'Assets/Prefabs/Player.prefab'")}
+                },
+                required = new string[] {"path"}
+            },EnterPrefabMode);
+            toolRegister.AddSyncTool("ExitPrefabMode","退出预制体模式(返回主场景)",null,ExitPrefabMode);
         }
     }
 }

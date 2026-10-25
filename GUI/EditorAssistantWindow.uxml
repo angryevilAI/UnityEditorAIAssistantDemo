@@ -1,30 +1,13 @@
 <ui:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="True">
     <Style src="project://database/Assets/Editor/UnityEditorAIAssistant/GUI/EditorAssistantWindow.uss?fileID=7433441132597879392&amp;guid=87cef6d7e57ca3546b65da9ac6194b67&amp;type=3#EditorAssistantWindow"/>
-    <ui:Foldout text="API 设置" name="ApiSettings" value="true" toggle-on-label-click="true" class="settings-container">
-        <ui:TextField label="API URL" name="ApiUrlField" class="aligned-field"/>
-        <ui:TextField label="API Key" name="ApiKeyField" password="true" class="aligned-field"/>
-        <ui:VisualElement class="aligned-field model-name-row">
-            <ui:Label name="ModelNameLabel" text="模型名称" class="model-name-label"/>
-            <ui:TextField name="ModelNameField" class="model-name-input"/>
-        </ui:VisualElement>
-        <ui:IntegerField label="上下文长度" name="ContextLengthField" class="aligned-field"/>
-        <ui:Toggle label="支持图片输入" name="SupportImageToggle" text="" class="aligned-field"/>
-    </ui:Foldout>
-    <ui:Foldout text="功能设置" name="FunctionSettings" value="true" class="settings-container">
-        <ui:Toggle label="启用流式传输" name="StreamToggle" class="aligned-field"/>
-        <ui:Toggle label="启用深度思考" name="ThinkingToggle" class="aligned-field"/>
-        <ui:DropdownField label="思考强度" name="EffortField" class="aligned-field"/>
-        <ui:IntegerField label="最大工具调用次数" name="MaxToolCallsField" class="aligned-field"/>
-        <ui:VisualElement name="ActionRow" class="action-row">
-            <ui:DropdownField label="语言设置" name="LocaleField" class="aligned-field locale-field"/>
-            <ui:Button text="工具设置" name="ToolSettingsButton" class="tool-settings-btn"/>
-        </ui:VisualElement>
-    </ui:Foldout>
+    <ui:VisualElement name="TopBar" class="top-bar">
+        <ui:Label text="对话历史" name="ChatHeader" class="chat-header"/>
+        <ui:Button text="设置" name="SettingsButton" class="settings-btn"/>
+    </ui:VisualElement>
     <ui:VisualElement name="ErrorBanner" class="error-banner">
         <ui:Label name="ErrorLabel" class="error-label"/>
         <ui:Button text="X" name="ErrorCloseButton" class="error-close-btn"/>
     </ui:VisualElement>
-    <ui:Label text="对话历史" name="ChatHeader" class="chat-header"/>
     <ui:ScrollView name="ChatScroll" class="chat-scroll">
         <ui:VisualElement name="MessagesContainer"/>
     </ui:ScrollView>

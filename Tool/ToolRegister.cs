@@ -32,7 +32,7 @@ namespace UnityEditorAIAssistant.Tools
         private List<SyncToolArgument> _syncFunctionList = new List<SyncToolArgument>();
         private void AutoRegisterAll()
         {
-            // TypeCache 是 Unity 专属的高性能反射，编译时就做好了缓存，速度极快
+            // 通过反射获取所有的IToolProvider
             var toolTypes = TypeCache.GetTypesDerivedFrom<IToolProvider>();
 
             foreach (var type in toolTypes)

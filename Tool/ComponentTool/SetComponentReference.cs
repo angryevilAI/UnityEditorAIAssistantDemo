@@ -1,8 +1,10 @@
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using Newtonsoft.Json.Linq;
 using System;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using UnityEditorAIAssistant.Localization;
 
@@ -46,13 +48,21 @@ namespace UnityEditorAIAssistant.Tools
                     return Utility.Fail($"Target type mismatch, cannot get {componentName}.");
                 }
 
-                UnityEngine.Object refObj = GetObject(refPath, refIsAsset);
+                // 先解析目标类型：贴图/模型这类文件的主资产未必是所需类型
+                // （Sprite 模式的 PNG，LoadMainAssetAtPath 返回的是 Texture2D），
+                // 必须带着类型去取子资产，否则可用资产会被误判成 "Cannot convert"。
+                Type refType = Utility.FindType(refTypeStr);
+
+                UnityEngine.Object refObj = GetObject(refPath, refIsAsset, refType);
                 if (refObj == null) return Utility.Fail($"Cannot find reference object: {refPath}");
 
                 UnityEngine.Object refValue = null;
-                Type refType = Utility.FindType(refTypeStr);
 
-                if (refTypeStr == "GameObject" || refObj.GetType() == refType || refObj.GetType().IsSubclassOf(refType))
+                if (refTypeStr == "GameObject")
+                {
+                    refValue = refObj;
+                }
+                else if (refType != null && refType.IsInstanceOfType(refObj))
                 {
                     refValue = refObj;
                 }
@@ -82,35 +92,122 @@ namespace UnityEditorAIAssistant.Tools
                 Undo.RecordObject(targetComp, "AI Set Reference");
 
                 SerializedObject so = new SerializedObject(targetComp);
-                SerializedProperty prop = so.FindProperty(propertyName);
+                SerializedProperty prop = FindReferenceProperty(so, propertyName);
 
-                if (prop == null)
+                if (prop != null)
                 {
-                    return Utility.Fail($"Cannot find serialized field '{propertyName}' in {componentName}.");
-                }
+                    if (prop.propertyType != SerializedPropertyType.ObjectReference)
+                    {
+                        return Utility.Fail($"Field '{propertyName}' is not an object reference type. Current type: {prop.propertyType}.");
+                    }
 
-                if (prop.propertyType != SerializedPropertyType.ObjectReference)
+                    prop.objectReferenceValue = refValue;
+                    so.ApplyModifiedProperties();
+                }
+                else
                 {
-                    return Utility.Fail($"Field '{propertyName}' is not an object reference type. Current type: {prop.propertyType}.");
+                    // SerializedObject 找不到时回退到反射。属性名与序列化字段名并非总是一一对应
+                    // （例如 TMP 的 font 属性对应的字段其实是 m_fontAsset），这条兜底覆盖这类情况。
+                    if (!TrySetMemberByReflection(targetComp, propertyName, refValue, out string reflectError))
+                    {
+                        return Utility.Fail($"{reflectError} (component: {componentName})");
+                    }
                 }
-
-                prop.objectReferenceValue = refValue;
-                so.ApplyModifiedProperties();
 
                 if (targetIsAsset)
                 {
                     EditorUtility.SetDirty(targetComp);
                     AssetDatabase.SaveAssets();
                 }
+                else
+                {
+                    // 场景对象：标记场景已修改，否则引用改动不会写盘
+                    var sceneComp = targetComp as Component;
+                    if (sceneComp != null) EditorSceneManager.MarkSceneDirty(sceneComp.gameObject.scene);
+                }
+
                 return Utility.Success($"Successfully set {targetPath} ({componentName}.{propertyName}) reference to {refPath} ({refTypeStr})");
             }
-            catch(Exception e)
+            catch (Exception e)
             {
                 return Utility.Fail($"Failed to set component reference: {e.Message}\n{e.StackTrace}");
             }
         }
 
-        private UnityEngine.Object GetObject(string idOrPath, bool isAsset)
+        /// <summary>
+        /// 查找序列化字段。调用方（包括 GetComponentInfo 的输出）通常传的是 C# 属性名，
+        /// 例如 Image 的 'sprite'；而 SerializedObject 只认序列化字段名，
+        /// Unity 内置组件几乎都是 m_ + PascalCase（'m_Sprite'）。
+        /// 这里依次尝试：原名 -> m_+Pascal -> 全量遍历模糊匹配。
+        /// </summary>
+        private static SerializedProperty FindReferenceProperty(SerializedObject so, string propertyName)
+        {
+            if (string.IsNullOrEmpty(propertyName)) return null;
+
+            var prop = so.FindProperty(propertyName);
+            if (prop != null) return prop;
+
+            string prefixed = "m_" + char.ToUpperInvariant(propertyName[0]) + propertyName.Substring(1);
+            prop = so.FindProperty(prefixed);
+            if (prop != null) return prop;
+
+            var iterator = so.GetIterator();
+            while (iterator.NextVisible(true))
+            {
+                string fieldName = iterator.name;
+
+                if (string.Equals(fieldName, propertyName, StringComparison.OrdinalIgnoreCase))
+                    return iterator.Copy();
+
+                if (fieldName.StartsWith("m_") && fieldName.Length > 2)
+                {
+                    string normalized = char.ToLowerInvariant(fieldName[2]) + fieldName.Substring(3);
+                    if (string.Equals(normalized, propertyName, StringComparison.OrdinalIgnoreCase))
+                        return iterator.Copy();
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 反射兜底：某些属性的名字跟序列化字段完全不同（TMP 的 font -> m_fontAsset），
+        /// SerializedObject 按名字找不到时，直接找同名可写属性/字段赋值。
+        /// </summary>
+        private static bool TrySetMemberByReflection(UnityEngine.Object target, string propertyName, UnityEngine.Object value, out string error)
+        {
+            error = null;
+            if (target == null || value == null)
+            {
+                error = $"Cannot find a writable member named '{propertyName}'.";
+                return false;
+            }
+
+            Type type = target.GetType();
+            const BindingFlags publicInstance = BindingFlags.Public | BindingFlags.Instance;
+            const BindingFlags allInstance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+            var propInfo = type.GetProperty(propertyName, publicInstance);
+            if (propInfo != null && propInfo.CanWrite && propInfo.PropertyType.IsInstanceOfType(value))
+            {
+                propInfo.SetValue(target, value);
+                EditorUtility.SetDirty(target);
+                return true;
+            }
+
+            var fieldInfo = type.GetField(propertyName, allInstance);
+            if (fieldInfo != null && fieldInfo.FieldType.IsInstanceOfType(value))
+            {
+                fieldInfo.SetValue(target, value);
+                EditorUtility.SetDirty(target);
+                return true;
+            }
+
+            error = $"Cannot find a writable member named '{propertyName}' on {type.Name}.";
+            return false;
+        }
+
+        private UnityEngine.Object GetObject(string idOrPath, bool isAsset, Type hintType = null)
         {
             if (isAsset)
             {
@@ -119,14 +216,33 @@ namespace UnityEditorAIAssistant.Tools
                 {
                     idOrPath = "Assets/" + idOrPath;
                 }
+
+                // 一个文件里带多个子资产的资源（Sprite 模式的 PNG、模型等），
+                // 主资产类型通常不是目标类型：先按 hintType 精确加载，
+                // 再退回所有子资产里查找，最后才用主资产兜底。
+                if (hintType != null)
+                {
+                    var typedAsset = AssetDatabase.LoadAssetAtPath(idOrPath, hintType);
+                    if (typedAsset != null) return typedAsset;
+
+                    var subAssets = AssetDatabase.LoadAllAssetsAtPath(idOrPath);
+                    if (subAssets != null)
+                    {
+                        foreach (var subAsset in subAssets)
+                        {
+                            if (subAsset != null && hintType.IsInstanceOfType(subAsset)) return subAsset;
+                        }
+                    }
+                }
+
                 return AssetDatabase.LoadMainAssetAtPath(idOrPath);
             }
             else
             {
                 int id = int.Parse(idOrPath);
                 var obj = Utility.IdToObject(id);
-                if(obj == null) return null;
-                if(!(obj is GameObject gameObject)) return null;
+                if (obj == null) return null;
+                if (!(obj is GameObject gameObject)) return null;
                 return gameObject;
             }
         }

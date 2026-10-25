@@ -394,6 +394,7 @@ namespace UnityEditorAIAssistant
             target.EnableStream = config.EnableStream;
             target.EnableThinking = config.EnableThinking;
             target.EnableImageInput = config.EnableImageInput;
+            target.EnableWebSearch = config.EnableWebSearch;
             target.ReasoningEffort = config.ReasoningEffort;
             target.stopSequences = config.stopSequences != null ? (string[])config.stopSequences.Clone() : new string[0];
             target.MaxToolCallTimes = config.MaxToolCallTimes;

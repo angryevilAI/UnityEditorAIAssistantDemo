@@ -19,6 +19,10 @@
   "language_setting": "语言设置",
 
   "tool_settings_title": "工具设置",
+  "assistant_settings_title": "AI 助手设置",
+  "btn_settings": "设置",
+  "support_image_input": "支持图片输入",
+  "settings_invalid_config": "请填写 API URL 和模型名称，并确保上下文长度、最大工具调用次数为正数。",
   "web_search_settings": "网络搜索设置",
   "enable_web_search": " 开启网络搜索",
   "search_engine": "搜索引擎",

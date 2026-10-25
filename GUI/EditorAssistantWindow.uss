@@ -150,6 +150,29 @@
     background-color: rgba(0, 0, 0, 0.1);
 }
 
+/* ================== 顶部栏（对话标题 + 设置入口） ================== */
+.top-bar {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 2px;
+    margin-bottom: 6px;
+    flex-shrink: 0;
+}
+
+.top-bar .chat-header {
+    flex-grow: 1;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.settings-btn {
+    width: 72px;
+    height: 24px;
+    margin-left: 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
 /* ================== 对话记录区域 ================== */
 .chat-header {
     -unity-font-style: bold;

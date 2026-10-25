@@ -8,6 +8,11 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
+        /// <summary>
+        /// 在场景中实例化一个预制体。
+        /// </summary>
+        /// <param name="args"></param>
+        /// <returns></returns>
         private string InstantiatePrefab(string args)
         {
             try

@@ -9,6 +9,11 @@ namespace UnityEditorAIAssistant.Tools
 {
     public partial class AssetTool
     {
+        /// <summary>
+        /// 创建一个预制体。
+        /// </summary>
+        /// <param name="args"></param>
+        /// <returns></returns>
         public string CreatePrefab(string args)
         {
             try

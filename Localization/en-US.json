@@ -19,6 +19,10 @@
   "language_setting": "Language Setting",
 
   "tool_settings_title": "Tool Settings",
+  "assistant_settings_title": "AI Assistant Settings",
+  "btn_settings": "Settings",
+  "support_image_input": "Support Image Input",
+  "settings_invalid_config": "Please fill in the API URL and model name, and ensure the context length and max tool calls are positive.",
   "web_search_settings": "Web Search Settings",
   "enable_web_search": " Enable Web Search",
   "search_engine": "Search Engine",
