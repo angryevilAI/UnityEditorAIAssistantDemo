@@ -34,8 +34,11 @@ namespace UnityEditorAIAssistant.Tools
                     case "tavily":
                         return await SearchTavily(argsJson, query);
                     case "searxng":
-                    default:
                         return await SearchWithSearXNG(argsJson, query);
+                    case "deepseek":
+                        return Utility.Fail("Not suuport this method yet.");
+                    default:
+                        return Utility.Fail("Unsupport search method.");
                 }
             }
             catch (Exception e)

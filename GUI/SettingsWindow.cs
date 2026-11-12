@@ -19,7 +19,7 @@ namespace UnityEditorAIAssistant
         private const string WebSearchEngineKey = "LLM_WEBSEARCH_ENGINE";
         private const string SearXNGUrlKey = "LLM_WEBSEARCH_SEARXNG_URL";
         private const string TavilyApiKeyKey = "LLM_WEBSEARCH_TAVILY_KEY";
-        private const string TavilyMaxResultsKey = "LLM_WEBSEARCH_TAVILY_MAX";
+        private const string SearchMaxResultsKey = "LLM_WEBSEARCH_Search_MAX";
         private const string TavilyDepthKey = "LLM_WEBSEARCH_TAVILY_DEPTH";
 
         private const string MCPServerEnableKey = "MCP_SERVER_ENABLE";
@@ -31,7 +31,7 @@ namespace UnityEditorAIAssistant
         private string _engine = "searxng";
         private string _searxngUrl = "";
         private string _tavilyApiKey = "";
-        private int _tavilyMaxResults = 5;
+        private int _searchMaxResults = 5;
         private string _tavilyDepth = "basic";
         private bool _isMCPServerEnabled;
         private int _mcpServerPort = 8080;
@@ -53,6 +53,7 @@ namespace UnityEditorAIAssistant
         private VisualElement _settingsContainer;
         private VisualElement _searxngContainer;
         private VisualElement _tavilyContainer;
+        private VisualElement _deepseekContainer;
         private VisualElement _mcpContainer;
         private HelpBox _searxngErrorBox;
         private HelpBox _tavilyWarningBox;
@@ -310,8 +311,8 @@ namespace UnityEditorAIAssistant
 
             var engineDropdown = new DropdownField(
                 LocalizationManager.Tr("search_engine"),
-                new List<string> { "SearXNG", "Tavily" },
-                _engine == "tavily" ? 1 : 0);
+                new List<string> { "SearXNG", "Tavily","Deepseek"},
+                (_engine == "searxng")? 0 : _engine == "tavily"? 1 : 2);
             engineDropdown.RegisterValueChangedCallback(evt =>
             {
                 _engine = evt.newValue.ToLowerInvariant();
@@ -380,15 +381,12 @@ namespace UnityEditorAIAssistant
                 ? DisplayStyle.Flex
                 : DisplayStyle.None;
 
-            var tavilyMaxSlider = new SliderInt(
-                LocalizationManager.Tr("tavily_max_results"),
-                1,
-                10)
+            var tavilyMaxSlider = new SliderInt(LocalizationManager.Tr("search_max_results"),1,10)
             {
-                value = Mathf.Clamp(_tavilyMaxResults, 1, 10)
+                value = Mathf.Clamp(_searchMaxResults, 1, 10),
+                showInputField = true
             };
-            tavilyMaxSlider.showInputField = true;
-            tavilyMaxSlider.RegisterValueChangedCallback(evt => _tavilyMaxResults = evt.newValue);
+            tavilyMaxSlider.RegisterValueChangedCallback(evt => _searchMaxResults = evt.newValue);
 
             var tavilyDepthDropdown = new DropdownField(
                 LocalizationManager.Tr("search_depth"),
@@ -405,12 +403,28 @@ namespace UnityEditorAIAssistant
                     ? "advanced"
                     : "basic";
             });
-
             _tavilyContainer.Add(tavilyKeyField);
             _tavilyContainer.Add(tavilyMaxSlider);
             _tavilyContainer.Add(tavilyDepthDropdown);
             _tavilyContainer.Add(_tavilyWarningBox);
             _settingsContainer.Add(_tavilyContainer);
+
+            //Deepseek
+            _deepseekContainer = new VisualElement();
+            _deepseekContainer.style.marginTop = 10f;
+            var deepseekTitle = new Label(LocalizationManager.Tr("deepseek_config"));
+            deepseekTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            deepseekTitle.style.fontSize = 11f;
+            _deepseekContainer.Add(deepseekTitle);
+            SliderInt maxReturnSlider = new SliderInt(LocalizationManager.Tr("search_max_results"), 1, 50)
+            {
+                value = Mathf.Clamp(_searchMaxResults, 1, 50),
+                showInputField = true
+            };
+            maxReturnSlider.RegisterValueChangedCallback(evt => _searchMaxResults = evt.newValue);
+            _deepseekContainer.Add(deepseekTitle);
+            _deepseekContainer.Add(maxReturnSlider);
+            _settingsContainer.Add(_deepseekContainer);
         }
 
         // ==================== MCP ====================
@@ -539,7 +553,7 @@ namespace UnityEditorAIAssistant
             EditorPrefs.SetString(WebSearchEngineKey, _engine);
             EditorPrefs.SetString(SearXNGUrlKey, _searxngUrl);
             EditorPrefs.SetString(TavilyApiKeyKey, _tavilyApiKey);
-            EditorPrefs.SetInt(TavilyMaxResultsKey, _tavilyMaxResults);
+            EditorPrefs.SetInt(SearchMaxResultsKey, _searchMaxResults);
             EditorPrefs.SetString(TavilyDepthKey, _tavilyDepth);
 
             EditorPrefs.SetBool(MCPServerEnableKey, _isMCPServerEnabled);
@@ -575,7 +589,7 @@ namespace UnityEditorAIAssistant
             _engine = EditorPrefs.GetString(WebSearchEngineKey, "searxng");
             _searxngUrl = EditorPrefs.GetString(SearXNGUrlKey, "http://127.0.0.1:8080");
             _tavilyApiKey = EditorPrefs.GetString(TavilyApiKeyKey, "");
-            _tavilyMaxResults = EditorPrefs.GetInt(TavilyMaxResultsKey, 5);
+            _searchMaxResults = EditorPrefs.GetInt(SearchMaxResultsKey, 5);
             _tavilyDepth = EditorPrefs.GetString(TavilyDepthKey, "basic");
             _isMCPServerEnabled = EditorPrefs.GetBool(MCPServerEnableKey, false);
             _mcpServerPort = EditorPrefs.GetInt(MCPServerPort, 8080);
@@ -624,6 +638,7 @@ namespace UnityEditorAIAssistant
             _settingsContainer.style.display = _isWebSearchEnabled ? DisplayStyle.Flex : DisplayStyle.None;
             _searxngContainer.style.display = _engine == "searxng" ? DisplayStyle.Flex : DisplayStyle.None;
             _tavilyContainer.style.display = _engine == "tavily" ? DisplayStyle.Flex : DisplayStyle.None;
+            _deepseekContainer.style.display = _engine == "deepseek" ? DisplayStyle.Flex : DisplayStyle.None;
             _mcpContainer.style.display = _isMCPServerEnabled ? DisplayStyle.Flex : DisplayStyle.None;
         }
     }

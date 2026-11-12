@@ -1,587 +1,423 @@
 # UnityEditorAIAssistant
 
+在 Unity Editor 中调用大语言模型。模型可通过工具完成场景、游戏对象、组件和资产操作，也可处理动画、光照和画面检查。
+
+当前内置 68 个工具，支持流式回复、深度思考、图片输入、本地 MCP Server，以及简体中文和美式英文界面。
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Language](https://img.shields.io/badge/Language-C%23-178600)
 ![Unity](https://img.shields.io/badge/Unity-2021.3%2B-000000)
 
-UnityEditorAIAssistant 是一个运行在 Unity Editor 中的 LLM 智能开发助手。它基于 Function Calling（工具调用），让 AI 直接操作编辑器：搭建场景、改组件、管资产、编动画、烘光照、看画面、查报错。
+## 功能
 
-插件兼容 OpenAI API 格式（Chat Completions），内置 **65 个工具**，支持**图片输入**与**内置 MCP Server**。
-
----
-
-## 核心特性
-
-| 特性 | 说明 |
-|------|------|
-| Function Calling | 内置 65 个工具，覆盖系统、游戏对象、组件、资产、场景、动画、光照、画面捕获、ScriptableObject 等领域 |
-| 图片输入 | 上传本地图片或截图，AI 能真看到画面；工具也能把图片回传给模型 |
-| 画面捕获 | `CaptureView` 可截取 Game 视图 / Scene 视图 / 指定相机交给模型 |
-| 流式传输 | SSE 逐 token 实时显示 AI 回复 |
-| 深度思考 | 支持 reasoning/thinking，思考过程可展开查看 |
-| 网络搜索 | 支持 SearXNG 自建实例与 Tavily 云服务 |
-| 工具自动发现 | 通过 TypeCache 自动扫描所有 IToolProvider，新增工具无需改注册代码 |
-| 工具链循环 | AI 可连续调用多个工具，默认上限 10 次，全部执行完后再给出最终答复 |
-| 对话持久化 | 会话历史自动保存到 `Library/LLM_Context.json` |
-| Markdown 渲染 | 代码块可复制，支持表格、标题与行内样式 |
-| Token 统计 | 实时显示 Prompt、Completion、Cache 用量与上下文进度条 |
-| Undo 支持 | 删除对象、修改属性等关键操作支持 Unity Undo |
-| 延迟资产刷新 | 工具链结束后统一执行 `AssetDatabase.Refresh()`，避免频繁刷新卡顿 |
-| 刷新感知 | 编译与资产刷新完成后自动向 AI 注入系统通知 |
-| 本地化 | 内置简体中文与美式英文，界面即时切换 |
-| 取消机制 | 可随时点击“停止”中断请求，使用 CancellationToken 安全退出 |
-| 程序集锁 | 请求期间锁定程序集重载，避免编译打断对话 |
-| 内置 MCP Server | 监听 localhost，提供 tools/list、tools/call 等 MCP 能力，可被外部 AI 客户端调用 |
-
----
+| 能力 | 当前实现 |
+|---|---|
+| 工具调用 | 内置 68 个工具，通过 `IToolProvider` 和 `TypeCache` 自动发现 |
+| 对话 | 支持流式输出、深度思考、停止请求和 Markdown 渲染 |
+| 多模态 | 可上传图片，也可由工具把截图或项目图片交给模型 |
+| 编辑器操作 | 覆盖场景、游戏对象、组件、资产、材质、预制体和 ScriptableObject |
+| 动画与光照 | 可查询和修改 Animator Controller，也可控制光照烘焙 |
+| 外部接入 | 内置 Streamable HTTP MCP Server，可向其他 AI 客户端暴露全部工具 |
+| 状态显示 | 显示上下文进度、Token 用量和缓存命中信息 |
+| 安全控制 | 关键操作弹出确认框，常用对象修改支持 Unity Undo |
+| 本地化 | 内置 `zh-CN` 和 `en-US` 两种界面语言 |
 
 ## 环境要求
 
-- 支持 UI Toolkit 的 Unity 版本，建议 Unity 2021.3 LTS 或更高（当前实测：Unity 6000.3 LTS）
-- Newtonsoft.Json 包（`com.unity.nuget.newtonsoft-json`）
-- 可访问 OpenAI 兼容 Chat Completions 接口的模型服务
-- 渲染管线不限：内置管线与 URP/HDRP 均可（画面捕获对两种管线分别适配）
+- Unity 2021.3 LTS 或更高版本。当前仓库使用 Unity 6000.3.23f1。
+- `com.unity.nuget.newtonsoft-json` 包。
+- 可访问 Chat Completions 接口的模型服务。
+- 使用图片功能时，所选模型必须支持视觉输入。
 
----
+插件程序集只会在 Editor 平台编译，不会进入运行时构建。
 
-## 快速开始
+## 安装
 
-### 1. 安装依赖
+### 1. 安装 Newtonsoft.Json
 
-打开 `Window -> Package Manager`，点击 `+`，选择 `Add package by name...`，输入：
+打开 `Window > Package Manager`，点击左上角的 `+`，选择 `Add package by name` 对应的选项，输入：
 
 ```text
 com.unity.nuget.newtonsoft-json
 ```
 
-### 2. 导入插件
+### 2. 复制插件目录
 
-把 `UnityEditorAIAssistant` 整个文件夹放到项目的 `Assets/Editor/` 下，保持目录结构不变：
-
-```text
-Assets/Editor/UnityEditorAIAssistant/
-├── Core/
-│   ├── EditorAssistantCore.cs
-│   ├── EditorAssistantNetworkClient.cs
-│   ├── EditorAssistantPresenter.cs
-│   ├── LLMDataTypes.cs
-│   └── MCPServer.cs
-├── GUI/
-│   ├── EditorAssistantWindow.cs
-│   ├── EditorAssistantWindow.uxml
-│   ├── EditorAssistantWindow.uss
-│   ├── IEditorAssistantView.cs
-│   ├── MarkdownVisualElementBuilder.cs
-│   └── SettingsWindow.cs
-├── Localization/
-│   ├── LocalizationManager.cs
-│   ├── en-US.json
-│   └── zh-CN.json
-└── Tool/
-    ├── ToolRegister.cs
-    ├── Utility.cs
-    ├── IToolEnvironment.cs
-    ├── SystemTool/
-    ├── SceneTool/
-    ├── GameObjectTool/
-    ├── ComponentTool/
-    ├── EditorTool/
-    │   ├── AnimationTool/
-    │   └── LightingTool/
-    └── AssetTool/
-        ├── MaterialTool/
-        ├── PrefabTool/
-        └── ScriptableObjectTool/
-```
-
-### 3. 打开主窗口
-
-菜单栏选择：
+把插件目录放到项目的 `Assets/Editor/` 下。目录名保持 `UnityEditorAIAssistant`，内部结构保持不变。
 
 ```text
-Tools -> AI 游戏开发助手
+Assets/
+└── Editor/
+    └── UnityEditorAIAssistant/
+        ├── Core/
+        ├── GUI/
+        ├── Localization/
+        ├── Tool/
+        └── UnityEditorAIAssistant.asmdef
 ```
 
-窗口可以像普通面板一样拖到编辑器侧边停靠（例如与 Inspector 并列成标签页）。
+目录缺少 UXML、USS 或程序集定义时，窗口可能无法加载或无法编译。
 
-### 4. 配置 API
+### 3. 打开窗口
 
-在顶部「API 设置」折叠面板中填写：
-
-| 字段 | 说明 |
-|------|------|
-| API URL | 接口端点，默认 `https://api.deepseek.com/v1/chat/completions`；只填到 `/v1` 也会自动补全端点 |
-| API Key | 密钥 |
-| 模型名称 | 如 `deepseek-flash` |
-| 上下文长度 | 模型最大上下文 token 数，用于底部进度条，默认 `128000` |
-| 支持图片输入 | 开启后可上传图片、工具可回传画面（见下文） |
-
-### 5. 功能设置
-
-| 字段 | 说明 |
-|------|------|
-| 启动流式传输 | 开启后 SSE 逐 token 实时显示回复，默认开启 |
-| 启用深度思考 | 开启后显示 reasoning 思考过程，默认开启 |
-| 思考强度 | `Low` / `Medium` / `High` / `XHigh` / `Max`，默认 `High` |
-| 最大工具调用次数 | 单轮对话 AI 连续调用工具的上限，默认 `10` |
-| 语言设置 | 简体中文 / 美式英文 |
-| 工具设置 | 打开网络搜索与 MCP Server 配置窗口 |
-
-### 6. 开始对话
-
-在底部输入框输入需求，点「发送」即可，`Ctrl+Enter` 或 `Shift+Enter` 也能发送。例如：
+等待 Unity 编译完成，然后选择：
 
 ```text
-帮我建一个场景：地面用 Plane，上面摆 3 个不同颜色的球体
+Tools > AI 游戏开发助手
 ```
 
----
+窗口可以拖到编辑器侧边停靠。关闭窗口后，待发送图片会被清空，对话历史会保留。
+
+## 首次配置
+
+打开主窗口，点击「设置」。在「API 设置」和「功能设置」中填写以下内容。
+
+| 字段 | 默认值 | 说明 |
+|---|---|---|
+| API URL | `https://api.deepseek.com/v1/chat/completions` | 可填完整端点，也可填到 `/v1`，插件会自动补全 |
+| API Key | 空 | 以 Bearer Token 方式发送 |
+| 模型名称 | `deepseek-v4-flash` | 必须与服务端支持的模型名一致 |
+| 上下文长度 | `128000` | 仅用于计算 Token 进度条 |
+| 支持图片输入 | 关闭 | 开启后才显示「上传图片」按钮 |
+| 启动流式传输 | 开启 | 使用 SSE 增量显示回复 |
+| 启用深度思考 | 开启 | 请求 `reasoning_content` 并显示思考过程 |
+| 思考强度 | `High` | 可选 `Low`、`Medium`、`High`、`XHigh`、`Max` |
+| 最大工具调用次数 | `10` | 单轮对话中连续调用工具的上限 |
+| 语言设置 | 跟随当前语言 | 可切换简体中文和美式英文 |
+
+插件按 Chat Completions 格式发送请求。请求还包含 `thinking`、`reasoning_effort`、`tools` 和 `stream` 字段。
+
+默认配置适配 DeepSeek。接入其他服务前，请确认服务端接受这些字段。只替换 API URL 不一定兼容所有模型服务。
+
+配置点击「确定」后立即应用。API Key 和其他设置保存在 Unity `EditorPrefs` 中。项目内没有明文配置文件。
+
+## 使用
+
+在底部输入框描述任务，然后点击「发送」，或按 `Ctrl+Enter`、`Shift+Enter`。
+
+```text
+帮我创建一个测试场景：地面用 Plane，上面放 3 个不同颜色的球体，再把相机对准中心。
+```
+
+模型会先查询必要的对象和组件信息，再调用工具执行操作。部分工具会弹出确认框。
+
+确认框中的「确认本轮所有操作」会让当前请求通过。后续工具调用不再逐个弹窗。
+
+请求进行中，输入框、设置按钮和清空按钮会被禁用。点击「停止」会取消当前 HTTP 请求，并结束工具链。
+
+### 对话历史
+
+对话历史保存在：
+
+```text
+Library/LLM_Context.json
+```
+
+`Library` 通常不会进入版本库。图片会以 base64 保存在历史中，因此长对话可能占用较多磁盘空间和 Token。需要重新开始时，点击「清空对话」。
+
+### 资产刷新
+
+写入脚本或修改资产后，插件会等待当前工具链结束。随后统一执行 `AssetDatabase.Refresh()`。编译和刷新完成后，主窗口会向模型发送系统通知，避免模型在编译完成前继续操作旧环境。
+
+请求期间插件会锁定程序集重载。请求结束、取消或窗口关闭时，会解除锁定并保存对话。
 
 ## 图片输入
 
-勾选「支持图片输入」后，底部会多一个「上传图片」按钮；取消勾选则按钮隐藏（避免出现点了没反应的按钮）。
+在「API 设置」中开启「支持图片输入」后，底部会出现「上传图片」按钮。
 
-### 上传与取消
+插件支持 PNG、JPEG、GIF 和 WebP。选中的图片会显示为缩略图，可以单独移除。发送时，图片会转换为 OpenAI 兼容的 data URL，并作为 `image_url` 内容块发送。
 
-- 支持 PNG / JPEG / GIF / WebP；
-- 选好的图片会在输入框上方以缩略图排列，每张右上角有 `×` 可以单独移除；
-- 可以只发图不打字；
-- 发送成功后缩略图自动清空；关闭开关、清空对话、关闭窗口时也会一并清理（纹理同步销毁，不会泄漏）。
+上传图片默认使用 `auto` 精度。图片会随历史保留，并在后续每次请求中重新发送。图片较多时，建议及时清空对话，或改用 `CaptureView` 按需截图。
 
-### 图片是怎么发出去的
+关闭「支持图片输入」后：
 
-图片以 base64 保存在消息内容里，发请求时拼成 OpenAI 兼容的 data URL（`data:image/png;base64,...`）。历史文件里也存 base64，所以重开窗口后图片仍在。
+- 「上传图片」按钮会隐藏。
+- 请求中的历史图片会被剥离，只发送文字。
+- 本地历史中的图片不会被删除。
+- `CaptureView` 和 `ReadImage` 会直接返回失败，避免模型收到空图片结果。
 
-**注意成本**：图片会随历史保留，并会在后续每一轮请求里重新上传，token 消耗会明显上升。长对话建议定期「清空对话」。
+「支持图片输入」开关只表示插件允许发送图片，不代表模型具备视觉能力。选错模型时，服务端会返回请求错误。
 
-### detail（清晰度）
+### ReadImage
 
-| 取值 | 效果 |
-|------|------|
-| `low` | 图片被压到 512×512，最省 token，但 UI 文字基本读不清 |
-| `high` / `original` / `auto` | 保留原图细节（各服务端实现略有差异） |
+`ReadImage` 可以读取项目内的 PNG 或 JPEG 图片，并交给模型。路径必须是 Unity 项目内的相对路径。
 
-上传的图片默认用 `auto`，截图工具默认用 `high`。
+### CaptureView
 
-### 未开启图片输入时
+`CaptureView` 可以截取 Game 视图、Scene 视图或指定相机。截图在内存中编码，不写入 `Assets/`，也不会触发资产刷新。
 
-- 发送请求前会**自动剥离历史里的图片**，只把文字发给模型（本地历史不受影响）；
-- 工具如果回传了图片，也会被同样剥掉，因此工具内部应先检查开关并直接返回失败，避免“静默降级”。
+| 参数 | 默认值 | 说明 |
+|---|---|---|
+| `source` | `game` | `game`、`scene` 或 `camera` |
+| `camera` | 空 | `source=camera` 时使用；不填时优先 `MainCamera` |
+| `max_size` | `1024` | 长边最大像素，范围 64 至 2048 |
+| `detail` | `high` | 传给模型的图片精度 |
 
-> ⚠️ 「支持图片输入」只代表你勾选了这个开关，**不代表模型真的支持视觉**。没法可靠探测模型能力，选错模型会收到 API 报错。
+画面捕获有以下限制：
 
----
+- 播放模式下，Game 视图使用引擎截图，可包含 Screen Space Overlay UI。
+- 编辑模式下，Game 视图改用主相机渲染，不包含 Overlay UI。
+- Scene 视图必须保持可见，否则可能得到旧帧或黑图。
+- 相机渲染最多等待 1.5 秒。超时后仍会返回图片，并附带警告文字。
 
-## 画面捕获（CaptureView 工具）
+## 网络搜索
 
-让 AI 直接“看到”当前画面，需要先开启「支持图片输入」。
+在「设置」中开启「网络搜索」，再选择搜索引擎。关闭总开关时，`WebSearch` 会返回失败。
 
-| 参数 | 说明 |
-|------|------|
-| `source` | `game`=Game 视图（默认）、`scene`=Scene 视图、`camera`=指定相机 |
-| `camera` | `source=camera` 时的相机名；不填则用 `Tag=MainCamera` 的相机，再退到第一台启用相机 |
-| `max_size` | 长边最大像素，默认 1024，范围 64–2048（在渲染尺寸上直接缩放，不做二次采样） |
-| `detail` | 传给模型的图片精度，默认 `high` |
+| 搜索引擎 | 配置 | 说明 |
+|---|---|---|
+| SearXNG | 实例 URL | 默认 `http://127.0.0.1:8080`，实例需要允许 JSON 格式输出 |
+| Tavily | API Key | 支持最大结果数和 `basic`、`advanced` 两种搜索深度 |
 
-实现要点：
+SearXNG 可返回普通结果和图片结果。Tavily 默认最多返回 10 条结果。`WebFetch` 不依赖搜索总开关，可直接访问指定网页并读取内容。
 
-- **不调用 `Camera.Render()`**——它在 SRP（URP/HDRP）下不生效；改为“临时相机 + `targetTexture` + 等这一帧真渲染完”（URP 走 `RenderPipelineManager.endCameraRendering`，内置管线走 `Camera.onPostRender`），并带 1.5s 超时；
-- 镜像相机复制目标相机的全部设置**与机位**，但不会复制编辑器叠层（gizmo/图标/手柄），画面更干净；
-- **编辑模式下 `game` 走主相机渲染**（`ScreenCapture` 在非播放模式拿不到数据），因此**不含 Screen Space - Overlay 的 UI**；Play 模式下用引擎级捕获，和玩家看到的完全一致；
-- 截图只在内存里编码，不落盘、不写 `Assets/`，所以不会触发资产刷新或程序集重载。
+设置窗口中的 `DeepSeek` 搜索选项尚未实现，当前会返回不支持错误。需要联网搜索时，请使用 SearXNG 或 Tavily。
 
----
+## MCP Server
 
-## 工具设置窗口
+MCP Server 默认关闭。启用后，它在本地监听：
 
-通过主窗口的「工具设置」按钮打开，含网络搜索与 MCP Server 两组配置。
+```text
+http://127.0.0.1:8080/
+```
 
-窗口内的改动先保存在内存草稿里：点「确认」才会写入并立即应用（MCP 服务器随之启动/停止），点「关闭」则丢弃本次修改。
+外部 MCP 客户端可使用 Streamable HTTP 方式连接，并在客户端中填写上述地址。不同客户端的配置字段不同，请按客户端文档填写。
 
-### 网络搜索
-
-| 配置 | 说明 |
-|------|------|
-| 开启网络搜索 | 总开关，必须开启后 AI 才能调用 `WebSearch` |
-| 搜索引擎 | 在 SearXNG 与 Tavily 之间切换 |
-| SearXNG | 填写自建实例 URL，默认 `http://127.0.0.1:8080` |
-| Tavily | 填写 API Key，配置最大结果数（1–10）与搜索深度（basic / advanced） |
-
-### MCP Server
-
-| 配置 | 说明 |
-|------|------|
-| 启用 MCP 服务器 | 开关 MCP Server 生命周期 |
-| MCP 服务器端口 | 默认 `8080`，修改后自动应用 |
-| 自动批准 MCP 服务器操作 | 开启后 MCP 工具调用不再需要在 Unity 中确认 |
-
----
-
-## 内置 MCP Server
-
-插件内置基于 `HttpListener` 的 MCP Server，默认监听 `http://127.0.0.1:8080/`。
-
-| 项目 | 说明 |
-|------|------|
+| 项目 | 当前实现 |
+|---|---|
 | 协议版本 | `2025-06-18` |
 | 方法 | `initialize`、`notifications/initialized`、`tools/list`、`tools/call`、`shutdown` |
-| SSE | 支持 `GET` + `text/event-stream` 会话，见 `Mcp-Session-Id`；每 15 秒心跳 |
-| 会话管理 | 10 分钟无活动后清理 |
+| 工具范围 | 插件当前注册的全部工具 |
+| 工具超时 | 30 秒 |
+| 会话超时 | 10 分钟无活动后清理 |
+| SSE | 支持 `GET` 和 `text/event-stream`，每 15 秒发送一次心跳 |
 | CORS | 已启用跨域响应头 |
-| 工具执行 | `tools/call` 在主线程执行，可调用插件已注册的全部工具，单次超时 30 秒 |
-| 图片结果 | 工具回传的图片会映射为 MCP 原生 `image` 内容类型 |
-| 自动批准 | 开启后工具调用不再弹确认框，否则由 Unity 弹窗确认 |
+| 自动批准 | 开启后，MCP 工具调用不再逐个弹出 Unity 确认框 |
 
-MCP Server 会在程序集重载前自动停止，避免 Domain Reload 后端口被旧实例占用。端口被占用时会输出警告，可通过更换端口或关闭占用进程解决。
+端口被占用时，Unity Console 会输出错误。请修改端口，或关闭占用该端口的进程。窗口关闭、插件释放或程序集重载前，MCP Server 会停止监听。
 
----
+## 内置工具
 
-## 工具清单（65 个）
+工具总数由 `AddSyncTool` 和 `AddAsyncTool` 的实际注册项决定。当前共有 68 个。
 
 ### 系统工具（3）
 
-| 工具名 | 功能 |
-|--------|------|
-| `WebSearch` | 通过 SearXNG / Tavily 搜索引擎获取实时信息 |
-| `WebFetch` | 访问网页并获取内容 |
-| `GetLocalTime` | 获取计算机本地日期、时间、星期等信息 |
+| 工具 | 功能 |
+|---|---|
+| `WebSearch` | 通过 SearXNG 或 Tavily 获取实时信息 |
+| `WebFetch` | 访问网页并读取内容 |
+| `GetLocalTime` | 获取本机日期、时间和星期 |
 
 ### 游戏对象工具（10）
 
-| 工具名 | 功能 |
-|--------|------|
-| `GetAllGameObjectsInfo` | 获取场景中所有游戏对象信息 |
-| `GetSelectedGameObjectsInfo` | 获取当前选中游戏对象信息 |
-| `GetGameObjectDetailInfo` | 按 ID 获取指定游戏对象的详细信息 |
+| 工具 | 功能 |
+|---|---|
+| `GetAllGameObjectsInfo` | 获取场景内全部游戏对象信息 |
+| `GetSelectedGameObjectsInfo` | 获取当前选中的游戏对象信息 |
+| `GetGameObjectDetailInfo` | 按 ID 获取对象、Transform、组件和父级信息 |
 | `GetIdsByName` | 按名称查找游戏对象 ID，支持重名 |
-| `GetSceneViewVisibleGameObjects` | 获取 Scene 视口内可见的含渲染器对象 |
-| `GetGameViewVisibleGameObjects` | 获取 Game 视口内可见的含渲染器对象 |
-| `CreateGameObject` | 创建只有 Transform 组件的空对象 |
-| `CreatePrimitive` | 创建 Cube、Sphere、Cylinder、Capsule、Plane、Quad |
-| `AlterGameObject` | 修改位置、旋转、缩放、父级、激活、标签、层级 |
-| `DeleteGameObjects` | 批量删除游戏对象，带确认弹窗与 Undo |
+| `GetSceneViewVisibleGameObjects` | 获取 Scene 视口内可见的渲染对象 |
+| `GetGameViewVisibleGameObjects` | 获取 Game 视口内可见的渲染对象 |
+| `CreateGameObject` | 创建只带 Transform 的空对象 |
+| `CreatePrimitive` | 创建 Cube、Sphere、Cylinder、Capsule、Plane 或 Quad |
+| `AlterGameObject` | 修改名称、位置、旋转、缩放、父级、激活状态、标签和层级 |
+| `DeleteGameObjects` | 批量删除游戏对象，支持确认和 Undo |
 
 ### 组件工具（5）
 
-| 工具名 | 功能 |
-|--------|------|
-| `AddComponent` | 为游戏对象添加组件，自动搜索程序集 |
-| `RemoveComponent` | 删除组件，带确认弹窗与 Undo |
-| `GetComponentInfo` | 通过反射读取组件字段、属性、方法签名与当前值 |
-| `SetComponentProperty` | 智能修改组件属性，支持常用类型自动解析 |
-| `SetComponentReference` | 设置组件引用，支持场景对象与 Project 资产 |
+| 工具 | 功能 |
+|---|---|
+| `AddComponent` | 为游戏对象添加组件 |
+| `RemoveComponent` | 删除组件，支持确认和 Undo |
+| `GetComponentInfo` | 读取组件字段、属性、方法和当前值 |
+| `SetComponentProperty` | 修改组件属性，支持基础类型、Vector 和 Color |
+| `SetComponentReference` | 设置场景对象或项目资产引用 |
 
-### 场景、编辑器与光照工具（10）
+### 场景和编辑器工具（4）
 
-| 工具名 | 功能 |
-|--------|------|
-| `OpenScene` | 打开现有游戏场景 |
-| `GetConsoleMessages` | 读取编辑器 Console 日志，支持筛选 error |
-| `HighlightAsset` | 在 Project 面板高亮并选中文件或文件夹 |
-| `CaptureView` | 截取 Game 视图 / Scene 视图 / 指定相机，作为图片交给模型 |
-| `GetLightingStatus` | 获取光照烘焙状态与进度 |
-| `BakeLighting` | 开始异步烘焙场景光照 |
+| 工具 | 功能 |
+|---|---|
+| `OpenScene` | 打开现有场景，操作前检查未保存修改 |
+| `GetConsoleMessages` | 读取 Console 日志，可只返回错误 |
+| `HighlightAsset` | 在 Project 面板中高亮并选中资产 |
+| `CaptureView` | 截取 Game 视图、Scene 视图或指定相机 |
+
+### 光照工具（6）
+
+| 工具 | 功能 |
+|---|---|
+| `GetLightingStatus` | 查询烘焙状态和进度 |
+| `BakeLighting` | 开始异步烘焙 |
 | `CancelLightingBake` | 取消正在进行的烘焙 |
-| `ClearLightingData` | 清除当前场景光照贴图数据 |
+| `ClearLightingData` | 清除当前场景的光照贴图数据 |
 | `OpenLightingWindow` | 打开 Lighting 窗口 |
-| `SetLightingSetting` | 修改光照贴图分辨率、图集、采样、烘焙器、弹射次数等 |
+| `SetLightingSetting` | 修改光照贴图、采样、烘焙器、弹射次数等设置 |
 
 ### 动画控制器工具（19）
 
-| 工具名 | 功能 |
-|--------|------|
-| `CreateAnimatorController` | 创建 Animator Controller 文件 |
-| `GetAnimatorControllerInfo` | 获取层、参数、状态与过渡完整数据 |
+| 工具 | 功能 |
+|---|---|
+| `CreateAnimatorController` | 创建 Animator Controller |
+| `GetAnimatorControllerInfo` | 获取层、参数、状态和过渡数据 |
 | `AddAnimatorLayer` | 添加动画层 |
-| `SetAnimatorLayerProperties` | 修改图层 weight、blending、mask、IK Pass 等属性 |
+| `SetAnimatorLayerProperties` | 修改权重、混合模式、遮罩和 IK Pass |
 | `DeleteAnimatorLayer` | 删除动画层，Base Layer 不可删除 |
 | `AddSubStateMachine` | 添加子状态机 |
 | `DeleteSubStateMachine` | 删除子状态机 |
 | `RenameAnimatorNode` | 重命名状态或子状态机 |
-| `SetDefaultState` | 设置状态机默认状态 |
+| `SetDefaultState` | 设置默认状态 |
 | `AddAnimationToAnimator` | 添加动画状态并绑定动画片段 |
-| `DeleteAnimatorState` | 删除状态 |
-| `SetAnimatorStateProperties` | 修改状态 speed、animation、mirror、tag |
-| `SetAnimatorStatePosition` | 设置状态在 Animator 窗口中的位置 |
-| `AddAnimatorTransition` | 添加 normal / anyState / entry 过渡 |
+| `DeleteAnimatorState` | 删除动画状态 |
+| `SetAnimatorStateProperties` | 修改速度、动画片段、镜像和标签 |
+| `SetAnimatorStatePosition` | 修改状态在 Animator 窗口中的位置 |
+| `AddAnimatorTransition` | 添加 normal、Any State 或 Entry 过渡 |
 | `DeleteAnimatorTransition` | 删除过渡 |
-| `SetAnimatorTransitionProperties` | 修改 exit time、duration、conditions 等 |
-| `AnimatorParameter` | 参数管理，支持 add / remove / set |
+| `SetAnimatorTransitionProperties` | 修改退出时间、持续时间、条件和目标 |
+| `AnimatorParameter` | 添加、删除或修改参数 |
 | `CreateBlendTree` | 创建 1D 或 2D Blend Tree |
-| `SetBlendTreeProperties` | 修改 Blend Tree 属性与子动画 |
+| `SetBlendTreeProperties` | 修改 Blend Tree 属性和子动画 |
 
-### 资产管理工具（18）
+### 资产、材质和预制体工具（18）
 
-| 工具名 | 功能 |
-|--------|------|
-| `GetSelectedAssetInfo` | 获取 Project 面板选中资产信息 |
-| `GetAllAssetsInDirectory` | 列出目录下所有资产 |
-| `SearchAssetsByName` | 按名称搜索资产 |
-| `RenameAsset` | 重命名资产 |
-| `ReadFiles` | 异步批量读取文件 |
-| `WriteFiles` | 异步批量写入或修改文件，支持 overwrite / replace |
+| 工具 | 功能 |
+|---|---|
+| `GetSelectedAssetInfo` | 获取 Project 面板选中的资产信息 |
+| `GetAllAssetsInDirectory` | 列出目录中的资产 |
+| `SearchAssetsByName` | 按名称搜索资产，不包含扩展名 |
+| `RenameAsset` | 重命名文件或文件夹 |
+| `ReadFiles` | 批量读取 UTF-8 文本文件 |
+| `ReadImage` | 读取项目内的 PNG 或 JPEG 图片并交给模型 |
+| `WriteFiles` | 批量创建文件，或按旧文本块替换文件内容 |
 | `CreateDirectories` | 批量创建文件夹 |
 | `MoveAssets` | 批量移动资产 |
 | `MoveDirectories` | 批量移动文件夹 |
-| `DeleteAssets` | 批量删除资产，带确认弹窗 |
+| `DeleteAssets` | 批量删除资产，操作前弹出确认框 |
 | `CreateMaterial` | 创建材质 |
-| `AlterMaterial` | 修改材质 shader、颜色、纹理与向量属性 |
-| `GetMaterialInfo` | 获取材质完整信息 |
-| `CreatePrefabs` | 将场景对象保存为预制体 |
-| `InstantiatePrefab` | 将预制体实例化到当前场景 |
-| `CreateScriptableObject` | 创建 ScriptableObject 资产 |
-| `GetScriptableObjectInfo` | 读取 ScriptableObject 资产信息 |
-| `SetScriptableObjectProperty` | 修改 ScriptableObject 属性 |
+| `AlterMaterial` | 修改 Shader、颜色、纹理和向量属性 |
+| `GetMaterialInfo` | 获取材质和 Shader 属性信息 |
+| `CreatePrefabs` | 把场景对象保存为预制体 |
+| `InstantiatePrefab` | 把预制体实例化到当前场景 |
+| `EnterPrefabMode` | 进入预制体模式 |
+| `ExitPrefabMode` | 退出预制体模式 |
 
----
+### ScriptableObject 工具（3）
 
-## 架构设计
+| 工具 | 功能 |
+|---|---|
+| `GetScriptableObjectInfo` | 读取序列化字段、类型和当前值 |
+| `CreateScriptableObject` | 按完整类型名创建 `.asset` 文件 |
+| `SetScriptableObjectProperty` | 修改字段，支持数组索引和嵌套字段 |
 
-插件采用 MVP 结构：View 负责 UI，Presenter 负责协调，Core 负责对话与工具调度。
+## 架构
 
-请求流程：
+插件使用 MVP 结构。View 负责 UI，Presenter 负责组装消息和协调状态，Core 负责模型请求、工具调度和持久化。
 
 ```text
-用户输入（可带图片）
-  -> EditorAssistantWindow（View）
-  -> EditorAssistantPresenter（Presenter，组装 MessageContent）
-  -> EditorAssistantCore（模型与调度）
-       -> 组装请求（系统消息 + 历史；未开启图片输入时剥离图片）
-       -> EditorAssistantNetworkClient 发起 HTTP/SSE 请求
-  -> 解析 tool_calls / reasoning / content
-  -> 有工具调用则执行工具（结果可为文字或图片）并追加结果，继续下一轮请求
-  -> 全部结束后 AssetDatabase.Refresh()
-  -> 刷新完成通过系统通知告知 AI
+用户输入
+  -> EditorAssistantWindow
+  -> EditorAssistantPresenter
+  -> EditorAssistantCore
+  -> LLMNetworkClient
+  -> 解析 content、reasoning_content 和 tool_calls
+  -> 执行工具并追加 tool 消息
+  -> 继续请求，直到 finish_reason 为 stop
+  -> 统一刷新资产并保存历史
 ```
 
-目录职责：
+| 位置 | 职责 |
+|---|---|
+| `GUI/EditorAssistantWindow.cs` | 主窗口、消息渲染、输入、图片缩略图和 Token 进度 |
+| `GUI/SettingsWindow.cs` | API、功能、搜索和 MCP 设置 |
+| `Core/EditorAssistantPresenter.cs` | 连接 View 和 Core，组装多模态消息 |
+| `Core/EditorAssistantCore.cs` | 请求循环、工具执行、历史持久化和刷新 |
+| `Core/EditorAssistantNetworkClient.cs` | HTTP、SSE、端点补全和流式解析 |
+| `Core/MCPServer.cs` | 本地 MCP Server、会话和工具映射 |
+| `Core/LLMDataTypes.cs` | 消息、图片、工具和请求数据模型 |
+| `Tool/ToolRegister.cs` | 工具注册接口和自动发现 |
+| `Tool/Utility.cs` | 确认框、返回值、路径和对象 ID 工具 |
+| `GUI/MarkdownVisualElementBuilder.cs` | Markdown 到 UI Toolkit 元素的渲染 |
 
-| 层 | 位置 | 职责 |
-|----|------|------|
-| View | `GUI/EditorAssistantWindow.cs` 等 | EditorWindow UI、对话渲染、缩略图、Token 统计、输入交互 |
-| Presenter | `Core/EditorAssistantPresenter.cs` | 桥接 View 与 Model，组装待发送内容，暴露只读接口 |
-| Model | `Core/EditorAssistantCore.cs` | 对话管理、工具注册与执行、工具循环、持久化、Token 统计 |
-| Network | `Core/EditorAssistantNetworkClient.cs` | HttpClient、SSE 解析、端点补全 |
-| Data | `Core/LLMDataTypes.cs` | Message / MessageContent / MessageImage / Tool 等数据模型与 JSON 转换 |
-| Render | `GUI/MarkdownVisualElementBuilder.cs` | Markdown 到 VisualElement 的渲染 |
-| Registry | `Tool/ToolRegister.cs` | IToolProvider 接口与 TypeCache 自动发现 |
-| MCP | `Core/MCPServer.cs` | HTTP MCP Server 实现 |
+关键设计如下：
 
-关键设计：
-
-- **MVP 分层**，UI 与逻辑解耦；
-- **单一 API 通路**：只支持 Chat Completions，避免两套请求/响应实现各自演进；
-- **强类型消息内容**：`Message.content` 是 `MessageContent`（文字 + 图片），磁盘格式由 `MessageContentConverter` 负责——纯文字写成字符串、含图片写成内容块数组，与历史文件格式兼容；
-- **工具返回值统一为 `object`**：普通工具返回 JSON 字符串，需要回传图片的工具返回内容块数组（`Func` 的返回值协变让绝大多数既有工具无需改动）；
-- `TypeCache` 编译期缓存反射，新增工具无需修改现有注册代码；
-- 工具链循环执行，达到 `MaxToolCallTimes` 后停止；
-- 资产刷新合并到工具链结束后执行；
-- Domain Reload 时窗口重建 Presenter 与 Model，MCP Server 在程序集重载前自动停止；
-- 请求期间锁定程序集重载，取消时使用 CancellationToken；
-- 文件操作限定项目目录内，删除与移动等操作弹确认框；
-- 截图在内存中完成，不写入 `Assets/`，不触发资产刷新。
-
----
+- 请求期间锁定程序集重载，避免工具执行到一半时 Unity 重新编译。
+- 对话历史中的工具调用会先做完整性检查，丢弃缺少结果的残留调用。
+- 图片只在请求副本中按需剥离，不会修改本地历史。
+- 工具既可以返回文字，也可以返回包含图片的内容块。
+- 资产修改标记会延迟到整轮工具链结束后再刷新。
+- 工具结果统一记录到对话历史，下一次请求可以继续使用。
 
 ## 添加自定义工具
 
-实现 `IToolProvider` 接口即可被自动发现，不需要修改插件现有代码。
-
-### 注册同步工具
+实现 `IToolProvider` 后，`TypeCache` 会在编译完成时自动发现该类型。不需要修改插件注册表。
 
 ```csharp
-using System.Collections.Generic;
-using Newtonsoft.Json.Linq;
+using UnityEditor;
 using UnityEditorAIAssistant.Tools;
+using UnityEngine;
 
-public partial class MyTool : IToolProvider
+namespace UnityEditorAIAssistant.Tools
 {
-    private IToolEnvironment _toolEnvironment;
-
-    public void RegisterTools(ToolRegister toolRegister)
+    public sealed class UnityVersionTool : IToolProvider
     {
-        _toolEnvironment = toolRegister.ToolEnvironment;
-
-        toolRegister.AddSyncTool(
-            "GetUnityVersion",
-            "获取当前 Unity 编辑器的版本号",
-            null,
-            GetUnityVersion
-        );
-    }
-
-    private string GetUnityVersion(string args)
-    {
-        return Utility.Success(UnityEngine.Application.unityVersion);
-    }
-}
-```
-
-同步工具签名固定为 `string Method(string args)`，`args` 是 LLM 生成的参数 JSON 字符串。
-
-### 注册带参数的工具
-
-```csharp
-toolRegister.AddSyncTool("CreateSphere",
-    "在场景中创建一个球体，可指定名称、半径和位置",
-    new ToolArguments
-    {
-        properties = new Dictionary<string, ToolProperty>
+        public void RegisterTools(ToolRegister register)
         {
-            { "name", new ToolProperty(ToolType.String, "球体名称，默认 Sphere") },
-            { "radius", new ToolProperty(ToolType.Number, "球体半径，默认 0.5") },
-            { "position", new ToolProperty(ToolType.String, "世界坐标 [x, y, z]") }
-        },
-        required = new[] { "name" }
-    },
-    CreateSphere);
-```
+            register.AddSyncTool(
+                "GetUnityVersion",
+                "获取当前 Unity Editor 的版本号",
+                null,
+                GetUnityVersion
+            );
+        }
 
-### 注册异步工具
-
-```csharp
-toolRegister.AddAsyncTool("DownloadTexture",
-    "从 URL 下载纹理并保存到 Assets 目录",
-    new ToolArguments
-    {
-        properties = new Dictionary<string, ToolProperty>
+        private string GetUnityVersion(string args)
         {
-            { "url", new ToolProperty(ToolType.String, "图片下载地址") },
-            { "save_path", new ToolProperty(ToolType.String, "保存路径") }
-        },
-        required = new[] { "url", "save_path" }
-    },
-    DownloadTextureAsync);
-
-private async System.Threading.Tasks.Task<string> DownloadTextureAsync(string args)
-{
-    var j = JObject.Parse(args);
-    string url = j["url"].ToString();
-    string savePath = j["save_path"].ToString();
-
-    using (var client = new System.Net.Http.HttpClient())
-    {
-        var bytes = await client.GetByteArrayAsync(url);
-        System.IO.File.WriteAllBytes(Utility.GetSafeAbsolutePath(savePath), bytes);
+            return Utility.Success(Application.unityVersion);
+        }
     }
-
-    _toolEnvironment.NotifyAssetModified();
-    return Utility.Success($"纹理已下载到 {savePath}");
 }
 ```
 
-网络请求与文件 I/O 应使用异步工具，避免阻塞编辑器线程。
+同步工具接收 JSON 字符串，返回 `object`。普通文字结果使用 `Utility.Success` 或 `Utility.Fail`。
 
-### 返回图片的工具
-
-需要把图片交给模型时，用 `SuccessWithImages`，并且**方法必须声明为返回 `object`**（`string` 装不下内容块数组）：
+异步工具可以注册 `Task<string>` 或 `Task<object>`：
 
 ```csharp
-// 方法返回类型必须是 object
-private object CaptureSomething(string args)
-{
-    if (!_toolEnvironment.Config.EnableImageInput)
-        return Utility.Fail("当前未开启“支持图片输入”，无法把图片交给模型。");
-
-    byte[] png = /* 截图或读取到的图片字节 */;
-
-    return Utility.SuccessWithImages(
-        "已截取画面",                                  // 给模型的文字说明
-        new[] { Utility.ToDataUrl(png, "image/png") },  // 完整 data URL 或 http(s) 链接
-        "high");                                       // 精度：low 会压到 512x512
-}
+register.AddAsyncTool(
+    "ReadRemoteText",
+    "读取远程文本",
+    arguments,
+    ReadRemoteTextAsync
+);
 ```
 
-- 图片参数请传 `Utility.ToDataUrl(bytes)` 或完整的 `data:image/...;base64,...`（传裸 base64 会按 PNG 自动补前缀，但建议显式带上）；
-- 文本部分仍保持 `{"state","content"}` 结构，对话区的工具折叠面板照常解析；
-- 图片会作为 `image_url` 内容块随该条 tool 消息发给模型；关闭「支持图片输入」时会被自动剥离，所以**先检查开关并返回 `Fail` 更友好**。
+实现工具时注意以下事项：
 
-### 读取设置开关
+- 网络请求和文件 I/O 使用异步工具，避免阻塞编辑器。
+- 修改资产后调用 `IToolEnvironment.NotifyAssetModified()`。
+- 删除、覆盖、移动等操作使用 `Utility.ShowConfirmDialog`。
+- 读写文件前使用 `Utility.IsPathInProject` 或 `Utility.GetSafeAbsolutePath`。
+- 返回图片时，先检查 `Config.EnableImageInput`，再使用 `Utility.SuccessWithImages`。
+- 返回图片的方法必须声明为 `object`，不能声明为 `string`。
+- 工具描述要写清适用场景、参数格式、默认值和失败原因。
 
-`RegisterTools` 里注入的 `IToolEnvironment` 可以读配置与审批状态：
-
-```csharp
-bool imageEnabled  = _toolEnvironment.Config.EnableImageInput;
-bool searchEnabled = _toolEnvironment.Config.EnableWebSearch;   // WebSearch 工具就是这么判断的
-bool autoApprove   = _toolEnvironment.ConfirmAllRemaining;
-```
-
-### 参数定义
-
-`ToolArguments` 是工具参数的 JSON Schema 顶层，固定为 `object` 类型。
-
-`ToolProperty` 字段：
-
-| 字段 | 类型 | 说明 |
-|------|------|------|
-| `type` | `string` | `string`、`number`、`integer`、`boolean`、`array`、`object` |
-| `description` | `string` | 参数含义、格式与示例，LLM 依赖它理解参数 |
-| `enum` | `string[]` | 可选，限制可选值 |
-| `items` | `ToolProperty` | `array` 类型必填，元素定义 |
-| `properties` | `Dictionary` | `object` 类型必填，嵌套子属性 |
-| `required` | `string[]` | 仅 `object` 类型可用 |
-
-构造函数内置校验：`array` 不传 `items`、`object` 不传 `properties`、非 object 设置 `required` 都会抛异常。
-
-### 自定义工具建议
-
-1. 纯计算与编辑器 API 操作使用同步工具，网络、文件 I/O、耗时操作使用异步工具
-2. `description` 决定 AI 是否调用该工具，应写清适用场景、参数格式、默认值与失败原因
-3. 必填参数放在 `required` 中，避免工具内部大量判空
-4. 成功返回 `Utility.Success(content)`，失败返回 `Utility.Fail(reason)`
-5. 失败返回原因而不是直接抛异常，AI 可以根据原因自我修正
-6. 修改资产后调用 `IToolEnvironment.NotifyAssetModified()`，统一延迟刷新
-7. 破坏性操作使用 `Utility.ShowConfirmDialog(_toolEnvironment, ...)` 弹确认框
-8. 文件路径使用 `Utility.GetSafeAbsolutePath` 或先做 `Utility.IsPathInProject` 校验
-9. 场景对象 ID 使用 `Utility.GetGameObjectId` / `Utility.IdToObject`，自动兼容不同 Unity 版本
-10. 需要回传图片时记得先判断 `Config.EnableImageInput`，不要让图片被静默剥离
-
----
+完整的工具参数由 `ToolArguments` 和 `ToolProperty` 定义。`array` 类型必须提供 `items`，`object` 类型必须提供 `properties`。
 
 ## 常见问题
 
-**Q：AI 不会调用某个工具怎么办？**
-
-检查该工具的 `description` 是否写清了适用场景与参数示例。LLM 完全依靠描述理解工具，描述模糊时可能选出错误工具或直接跳过。
-
-**Q：WebSearch 提示 Web search is not enabled？**
-
-在「工具设置」窗口中开启网络搜索总开关，并配置 SearXNG 地址或 Tavily API Key。
-
-**Q：MCP Server 提示端口已被占用？**
-
-关闭占用端口的进程，或将 MCP Server 端口改为其他值。程序集重载前插件会自动停止 MCP Server，因此正常编译后不应遗留旧实例。
-
-**Q：提示工具调用次数超限？**
-
-`MaxToolCallTimes` 默认 10，复杂任务可调大，同时注意 token 消耗。
-
-**Q：请求卡住或想中断？**
-
-点击「停止」按钮，CancellationToken 会安全取消在途请求。
-
-**Q：上传的图片看不清细节？**
-
-`detail` 为 `low` 时图片会被压到 512×512，UI 文字基本读不出来。上传图片当前用 `auto`（保留原图），截图工具用 `high`。
-
-**Q：截图是黑图或者旧画面？**
-
-画面捕获依赖编辑器重绘：请让 Game 视图或 Scene 视图保持可见后再重试；编辑模式下的 `game` 走主相机渲染，不含 Overlay UI，需要完整画面请进入 Play 模式。
-
-**Q：底部上下文占用飙升？**
-
-历史里的大块内容（整份源码、图片 base64）都会被反复上传。定期「清空对话」，或让工具只返回必要信息。
-
-**Q：支持哪些模型？**
-
-所有兼容 OpenAI Chat Completions 格式的模型。填写 API URL、API Key 与模型名称即可。需要图片输入时，所选模型必须支持视觉。
-
-**Q：对话历史存在哪里？**
-
-`Library/LLM_Context.json`，位于项目 Library 目录，不会进入版本库。
-
----
+| 问题 | 检查项 |
+|---|---|
+| 请求返回 401 或 403 | 检查 API Key、接口地址和服务端权限 |
+| 服务端提示未知字段 | 关闭深度思考，或改用支持 `thinking`、`reasoning_effort` 的服务 |
+| AI 没有调用预期工具 | 检查工具描述的适用场景和参数说明，必要时让模型先查询对象 ID |
+| 图片请求失败 | 确认已开启图片输入，并确认模型支持视觉 |
+| 截图是黑图或旧帧 | 保持 Scene 或 Game 视图可见，再重试；编辑模式下优先检查主相机 |
+| MCP 无法连接 | 确认服务器已启用、端口正确，且客户端支持 `2025-06-18` 和 Streamable HTTP |
+| MCP 提示端口占用 | 修改端口，或关闭占用该端口的进程 |
+| 工具调用次数超限 | 提高「最大工具调用次数」，同时注意 Token 消耗 |
+| 上下文占用过高 | 清空对话，减少整份源码和图片回传，或让工具只返回必要信息 |
+| 搜索没有结果 | 确认搜索总开关已开启，并检查 SearXNG JSON 或 Tavily API Key |
+| 修改代码后窗口没有恢复 | 等待 Unity 编译和资产刷新完成，再查看 Console |
 
 ## 许可证
 
-MIT License。
+MIT License。详见 [LICENSE](LICENSE)。
