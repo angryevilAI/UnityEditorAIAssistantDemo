@@ -1,12 +1,36 @@
 # UnityEditorAIAssistant
 
-在 Unity Editor 中调用大语言模型。模型可通过工具完成场景、游戏对象、组件和资产操作，也可处理动画、光照和画面检查。
+在 Unity Editor 中调用大语言模型。模型可通过工具完成场景、游戏对象、组件和资产操作，也可处理动画、光照和画面检查。内置的本地 MCP Server 让外部 AI 客户端也能复用同一套工具。
+
+这是一个个人项目，主要用于作者自己的 Unity 工作流，以及练习 AI Agent 与编辑器工具的集成：工具设计、主线程调度、操作确认、工具调用历史完整性、流式对话与 MCP 协议。
 
 当前内置 68 个工具，支持流式回复、深度思考、图片输入、本地 MCP Server，以及简体中文和美式英文界面。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Language](https://img.shields.io/badge/Language-C%23-178600)
 ![Unity](https://img.shields.io/badge/Unity-2021.3%2B-000000)
+
+<!-- 演示：录制 60–90 秒 GIF 放到 docs/demo.gif 后，取消下一行的注释。 -->
+<!-- ![演示](docs/demo.gif) -->
+
+## 目录
+
+- [功能](#功能)
+- [环境要求](#环境要求)
+- [安装](#安装)
+- [首次配置](#首次配置)
+- [使用](#使用)
+- [MCP Server](#mcp-server)
+- [架构与设计](#架构与设计)
+- [图片输入](#图片输入)
+- [网络搜索](#网络搜索)
+- [内置工具](#内置工具)
+- [添加自定义工具](#添加自定义工具)
+- [已知限制](#已知限制)
+- [开发与验证](#开发与验证)
+- [相关项目](#相关项目)
+- [常见问题](#常见问题)
+- [许可证](#许可证)
 
 ## 功能
 
@@ -32,6 +56,8 @@
 插件程序集只会在 Editor 平台编译，不会进入运行时构建。
 
 ## 安装
+
+克隆或下载本仓库。
 
 ### 1. 安装 Newtonsoft.Json
 
@@ -89,6 +115,9 @@ Tools > AI 游戏开发助手
 
 默认配置适配 DeepSeek。接入其他服务前，请确认服务端接受这些字段。只替换 API URL 不一定兼容所有模型服务。
 
+> DeepSeek 当前文档推荐模型名为 `deepseek-flash`，旧名 `deepseek-v4-flash` 仍可调用。
+> 上下文长度按所接服务的要求调整；当前 DeepSeek 官方模型的上下文长度为 1M，默认 `128000` 只影响进度条显示。
+
 配置点击「确定」后立即应用。API Key 和其他设置保存在 Unity `EditorPrefs` 中。项目内没有明文配置文件。
 
 ## 使用
@@ -119,7 +148,97 @@ Library/LLM_Context.json
 
 写入脚本或修改资产后，插件会等待当前工具链结束。随后统一执行 `AssetDatabase.Refresh()`。编译和刷新完成后，主窗口会向模型发送系统通知，避免模型在编译完成前继续操作旧环境。
 
-请求期间插件会锁定程序集重载。请求结束、取消或窗口关闭时，会解除锁定并保存对话。
+请求期间插件会锁定程序集重载。请求结束或取消时解除锁定；一轮对话正常完成或窗口关闭时会保存历史。
+
+## MCP Server
+
+MCP Server 默认关闭。在设置窗口的 MCP 区域启用后，它在本地监听：
+
+```text
+http://127.0.0.1:8080/
+```
+
+外部 MCP 客户端可使用 Streamable HTTP 方式连接。不同客户端的配置字段不同，下面是支持 HTTP 传输的客户端常见的配置形式（字段名以客户端文档为准）：
+
+```json
+{
+  "mcpServers": {
+    "unity-ai-assistant": {
+      "type": "http",
+      "url": "http://127.0.0.1:8080/"
+    }
+  }
+}
+```
+
+连接前确认 MCP Server 已启用、端口一致，并且客户端支持 Streamable HTTP 和 `2025-06-18` 协议版本。
+
+| 项目 | 当前实现 |
+|---|---|
+| 协议版本 | `2025-06-18` |
+| 方法 | `initialize`、`notifications/initialized`、`tools/list`、`tools/call`、`shutdown` |
+| 工具范围 | 插件当前注册的全部工具 |
+| 工具超时 | 30 秒 |
+| 会话超时 | 10 分钟无活动后清理 |
+| SSE | 支持 `GET` 和 `text/event-stream`，每 15 秒发送一次心跳 |
+| CORS | 已启用跨域响应头（`Access-Control-Allow-Origin: *`） |
+| 鉴权 | 暂无 |
+| 自动批准 | 开启后，MCP 工具调用不再逐个弹出 Unity 确认框 |
+
+> **安全提示**：当前 MCP Server 没有鉴权和来源校验，并允许跨域请求。开启自动批准后，能访问本机端口的程序都可以调用编辑器工具。请只在可信的本机环境使用；共享机器或不可信网络环境中不要启用自动批准。
+
+端口被占用时，Unity Console 会输出错误。请修改端口，或关闭占用该端口的进程。窗口关闭、插件释放或程序集重载前，MCP Server 会停止监听。
+
+## 架构与设计
+
+插件使用 MVP 结构。View 负责 UI，Presenter 负责组装消息和协调状态，Core 负责模型请求、工具调度和持久化。
+
+```text
+用户输入
+  -> EditorAssistantWindow
+  -> EditorAssistantPresenter
+  -> EditorAssistantCore
+  -> LLMNetworkClient
+  -> 解析 content、reasoning_content 和 tool_calls
+  -> 执行工具并追加 tool 消息
+  -> 继续请求，直到 finish_reason 为 stop
+  -> 统一刷新资产并保存历史
+```
+
+外部 MCP 客户端的路径：
+
+```text
+外部 MCP 客户端
+  -> POST /（Streamable HTTP）
+  -> MCPServer：协议版本、JSON-RPC 与会话校验
+  -> 工具调用队列
+  -> EditorApplication.update 回到主线程执行
+  -> 工具结果转换后返回
+```
+
+| 位置 | 职责 |
+|---|---|
+| `GUI/EditorAssistantWindow.cs` | 主窗口、消息渲染、输入、图片缩略图和 Token 进度 |
+| `GUI/SettingsWindow.cs` | API、功能、搜索和 MCP 设置 |
+| `Core/EditorAssistantPresenter.cs` | 连接 View 和 Core，组装多模态消息 |
+| `Core/EditorAssistantCore.cs` | 请求循环、工具执行、历史持久化和刷新 |
+| `Core/EditorAssistantNetworkClient.cs` | HTTP、SSE、端点补全和流式解析 |
+| `Core/MCPServer.cs` | 本地 MCP Server、会话和工具映射 |
+| `Core/LLMDataTypes.cs` | 消息、图片、工具和请求数据模型 |
+| `Tool/ToolRegister.cs` | 工具注册接口和自动发现 |
+| `Tool/Utility.cs` | 确认框、返回值、路径和对象 ID 工具 |
+| `GUI/MarkdownVisualElementBuilder.cs` | Markdown 到 UI Toolkit 元素的渲染 |
+
+关键设计：
+
+- 工具通过 `IToolProvider` 注册，`TypeCache` 在编译完成后自动发现，新增工具不需要修改中心注册表。
+- 请求期间锁定程序集重载，避免工具执行到一半时 Unity 重新编译。
+- 对话历史中的工具调用会先做完整性检查，丢弃缺少结果的残留调用。
+- 图片只在请求副本中按需剥离，不会修改本地历史。
+- 工具既可以返回文字，也可以返回包含图片的内容块。
+- 资产修改标记会延迟到整轮工具链结束后再刷新。
+- 工具结果统一记录到对话历史，下一次请求可以继续使用。
+- MCP 的工具调用通过队列在 `EditorApplication.update` 中执行，保证 Unity API 在主线程调用。
 
 ## 图片输入
 
@@ -172,29 +291,6 @@ Library/LLM_Context.json
 SearXNG 可返回普通结果和图片结果。Tavily 默认最多返回 10 条结果。`WebFetch` 不依赖搜索总开关，可直接访问指定网页并读取内容。
 
 设置窗口中的 `DeepSeek` 搜索选项尚未实现，当前会返回不支持错误。需要联网搜索时，请使用 SearXNG 或 Tavily。
-
-## MCP Server
-
-MCP Server 默认关闭。启用后，它在本地监听：
-
-```text
-http://127.0.0.1:8080/
-```
-
-外部 MCP 客户端可使用 Streamable HTTP 方式连接，并在客户端中填写上述地址。不同客户端的配置字段不同，请按客户端文档填写。
-
-| 项目 | 当前实现 |
-|---|---|
-| 协议版本 | `2025-06-18` |
-| 方法 | `initialize`、`notifications/initialized`、`tools/list`、`tools/call`、`shutdown` |
-| 工具范围 | 插件当前注册的全部工具 |
-| 工具超时 | 30 秒 |
-| 会话超时 | 10 分钟无活动后清理 |
-| SSE | 支持 `GET` 和 `text/event-stream`，每 15 秒发送一次心跳 |
-| CORS | 已启用跨域响应头 |
-| 自动批准 | 开启后，MCP 工具调用不再逐个弹出 Unity 确认框 |
-
-端口被占用时，Unity Console 会输出错误。请修改端口，或关闭占用该端口的进程。窗口关闭、插件释放或程序集重载前，MCP Server 会停止监听。
 
 ## 内置工具
 
@@ -308,44 +404,6 @@ http://127.0.0.1:8080/
 | `CreateScriptableObject` | 按完整类型名创建 `.asset` 文件 |
 | `SetScriptableObjectProperty` | 修改字段，支持数组索引和嵌套字段 |
 
-## 架构
-
-插件使用 MVP 结构。View 负责 UI，Presenter 负责组装消息和协调状态，Core 负责模型请求、工具调度和持久化。
-
-```text
-用户输入
-  -> EditorAssistantWindow
-  -> EditorAssistantPresenter
-  -> EditorAssistantCore
-  -> LLMNetworkClient
-  -> 解析 content、reasoning_content 和 tool_calls
-  -> 执行工具并追加 tool 消息
-  -> 继续请求，直到 finish_reason 为 stop
-  -> 统一刷新资产并保存历史
-```
-
-| 位置 | 职责 |
-|---|---|
-| `GUI/EditorAssistantWindow.cs` | 主窗口、消息渲染、输入、图片缩略图和 Token 进度 |
-| `GUI/SettingsWindow.cs` | API、功能、搜索和 MCP 设置 |
-| `Core/EditorAssistantPresenter.cs` | 连接 View 和 Core，组装多模态消息 |
-| `Core/EditorAssistantCore.cs` | 请求循环、工具执行、历史持久化和刷新 |
-| `Core/EditorAssistantNetworkClient.cs` | HTTP、SSE、端点补全和流式解析 |
-| `Core/MCPServer.cs` | 本地 MCP Server、会话和工具映射 |
-| `Core/LLMDataTypes.cs` | 消息、图片、工具和请求数据模型 |
-| `Tool/ToolRegister.cs` | 工具注册接口和自动发现 |
-| `Tool/Utility.cs` | 确认框、返回值、路径和对象 ID 工具 |
-| `GUI/MarkdownVisualElementBuilder.cs` | Markdown 到 UI Toolkit 元素的渲染 |
-
-关键设计如下：
-
-- 请求期间锁定程序集重载，避免工具执行到一半时 Unity 重新编译。
-- 对话历史中的工具调用会先做完整性检查，丢弃缺少结果的残留调用。
-- 图片只在请求副本中按需剥离，不会修改本地历史。
-- 工具既可以返回文字，也可以返回包含图片的内容块。
-- 资产修改标记会延迟到整轮工具链结束后再刷新。
-- 工具结果统一记录到对话历史，下一次请求可以继续使用。
-
 ## 添加自定义工具
 
 实现 `IToolProvider` 后，`TypeCache` 会在编译完成时自动发现该类型。不需要修改插件注册表。
@@ -401,6 +459,33 @@ register.AddAsyncTool(
 - 工具描述要写清适用场景、参数格式、默认值和失败原因。
 
 完整的工具参数由 `ToolArguments` 和 `ToolProperty` 定义。`array` 类型必须提供 `items`，`object` 类型必须提供 `properties`。
+
+## 已知限制
+
+- 这是一个个人项目，不是生产级工具；目前没有自动化测试和 CI。
+- 对话历史只增不减，没有自动上下文压缩或旧消息裁剪。长对话需要手动「清空对话」，或减少整份源码和图片的回传。
+- MCP Server 没有鉴权和来源校验，并允许跨域请求；自动批准模式会跳过所有工具确认。只建议在本机可信环境中使用。
+- 仓库忽略了 `*.meta`。克隆后 Unity 会重新生成 GUID，`EditorAssistantWindow.uxml` 中按 GUID 引用的 USS 样式可能失效；遇到时需要在本地重新绑定样式，或改为按路径加载。
+- 上下文长度默认 `128000`，只用于计算进度条显示，需要按所接服务的实际上下文调整。
+- 中英文文案仍有少量 key 未对齐。
+
+## 开发与验证
+
+目前没有自动化测试。修改后建议手动验证以下流程：
+
+- 通过对话创建场景对象并修改组件，确认工具调用和 Undo 正常。
+- 触发删除资产或对象，确认确认框的确认、取消和「本轮全部确认」路径。
+- 开启 MCP Server，用外部客户端调用 `tools/list` 和 `tools/call`。
+- 请求进行中点击「停止」，确认请求被取消、程序集重载锁释放，窗口可继续使用。
+- 切换中文和英文界面，确认主要设置项和确认框文案正常。
+
+## 相关项目
+
+- [CoplayDev/unity-mcp](https://github.com/CoplayDev/unity-mcp)：MIT 许可的 Unity MCP 客户端桥接，支持较广的 Unity 版本和工具范围。
+- [IvanMurzak/Unity-MCP](https://github.com/IvanMurzak/Unity-MCP)：提供 RQL、C# 编译与测试、运行时工具、CLI 和扩展包等能力。
+- Unity 官方 `com.unity.ai.assistant` 包自带 MCP Server；其文档已说明 MCP server 弃用，并转向 [Unity CLI](https://docs.unity.com/en-us/unity-cli)。
+
+本项目主要作为个人学习和作品集展示，不代表以上项目的能力水平。
 
 ## 常见问题
 
