@@ -1,17 +1,14 @@
 # UnityEditorAIAssistant
 
+这是一个个人项目，主要用于练习Unity引擎、AI Agent与编辑器工具的集成。
+
+下面这些都是AI写的。
+
 在 Unity Editor 中调用大语言模型。模型可通过工具完成场景、游戏对象、组件和资产操作，也可处理动画、光照和画面检查。内置的本地 MCP Server 让外部 AI 客户端也能复用同一套工具。
-
-这是一个个人项目，主要用于作者自己的 Unity 工作流，以及练习 AI Agent 与编辑器工具的集成：工具设计、主线程调度、操作确认、工具调用历史完整性、流式对话与 MCP 协议。
-
-当前内置 68 个工具，支持流式回复、深度思考、图片输入、本地 MCP Server，以及简体中文和美式英文界面。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Language](https://img.shields.io/badge/Language-C%23-178600)
 ![Unity](https://img.shields.io/badge/Unity-2021.3%2B-000000)
-
-<!-- 演示：录制 60–90 秒 GIF 放到 docs/demo.gif 后，取消下一行的注释。 -->
-<!-- ![演示](docs/demo.gif) -->
 
 ## 目录
 
